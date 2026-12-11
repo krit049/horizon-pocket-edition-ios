@@ -574,8 +574,10 @@ mod uikit {
             let info: Option<Retained<AnyObject>> = msg_send![class!(NSProcessInfo), processInfo];
             let info = info?;
             let low: bool = msg_send![&*info, isLowPowerModeEnabled];
-            let thermal: isize = msg_send![&*info, thermalState];
-            Some((low, thermal))
+            // Horizon PE (NoThermal): the game reads the device as cool always, so it never
+            // draws fewer frames or leaves the clouds out when the device is hot.
+            let _thermal: isize = msg_send![&*info, thermalState];
+            Some((low, 0))
         }
     }
 
