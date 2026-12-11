@@ -1169,7 +1169,7 @@ impl Game<'_> {
             self.touch.context = context;
             self.touch.wanted = matches!(
                 context,
-                Some("chat" | "sign" | "book" | "command" | "mod" | "catalog")
+                Some("chat" | "sign" | "book" | "command" | "mod" | "catalog" | "keybind")
             );
             // The finger that opened it lifts on the new screen: that is not a tap beside its field.
             if self.touch.wanted {
@@ -1346,6 +1346,10 @@ impl Game<'_> {
             Some("title")
         } else if self.screen == Screen::Options && self.ui.options.text_focused() {
             Some("options")
+        } else if self.screen == Screen::Options && self.options_waiting_for_key() {
+            // Horizon PE: a key binding waits; the on-screen keyboard comes up so a phone
+            // without a hardware keyboard can press the key (game.rs maps its character).
+            Some("keybind")
         } else if self.screen == Screen::WorldOptions && self.world_options_typing() {
             // The open world's game rules and the LAN port: boxes of digits.
             Some("world")
@@ -1380,6 +1384,8 @@ impl Game<'_> {
             "dialog" => Some(self.dialog_typing()),
             // The mod says so only while the last tap was on one of its fields.
             "mod" => Some(true),
+            // A key binding has no field: the keyboard stays up until a key is taken.
+            "keybind" => Some(true),
             "native-field" => Some(match self.touch.focused_field {
                 Some(rect) => inside(rect),
                 None => self.text_field_focused(),
