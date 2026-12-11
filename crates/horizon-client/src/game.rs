@@ -10417,6 +10417,12 @@ impl Game<'_> {
                     }
                     if let PhysicalKey::Code(key) = event.physical_key {
                         self.options_key(key, event.text.as_deref())?;
+                    } else if self.options_waiting_for_key()
+                        && let Some(key) = event.text.as_deref().and_then(soft_key_code)
+                    {
+                        // Horizon PE: the on-screen keyboard's keys have no physical code, only
+                        // their character: the key that types it is the one bound.
+                        self.options_key(key, None)?;
                     }
                 }
                 WindowEvent::KeyboardInput { event, .. }
@@ -12310,3 +12316,30 @@ mod sign_chain_tests;
 #[cfg(test)]
 #[path = "game/interface/tests/sign_use_tests.rs"]
 mod sign_use_tests;
+
+/// Horizon PE: the key an on-screen keyboard's character stands for, for a key binding: a letter
+/// or digit is its own key, and the punctuation of a US layout is the key that types it.
+fn soft_key_code(text: &str) -> Option<KeyCode> {
+    let mut chars = text.chars();
+    let c = chars.next()?.to_ascii_lowercase();
+    if chars.next().is_some() {
+        return None;
+    }
+    let name = match c {
+        'a'..='z' | '0'..='9' => format!("key.keyboard.{c}"),
+        ' ' => "key.keyboard.space".into(),
+        '-' | '_' => "key.keyboard.minus".into(),
+        '=' | '+' => "key.keyboard.equal".into(),
+        '[' | '{' => "key.keyboard.left.bracket".into(),
+        ']' | '}' => "key.keyboard.right.bracket".into(),
+        '\\' | '|' => "key.keyboard.backslash".into(),
+        ';' | ':' => "key.keyboard.semicolon".into(),
+        '\'' | '"' => "key.keyboard.apostrophe".into(),
+        ',' | '<' => "key.keyboard.comma".into(),
+        '.' | '>' => "key.keyboard.period".into(),
+        '/' | '?' => "key.keyboard.slash".into(),
+        '`' | '~' => "key.keyboard.grave.accent".into(),
+        _ => return None,
+    };
+    horizon_client::keybinds::key_code(&name)
+}
