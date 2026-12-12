@@ -68,12 +68,16 @@ class Refused(Exception):
 
 
 BUNDLED_INDEX = ROOT / "packaging" / "ios" / "registry" / "index.json"
+# Horizon PE: WebAssembly content mods (kind "mod") whose package carries its Rust source, built
+# here as native catalog mods; tools/ios_native_sdk_ports.py turns each into a native package.
+WASM_BUILT_NATIVE = {"musica"}
 
 
 def projects(index: Path) -> dict:
     data = json.loads(index.read_text(encoding="utf-8"))
     revoked = {(r.get("id"), r.get("version")) for r in data.get("revoked", []) if isinstance(r, dict)}
-    return {p["id"]: p for p in data["projects"] if p.get("kind") == "native-mod"}, revoked
+    return {p["id"]: p for p in data["projects"]
+            if p.get("kind") == "native-mod" or p.get("id") in WASM_BUILT_NATIVE}, revoked
 
 
 def find(index: Path, mod_id: str, version: str, fallback: Path | None = BUNDLED_INDEX) -> dict:
@@ -574,7 +578,9 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
         except Refused as why:
             sys.exit(f"ios_native_sdk: {why}")
         # The package as it came, for the app: the engine reads a built mod's manifest and content.
-        for name, data in raw_files.items():
+        # Horizon PE: a WebAssembly mod built native ships its native package (no mod.wasm).
+        runtime_files = build_files if mod_id in WASM_BUILT_NATIVE else raw_files
+        for name, data in runtime_files.items():
             target = out / "horizon-native-mods" / mod_id / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
