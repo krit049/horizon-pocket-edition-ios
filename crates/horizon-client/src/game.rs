@@ -10418,7 +10418,8 @@ impl Game<'_> {
                     if let PhysicalKey::Code(key) = event.physical_key {
                         self.options_key(key, event.text.as_deref())?;
                     } else if self.options_waiting_for_key()
-                        && let Some(key) = event.text.as_deref().and_then(soft_key_code)
+                        && let Some(key) = soft_named_key(&event.logical_key)
+                            .or_else(|| event.text.as_deref().and_then(soft_key_code))
                     {
                         // Horizon PE: the on-screen keyboard's keys have no physical code, only
                         // their character: the key that types it is the one bound.
@@ -12319,6 +12320,32 @@ mod sign_use_tests;
 
 /// Horizon PE: the key an on-screen keyboard's character stands for, for a key binding: a letter
 /// or digit is its own key, and the punctuation of a US layout is the key that types it.
+/// Horizon PE: the on-screen keyboard's keys that are not characters (Backspace, Enter, Tab, the
+/// arrows) come as named logical keys with no text; the key they stand for is the one bound.
+fn soft_named_key(key: &winit::keyboard::Key) -> Option<KeyCode> {
+    use winit::keyboard::{Key, NamedKey};
+    let Key::Named(named) = key else {
+        return None;
+    };
+    let name = match named {
+        NamedKey::Backspace => "key.keyboard.backspace",
+        NamedKey::Enter => "key.keyboard.enter",
+        NamedKey::Tab => "key.keyboard.tab",
+        NamedKey::Delete => "key.keyboard.delete",
+        NamedKey::Insert => "key.keyboard.insert",
+        NamedKey::Home => "key.keyboard.home",
+        NamedKey::End => "key.keyboard.end",
+        NamedKey::PageUp => "key.keyboard.page.up",
+        NamedKey::PageDown => "key.keyboard.page.down",
+        NamedKey::ArrowUp => "key.keyboard.up",
+        NamedKey::ArrowDown => "key.keyboard.down",
+        NamedKey::ArrowLeft => "key.keyboard.left",
+        NamedKey::ArrowRight => "key.keyboard.right",
+        _ => return None,
+    };
+    horizon_client::keybinds::key_code(name)
+}
+
 fn soft_key_code(text: &str) -> Option<KeyCode> {
     let mut chars = text.chars();
     let c = chars.next()?.to_ascii_lowercase();
