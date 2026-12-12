@@ -123,7 +123,8 @@ visibility = "pub"
 id = "menu_draw"
 kind = "HEAD"
 cancellable = true
-target = "horizon_client_render::options_ui::OptionsUi::draw"
+# Horizon PE: OptionsUi::draw is three passes now; the menu takes the contents pass.
+target = "horizon_client_render::options_ui::draw::OptionsUi::draw_contents"
 helper = "menu_draw.rs"
 bindings = [
   { name = "options", ty = "&mut crate::options_ui::OptionsUi", value = "&mut *self" },
