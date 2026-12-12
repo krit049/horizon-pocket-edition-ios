@@ -36,6 +36,14 @@ impl Game<'_> {
         if !self.has_singleplayer_server() && !settings.hitbox_on_servers {
             return None;
         }
+        // Horizon PE (Krit): past the original 2.25 only in the player's own worlds and servers.
+        let scale = if self.has_singleplayer_server()
+            || self.server_address().is_some_and(wide_hits::own_server)
+        {
+            scale
+        } else {
+            scale.min(wide_hits::SHARED_MAX)
+        };
         // A target a mod chose and a spear's stab are aimed by rules of their own.
         if self.targeting().entity.is_some()
             || self
