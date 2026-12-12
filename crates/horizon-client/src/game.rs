@@ -9303,6 +9303,15 @@ impl Game<'_> {
             && matches!(key_event.physical_key, PhysicalKey::Unidentified(_))
             && let Some(text) = key_event.text.as_deref()
         {
+            // Horizon PE: a key binding waits for a key: the key that types this character is
+            // the one bound (the arm of the Options screen below never sees these keys).
+            if self.screen == Screen::Options
+                && self.options_waiting_for_key()
+                && let Some(code) = soft_key_code(text)
+            {
+                let _ = self.options_key(code, None);
+                return;
+            }
             let text: String = text.chars().filter(|c| !c.is_control()).collect();
             if !text.is_empty() && self.types_text() {
                 // The hooks hear every character; a text box takes it only when one has
