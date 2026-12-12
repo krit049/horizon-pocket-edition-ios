@@ -154,6 +154,15 @@ impl Game<'_> {
         if text.is_empty() {
             return;
         }
+        // Horizon PE: iOS's on-screen keyboard types letters as committed text, not key
+        // presses: while a key binding waits, the key that types the character is the one bound.
+        if self.screen == Screen::Options
+            && self.options_waiting_for_key()
+            && let Some(key) = crate::game::soft_key_code(text)
+        {
+            let _ = self.options_key(key, None);
+            return;
+        }
         // Dialogs have their own fields; the other topmost prompts take no text.
         if self.prompt_open() && !self.dialog_open() {
             return;
