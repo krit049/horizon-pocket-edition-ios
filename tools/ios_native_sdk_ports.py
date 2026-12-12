@@ -2026,12 +2026,41 @@ def _normalize_text_newlines(files: dict[str, bytes]) -> dict[str, bytes]:
     return out
 
 
+def _adapt_jei_hzn(files: dict[str, bytes]) -> None:
+    """Horizon PE: JEI 0.10.12 against this build's mod API, which has no clip stack on
+    `DrawContext`, no `MenuRef::slot_kinds` / `MenuSlotKind` and no transfer by recipe id.
+    The search text and panel edges draw unclipped; a station transfer quick-moves from the
+    player's 36 slots at the menu's end (JEI's own fallback when slots are unnamed); a transfer
+    by recipe id says it isn't available here."""
+
+    def edit(name: str, pairs: list[tuple[str, str]]) -> None:
+        text = files[name].decode("utf-8")
+        for old, new in pairs:
+            if old not in text:
+                raise SystemExit(f"ios_native_sdk_ports: jei_hzn {name}: {old!r} not found")
+            text = text.replace(old, new)
+        files[name] = text.encode("utf-8")
+
+    edit("src/render.rs", [
+        ("if draw.push_clip(clip).is_ok() {", "if { let _ = clip; true } {"),
+        ("if draw.push_clip(edge).is_ok() {", "if { let _ = edge; true } {"),
+        ("let _ = draw.pop_clip();", ""),
+    ])
+    edit("src/ui.rs", [
+        ("host.transfer_recipe_id(&id, max);\n                Ok(Some(format!(\"Transfer requested: {id}\")))",
+         "let _ = max;\n                Ok(Some(format!(\"Recipe transfer is not available in this build: {id}\")))"),
+        ("menu.slot_kinds(host)", "menu.slot_count(host).map(|n| vec![(); n])"),
+        ("matches!(kinds[slot], mod_api::MenuSlotKind::Player(_))", "{ let _ = &kinds[slot]; false }"),
+    ])
+
+
 ADAPTERS = {
     ("universal_viewer", "0.2.1"): _adapt_universal_viewer,
     ("freecam_plus", "2.0.1"): _adapt_freecam_plus,
     ("living_hands", "1.0.1"): _adapt_living_hands,
     ("earshot", "2.1.3"): _adapt_earshot,
     ("voice_chat", "1.0.3"): _adapt_voice_chat,
+    ("jei_hzn", "0.10.12"): _adapt_jei_hzn,
 }
 
 
