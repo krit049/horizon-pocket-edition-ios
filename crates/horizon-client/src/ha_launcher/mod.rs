@@ -385,6 +385,13 @@ pub fn restart_into_game() {
     }
 }
 
+/// Play starts the game in this process: the launcher's window is gone; forget it, so the
+/// game opens its own. iOS-only: Android's launcher and game are separate processes.
+#[cfg(target_os = "ios")]
+pub fn clear_window() {
+    platform::clear_window();
+}
+
 /// The game's process, in the instance `home` of the game folder `folder`: what the launcher's
 /// settings ask of the game's run.
 pub fn game_started(folder: &Path, home: &Path) {

@@ -374,7 +374,7 @@ impl App {
             // now, in this process and on this loop. None of the game's once-a-process start
             // ran yet (that is start_game's), so unlike a restart this needs no new process.
             log::info!("Horizon: Play pressed: starting the game in this process");
-            horizon_client::ha_launcher::platform::clear_window();
+            horizon_client::ha_launcher::clear_window();
             let choice = horizon_client::ha_launcher::start(&self.private, &self.folder);
             let instance = match choice {
                 horizon_client::ha_launcher::Start::Game(instance) => instance,
