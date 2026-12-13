@@ -325,7 +325,11 @@ impl ModsScreen {
                     .is_some_and(|page| !page.settings.is_empty()),
                 on: mods.is_on(index),
                 switchable: !installed.dev,
-                buildable: false,
+                // Horizon PE: a mod the app was not built with opens the Build page from
+                // its own middle button (its red status names Build, and this screen has
+                // no top section to tap): a phone builds its own app.
+                buildable: cfg!(any(target_os = "android", target_os = "ios"))
+                    && installed.problem.as_deref() == Some(crate::mod_list::NOT_BUILT),
                 status,
                 note,
             });
@@ -1352,6 +1356,37 @@ mod tests {
         // Horizon's own entry opens the Build page from its middle button.
         click_row(&mut screen, "Horizon");
         assert_eq!(press(&mut screen, 2), (Action::BuildPage, true));
+    }
+
+    #[test]
+    fn an_unbuilt_mod_opens_the_build_page_from_its_middle_button() {
+        let atlas = atlas();
+        let m = Measure(&atlas.font);
+        let (mut row, info) = installed("voice_chat", "Voice chat", Some(NativePage::default()));
+        row.problem = Some(crate::mod_list::NOT_BUILT.into());
+        let mut screen = ModsScreen::new(427, 240, false, &mods(&[(row, info)]));
+        let click_row = |screen: &mut ModsScreen, name: &str| {
+            let g = screen.geo();
+            let at = screen
+                .shown
+                .iter()
+                .position(|&i| screen.entries[i].name == name)
+                .unwrap();
+            let y = g.list[1] + 2 + at as i32 * ROW_H + ROW_H / 2;
+            screen.click(&m, f64::from(g.list[0] + 20), f64::from(y))
+        };
+        let press = |screen: &mut ModsScreen, button: usize| {
+            let (x, y) = centre(screen.geo().buttons[button]);
+            screen.click(&m, x, y)
+        };
+        click_row(&mut screen, "Voice chat");
+        // A phone builds its own app; elsewhere the Build page is not this screen's.
+        let expected = if cfg!(any(target_os = "android", target_os = "ios")) {
+            (Action::BuildPage, true)
+        } else {
+            (Action::None, false)
+        };
+        assert_eq!(press(&mut screen, 2), expected);
     }
 
     #[test]

@@ -686,7 +686,7 @@
   "starling.catalog.tag.older_full": "NATIVE · 30-60 PHÚT",
   "starling.catalog.tag.hnmod": "HNMOD · 5 PHÚT",
   "starling.catalog.tag.hnmod_full": "HNMOD · 30-60 PHÚT",
-  "starling.mods.native.not_built_tip_ios": "Đã cài, chưa có trong ứng dụng này: trên iOS một mod gốc được biên dịch vào ứng dụng. Build trên GitHub, ở đầu trang này, tạo ứng dụng có nó; cài cái đó thay thế cái này và các thế giới của bạn được giữ lại.",
+  "starling.mods.native.not_built_tip_ios": "Đã cài, chưa có trong ứng dụng này: trên iOS một mod gốc được biên dịch vào ứng dụng. Bấm Build để tạo ứng dụng có nó; cài cái đó thay thế cái này và các thế giới của bạn được giữ lại.",
   "horizon.mods.stopped": " (Đã dừng)",
   "horizon.mods.switch.registries": "thêm khối, vật phẩm hoặc mục đăng ký khác",
   "horizon.mods.switch.restart": "Khởi động lại trò chơi để áp dụng %s: chúng thêm khối, vật phẩm hoặc cách tạo thế giới.",
