@@ -179,3 +179,14 @@ bindings = [
   { name = "options", ty = "&mut crate::options_ui::OptionsUi", value = "&mut *self" },
   { name = "text", ty = "&str", value = "text" },
 ]
+
+# Horizon PE: the missing blocks drawn as see-through real blocks.
+[[injection]]
+id = "ghosts"
+kind = "HEAD"
+target = "horizon_client::game::native_visuals::Game<'_>::native_ghost_blocks"
+helper = "ghosts.rs"
+bindings = [
+  { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+  { name = "ghosts", ty = "&mut Vec<([i32; 3], horizon_world::registry::BlockStateId)>", value = "&mut *ghosts" },
+]

@@ -1040,3 +1040,24 @@ mod tests {
         assert_eq!(key_text("key.keyboard.k"), "K");
     }
 }
+
+/// Horizon PE: the missing blocks near you (the overlay's light blue ones), as the states they
+/// should be, for the game to draw see-through.
+pub(super) fn ghosts(
+    game: &crate::game::Game<'_>,
+    ghosts: &mut Vec<([i32; 3], horizon_world::registry::BlockStateId)>,
+) {
+    if !game.native_on(ID) || game.native_setting(ID, "ghosts").is_some_and(|v| v == "false") {
+        return;
+    }
+    with_state(|s| {
+        let Some(l) = &s.loaded else { return };
+        for &(w, c) in &l.outlines {
+            if c == C_MISSING
+                && let Some(id) = l.want_at(w).and_then(|want| want.id)
+            {
+                ghosts.push((w, id));
+            }
+        }
+    });
+}
