@@ -41,7 +41,8 @@ echo "Simulator: $device"
 xcrun simctl boot "$device" || true
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-started=$(date +%s)
+launch_marker=$(mktemp)
+trap 'rm -f "$launch_marker"' EXIT
 # Voice chat's calls into the system are gone through once at the start (the microphone allowed
 # beforehand, so no prompt waits for a tap nobody makes).
 xcrun simctl privacy "$device" grant microphone "$bundle" || true
@@ -129,9 +130,13 @@ if [ -n "$catalog_mods" ]; then
     fi
   done
 fi
-crashes=$(find "$HOME/Library/Logs/DiagnosticReports" -newermt "@$started" -name 'Starling*' 2>/dev/null || true)
+crashes=$(find "$HOME/Library/Logs/DiagnosticReports" -newer "$launch_marker" -name 'Starling*' 2>/dev/null || true)
 if [ -n "$crashes" ]; then
-  for report in $crashes; do echo "::group::$report"; head -120 "$report"; echo "::endgroup::"; done
+  while IFS= read -r report; do
+    echo "::group::$report"
+    head -120 "$report"
+    echo "::endgroup::"
+  done <<< "$crashes"
   # The Simulator-only stop above ends the app too.
   if [ $simulator_stop = 0 ]; then
     echo '::error::the app crashed in the Simulator (reports above)'
