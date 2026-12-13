@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Horizon Pocket Edition, "Horizon PE" under its icon (packaging/ios/project.yml's HorizonPE target,
+  Horizon Pocket Edition, "Starling iOS" under its icon (packaging/ios/project.yml's HorizonPE target,
   IOS-SYNC.md): an iOS port of Horizon (Minecraft: Java Edition in Rust) based on Starling, Horizon's Android
   port, drawn with Metal. Its executable, HorizonPE, is the cross-compiled `horizon-ios-game` binary; its
   bundle identifier is dev.horizon.pocketedition. A separate app from Horizon's iOS app (dev.horizon.game): both
@@ -12,7 +12,7 @@
   IOS_PATCHES.md) for the one window scene declared below.
 
   UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace put the game folder (the app's Documents:
-  worlds, packs, mods, options, logs) in the Files app as "Horizon PE", where Android's shared storage has
+  worlds, packs, mods, options, logs) in the Files app as "Starling iOS", where Android's shared storage has
   its Starling folder. The document types are what Starling's Android app opens: its own .starling files,
   Horizon's mods (.hmod, .hnmod), Bedrock packs and worlds, zips (packs, worlds, prepared resources) and
   PNG skins; each goes to the import inbox (crates/horizon-client/src/import.rs).
@@ -22,7 +22,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Horizon PE</string>
+	<string>Starling iOS</string>
 	<key>CFBundleExecutable</key>
 	<string>HorizonPE</string>
 	<key>CFBundleIconName</key>
@@ -32,7 +32,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Horizon PE</string>
+	<string>Starling iOS</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -194,15 +194,15 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Horizon PE finds worlds opened to LAN, plays with friends nearby and joins servers on this network.</string>
+	<string>Starling iOS finds worlds opened to LAN, plays with friends nearby and joins servers on this network.</string>
 	<!-- F2 adds the screenshot to Photos, as Android publishes it to the gallery. iOS ends an app that
 	     asks without this description. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Horizon PE saves your screenshots to Photos.</string>
+	<string>Starling iOS saves your screenshots to Photos.</string>
 	<!-- Gyro aiming: CoreMotion's gyroscope asks for nothing, but some iOS versions want the motion
 	     description present before any motion API is touched. -->
 	<key>NSMotionUsageDescription</key>
-	<string>Horizon PE aims with the phone's gyroscope when the touch layout asks for it.</string>
+	<string>Starling iOS aims with the phone's gyroscope when the touch layout asks for it.</string>
 	<!-- Without it an iPhone caps every app at 60 Hz; with it ProMotion follows the game's frames. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>

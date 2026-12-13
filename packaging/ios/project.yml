@@ -1,5 +1,5 @@
 # Horizon Pocket Edition, an iOS port of Horizon based on Starling's Android port, as an XcodeGen spec
-# (IOS-SYNC.md): the app HorizonPE.app, bundle identifier dev.horizon.pocketedition, "Horizon PE" under its icon
+# (IOS-SYNC.md): the app HorizonPE.app, bundle identifier dev.horizon.pocketedition, "Starling iOS" under its icon
 # (GameInfo.plist).
 #
 # Xcode does not like being edited in source control, so the repository keeps this file and
