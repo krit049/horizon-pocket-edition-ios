@@ -8,6 +8,8 @@
 # A fresh install starts in the launcher (M1), whose log is its own beside the game's
 # (Starling/launcher/logs): then the launcher's start and first frame are what the start must reach,
 # and the game's checks below don't apply.
+# HORIZON_LAUNCHER_AUTOPLAY=1 drives the launcher's Play once it drew (nothing taps in a Simulator):
+# then the game's start must follow in this same process, and both sides are read.
 #   tools/ci/ios_simulator_smoke.sh path/to/HorizonPE.app [CATALOG_MODS]
 # With CATALOG_MODS (`id@version,id@version`, the mods the app was built with:
 # tools/ios_native_sdk.py), the start must also say it read each mod's package from the bundle.
@@ -32,6 +34,8 @@ fi
 app=$1
 catalog_mods=${2:-}
 bundle=dev.horizon.pocketedition
+# The launcher's Play is driven itself (see above).
+autoplay=1
 echo "Simulator: $device"
 # Already started (--boot) or not: either way it is waited for until it has.
 xcrun simctl boot "$device" || true
@@ -41,7 +45,7 @@ started=$(date +%s)
 # Voice chat's calls into the system are gone through once at the start (the microphone allowed
 # beforehand, so no prompt waits for a tap nobody makes).
 xcrun simctl privacy "$device" grant microphone "$bundle" || true
-SIMCTL_CHILD_HORIZON_VOICE_SELFTEST=1 xcrun simctl launch "$device" "$bundle"
+SIMCTL_CHILD_HORIZON_VOICE_SELFTEST=1 SIMCTL_CHILD_HORIZON_LAUNCHER_AUTOPLAY=$autoplay xcrun simctl launch "$device" "$bundle"
 sleep 120
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 logs="$data/Documents/logs"
@@ -49,11 +53,11 @@ launcher_logs="$data/Library/Application Support/Starling/launcher/logs"
 # A slow machine gets more time: a Simulator's first start can take minutes there, and after two
 # the log had only its first lines, which read as a start that never drew (it passed when run
 # again). The start is read once its log says the title screen is being made (or the launcher drew
-# its first frame), or it stopped, or five more minutes have gone.
+# its first frame, without autoplay), or it stopped, or five more minutes have gone.
 settled() {
   grep -q 'panicked at' "$logs/stderr.log" 2>/dev/null && return 0
   grep -qF 'Horizon: loading the title artwork' "$logs/latest.log" 2>/dev/null     && grep -qF 'Horizon voice self-test: done' "$logs/latest.log" 2>/dev/null && return 0
-  grep -qF 'Horizon: the launcher drew its first frame' "$launcher_logs/latest.log" 2>/dev/null
+  [ -z "$autoplay" ] && grep -qF 'Horizon: the launcher drew its first frame' "$launcher_logs/latest.log" 2>/dev/null
 }
 waited=120
 until settled || [ $waited -ge 420 ]; do
@@ -77,13 +81,17 @@ elif grep -q 'panicked at' "$logs/stderr.log" 2>/dev/null; then
   echo '::error::the app panicked in the Simulator (stderr.log above)'
   failed=1
 fi
+ran_launcher=0
 if grep -qF 'Horizon: iOS, launcher over game folder' "$launcher_logs/latest.log" 2>/dev/null; then
   echo 'The app started in the launcher.'
+  ran_launcher=1
   if ! grep -qF 'Horizon: the launcher drew its first frame' "$launcher_logs/latest.log" 2>/dev/null; then
     echo "::error::the launcher did not draw its first frame (launcher.log above)"
     failed=1
   fi
-else
+fi
+# Without the launcher (the game first), or after its Play (autoplay): the game's start.
+if [ $ran_launcher = 0 ] || [ -n "$autoplay" ]; then
   # The app here has no game files (they are fetched on the phone), so from the 0.9.0 engine on the
   # start ends on the setup screen, drawn by the loading screen's own small renderer: its first
   # frame is as far as it goes. (With game files the game's renderer follows, and stops at the

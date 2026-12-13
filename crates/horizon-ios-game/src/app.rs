@@ -176,6 +176,7 @@ pub fn main() {
         phase,
         started: false,
         closing: false,
+        autoplay_done: false,
     };
     if let Err(e) = event_loop.run_app(&mut app) {
         eprintln!("Horizon: the event loop failed: {e}");
@@ -204,6 +205,8 @@ struct App {
     /// The launcher or game ended to hand over or start again, which takes a new process:
     /// the app closes once the notice that says so is answered.
     closing: bool,
+    /// The Simulator's autoplay pressed Play already (HORIZON_LAUNCHER_AUTOPLAY).
+    autoplay_done: bool,
 }
 
 impl App {
@@ -307,11 +310,22 @@ impl App {
         self.handler = Some(game);
     }
 
-    /// After each callback: a launcher or game that asked to end (Quit, the exit
-    /// question), to start again, or to hand over (Play, the Launcher button) ends here,
-    /// saving what it holds, as the desktop's does when its loop returns. iOS starts no app
-    /// for another, so a handover is a notice to open the app again.
+    /// After each callback: a launcher or game that asked to end (Quit, the exit question),
+    /// to start again, or to hand over (Play, the Launcher button) ends here, saving what
+    /// it holds, as the desktop's does when its loop returns. Play starts the game in this
+    /// process; going back and restarts still take a new one (a notice to open the app again).
     fn after_callback(&mut self, event_loop: &ActiveEventLoop) {
+        // The Simulator's smoke check drives Play itself (nothing taps there): once the
+        // launcher drew, press it, and the game's start is read too.
+        if matches!(self.phase, Phase::Launcher)
+            && !self.autoplay_done
+            && self.handler.is_some()
+            && std::env::var_os("HORIZON_LAUNCHER_AUTOPLAY").is_some()
+            && self.launcher_drew()
+        {
+            self.autoplay_done = true;
+            let _ = horizon_client::ha_launcher::play(false);
+        }
         let exit = winit::platform::ios::take_exit_request();
         let restart = horizon_client::ios::take_restart();
         let play = horizon_client::ios::take_play_request();
@@ -356,23 +370,42 @@ impl App {
             }
             self.closing = true;
         } else if play {
-            // The launcher's Play: the next start is the game's, in the instance it chose.
-            log::info!("Horizon: the launcher ended into the game: asking to reopen the app");
-            log::logger().flush();
-            let shown = horizon_gamecontroller::notice(
-                &horizon_client::lang::get_or("pocket.play.title", "Starting the game"),
-                &horizon_client::lang::get_or(
-                    "pocket.play.message",
-                    "The launcher is done. %s has to start again to play, and iOS lets no app \
-                     open itself: tap OK, then open %s again.",
-                )
-                .replace("%s", name),
-                &horizon_client::lang::get_or("gui.ok", "OK"),
-            );
-            if !shown {
-                std::process::exit(0);
+            // Play in the launcher: the launcher is done (dropped above), and the game starts
+            // now, in this process and on this loop. None of the game's once-a-process start
+            // ran yet (that is start_game's), so unlike a restart this needs no new process.
+            log::info!("Horizon: Play pressed: starting the game in this process");
+            horizon_client::ha_launcher::platform::clear_window();
+            let choice = horizon_client::ha_launcher::start(&self.private, &self.folder);
+            let instance = match choice {
+                horizon_client::ha_launcher::Start::Game(instance) => instance,
+                // Play wrote the launch request just now and nothing cleared it, so the choice
+                // is the game's; if it ever is not, reopening retries it.
+                horizon_client::ha_launcher::Start::Launcher => {
+                    self.play_reopen();
+                    return;
+                }
+            };
+            self.home = instance;
+            // As the start did for a game start: the game's folder is the current one, and the
+            // game reads it from the environment. Standard error stays the launcher's
+            // (Documents/logs): one log a process, which the smoke check reads.
+            //
+            // SAFETY: the launcher's threads are its log writer and a finished cleanup, which
+            // hold absolute paths and read no environment; the game's threads start after this.
+            if let Err(error) = std::env::set_current_dir(&self.home) {
+                log::warn!("Horizon: cannot enter {}: {error}", self.home.display());
             }
-            self.closing = true;
+            unsafe {
+                std::env::set_var("HORIZON_HOME", &self.home);
+            }
+            self.phase = Phase::Game;
+            self.start_game(event_loop);
+            if self.handler.is_none() {
+                // The game never made it: the launch request is still written (start_game
+                // clears it once the game is on its way), so reopening retries the game.
+                log::warn!("Horizon: the game did not start in this process: asking to reopen");
+                self.play_reopen();
+            }
         } else if restart {
             // The engine registers its mods and seals its tables once a process, so starting
             // again takes a new one, as Android's restart of its activity is. iOS starts no app
@@ -405,6 +438,34 @@ impl App {
             log::logger().flush();
             std::process::exit(0);
         }
+    }
+
+    /// The game could not start in this process: the notice that asks to open the app again,
+    /// into the game the launch request still names.
+    fn play_reopen(&mut self) {
+        let name = horizon_client::APP_NAME;
+        log::info!("Horizon: asking to reopen the app into the game");
+        log::logger().flush();
+        let shown = horizon_gamecontroller::notice(
+            &horizon_client::lang::get_or("pocket.play.title", "Starting the game"),
+            &horizon_client::lang::get_or(
+                "pocket.play.message",
+                "The launcher is done. %s has to start again to play, and iOS lets no app \
+                 open itself: tap OK, then open %s again.",
+            )
+            .replace("%s", name),
+            &horizon_client::lang::get_or("gui.ok", "OK"),
+        );
+        if !shown {
+            std::process::exit(0);
+        }
+        self.closing = true;
+    }
+
+    /// Whether the launcher drew its first frame (its own log says so): the autoplay's cue.
+    fn launcher_drew(&self) -> bool {
+        std::fs::read_to_string(self.private.join("launcher/logs/latest.log"))
+            .is_ok_and(|log| log.contains("Horizon: the launcher drew its first frame"))
     }
 
     /// `callback` with the launcher or game on its stack, then what it asked for.

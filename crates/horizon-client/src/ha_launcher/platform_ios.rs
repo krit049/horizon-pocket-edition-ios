@@ -18,6 +18,12 @@ pub fn set_window(window: std::sync::Arc<winit::window::Window>) {
     WINDOW.with(|slot| *slot.borrow_mut() = Some(window));
 }
 
+/// The launcher's window is gone (Play starts the game in this process): forget it, so the
+/// game opens its own. iOS-only: Android's launcher and game are separate processes.
+pub fn clear_window() {
+    WINDOW.with(|slot| *slot.borrow_mut() = None);
+}
+
 pub fn vibrate(pulse: crate::ha_launcher::client::gamepad::Pulse) {
     let amplitude = pulse.strong.max(pulse.weak).clamp(0.0, 1.0);
     if amplitude == 0.0 || pulse.millis == 0 {

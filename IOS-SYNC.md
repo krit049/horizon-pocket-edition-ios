@@ -77,9 +77,9 @@ Starling's source (Horizon with Starling's Android port) with the iOS layer on t
    `super::` is `game` wherever the file is.
 6. What Starling's Android app does through its launcher (Horizon Android's, `ha_launcher`: instances, the wardrobe,
    Play and back) runs on iOS too (M1): the app starts in the launcher unless the last start chose the game.
-   The launcher's Android-only files have iOS counterparts beside them (`ha_launcher/*_ios.rs`); a handover
-   (Play, the Launcher button) is a notice to open the app again, as any restart is, since iOS starts no app
-   for another.
+   The launcher's Android-only files have iOS counterparts beside them (`ha_launcher/*_ios.rs`); Play starts
+   the game in this process, on the same loop, while the Launcher button and any restart are still a notice
+   to open the app again, since iOS starts no app again.
 
 ## Sync procedure
 
@@ -274,6 +274,7 @@ module into area folders (`game/starling/`, `game/interface/`, `game/runtime/`, 
 | `horizon-client/src/ha_launcher/browser/horizon.rs`, `proxy.rs`, `browser/installed.rs` | The phones' branches (`any(android, ios)`); the desktop-only datapack install and settings stay out | Their `not(android)` branches name desktop modules this tree does not have |
 | `horizon-client/src/game/interface/screens.rs`, `startup_menu.rs`, `game/world/world_session.rs`, `game/starling/mobile_controls/mod.rs`, `android_control_ui.rs`, `title.rs` | The pause menu's Launcher row, `Action::Launcher` and the control hub's Launcher button are the phones' | Back from the game to the launcher on iOS |
 | `horizon-ios-game/src/app.rs`, `horizon-client/src/ios.rs` | The app boots the launcher or the game (`ha_launcher::start`, one a process); Play, the Launcher button and restarts close with a notice to open the app again (`ios::play_requested`, `pocket.play.*`, `pocket.launcher.*`); `ios` answers `first_frame_shown`, `apply_display_settings` and `pad_state` for the launcher | M1 |
+| `horizon-ios-game/src/app.rs` (`after_callback`, `play_reopen`, `launcher_drew`), `ha_launcher/platform_ios.rs` (`clear_window`), `tools/ci/ios_simulator_smoke.sh` | Play starts the game in this process, on the same loop (the launcher drops, the instance becomes home); only a game that never starts asks to reopen. The smoke check autoplays it (`HORIZON_LAUNCHER_AUTOPLAY`) and reads both starts | Play goes straight into the game (M1 follow-up) |
 
 ## Gate ledger
 
