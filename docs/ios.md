@@ -23,6 +23,12 @@ What differs from Android, because iOS does not allow it or does it another way:
   app, since iOS lets no app install another by itself. An app built in a fork, or with native
   mods, is told how to update there instead. There is no separate recovery window before the
   game starts.
+- **Memory:** the project asks iOS for a higher memory ceiling (`HorizonPE.entitlements`:
+  `increased-memory-limit` and `extended-virtual-addressing`), but an unsigned IPA carries no
+  entitlements: they take effect only if the tool that signs the app for the device includes
+  them. A free Apple ID's signature may not carry them; a paid developer signature, TrollStore
+  or a jailbreak honours them. Without them the Jetsam guard (Video Settings > Performance >
+  Memory) sheds quality instead of the system ending the app.
 
 ## Catalog mods
 

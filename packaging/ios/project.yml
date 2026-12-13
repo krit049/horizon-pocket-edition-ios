@@ -46,6 +46,8 @@ targets:
     type: application
     platform: iOS
     productName: HorizonPE
+    entitlements:
+      path: HorizonPE.entitlements
     sources:
       - path: GameShell
       - path: Assets.xcassets
