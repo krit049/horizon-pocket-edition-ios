@@ -279,6 +279,7 @@ module into area folders (`game/starling/`, `game/interface/`, `game/runtime/`, 
 | `horizon-client/src/ha_launcher/login.rs` (`open_link`) | Microsoft sign-in opens the plain code page (the code stays copied for pasting): filling it through the link (`?otc=...`) is what Microsoft refuses with invalid_request | M2: the sign-in works again (shared with Android) |
 | `horizon-ios-game/src/ai_control.rs` (worker), `horizon-client/src/ios.rs` (`AiControlHook`), options UI `AiControl` page | AI Control (merged from main): a goal goes to the model, its commands play the game; the API key lives in the Keychain | M2: the AI plays along |
 | `ha_launcher/{launcher,launcher_pages,launcher_gesture}.rs` (`glide_list`, `release_velocity`) | Launcher catalog lists glide after a flick (momentum, the ends stop it); a new touch, the wheel or a tap takes over | M2: lists scroll like YouTube |
+| `ha_launcher/browser/download.rs` (`fetch`, `agent`) | Pack downloads survive flaky links: five minutes a read, three attempts when interrupted; checksum and size checks unchanged | M2: big packs (Patrix) install |
 
 ## Gate ledger
 
