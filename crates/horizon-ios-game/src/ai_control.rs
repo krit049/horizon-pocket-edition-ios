@@ -609,10 +609,10 @@ pub fn validate_command(cmd: &AiCommand) -> Result<(), String> {
 fn arg_str<'a>(args: &'a Value, keys: &[&str]) -> Option<&'a str> {
     let obj = args.as_object()?;
     for k in keys {
-        if let Some(v) = obj.get(*k) {
-            if let Some(s) = v.as_str() {
-                return Some(s.trim());
-            }
+        if let Some(v) = obj.get(*k)
+            && let Some(s) = v.as_str()
+        {
+            return Some(s.trim());
         }
     }
     // Some models put a bare value in "value"/"text"
@@ -626,10 +626,10 @@ fn arg_f64(args: &Value, keys: &[&str]) -> Option<f64> {
             if let Some(n) = v.as_f64() {
                 return Some(n);
             }
-            if let Some(s) = v.as_str() {
-                if let Ok(n) = s.trim().parse::<f64>() {
-                    return Some(n);
-                }
+            if let Some(s) = v.as_str()
+                && let Ok(n) = s.trim().parse::<f64>()
+            {
+                return Some(n);
             }
         }
     }
@@ -643,15 +643,15 @@ fn arg_i64(args: &Value, keys: &[&str]) -> Option<i64> {
             if let Some(n) = v.as_i64() {
                 return Some(n);
             }
-            if let Some(n) = v.as_f64() {
-                if n.is_finite() && n.fract() == 0.0 {
-                    return Some(n as i64);
-                }
+            if let Some(n) = v.as_f64()
+                && n.is_finite() && n.fract() == 0.0
+            {
+                return Some(n as i64);
             }
-            if let Some(s) = v.as_str() {
-                if let Ok(n) = s.trim().parse::<i64>() {
-                    return Some(n);
-                }
+            if let Some(s) = v.as_str()
+                && let Ok(n) = s.trim().parse::<i64>()
+            {
+                return Some(n);
             }
         }
     }
@@ -726,11 +726,11 @@ pub fn command_to_line(cmd: &AiCommand) -> Result<String, String> {
             let y = arg_i64(args, &["y"]).unwrap_or(0);
             let z = arg_i64(args, &["z"]).unwrap_or(0);
             let mut out = format!("place {} {} {}", x, y, z);
-            if let Some(item) = arg_str(args, &["item"]) {
-                if !item.is_empty() {
-                    out.push_str(" --item ");
-                    out.push_str(item);
-                }
+            if let Some(item) = arg_str(args, &["item"])
+                && !item.is_empty()
+            {
+                out.push_str(" --item ");
+                out.push_str(item);
             }
             if arg_bool(args, &["sneak"]) {
                 out.push_str(" --sneak");
@@ -739,10 +739,10 @@ pub fn command_to_line(cmd: &AiCommand) -> Result<String, String> {
         }
         "use-item" => {
             let mut out = "use-item".to_owned();
-            if let Some(hold) = arg_f64(args, &["hold", "seconds", "duration"]) {
-                if hold > 0.0 {
-                    out.push_str(&format!(" --hold {}", format_f64(hold)));
-                }
+            if let Some(hold) = arg_f64(args, &["hold", "seconds", "duration"])
+                && hold > 0.0
+            {
+                out.push_str(&format!(" --hold {}", format_f64(hold)));
             }
             out
         }
@@ -1056,10 +1056,10 @@ fn plan_from_openai(text: &str, tool_calls: &[OpenAiToolCall]) -> Option<AiPlan>
     // Prefer tool calls named horizon_commands.
     for call in tool_calls {
         if call.name == "horizon_commands" || call.name == "run_commands" {
-            if let Ok(value) = serde_json::from_str::<Value>(&call.arguments) {
-                if let Ok(plan) = parse_plan_value(&value) {
-                    return Some(plan);
-                }
+            if let Ok(value) = serde_json::from_str::<Value>(&call.arguments)
+                && let Ok(plan) = parse_plan_value(&value)
+            {
+                return Some(plan);
             }
             if let Ok(plan) = parse_plan_json(&call.arguments) {
                 return Some(plan);
@@ -1068,10 +1068,10 @@ fn plan_from_openai(text: &str, tool_calls: &[OpenAiToolCall]) -> Option<AiPlan>
     }
     // Any tool call whose args look like a plan.
     for call in tool_calls {
-        if let Ok(value) = serde_json::from_str::<Value>(&call.arguments) {
-            if let Ok(plan) = parse_plan_value(&value) {
-                return Some(plan);
-            }
+        if let Ok(value) = serde_json::from_str::<Value>(&call.arguments)
+            && let Ok(plan) = parse_plan_value(&value)
+        {
+            return Some(plan);
         }
     }
     // JSON in text fallback.
@@ -1096,10 +1096,10 @@ pub fn parse_anthropic_response(body: &Value) -> Result<ModelReply, String> {
     for block in content {
         match block.get("type").and_then(Value::as_str) {
             Some("text") => {
-                if let Some(t) = block.get("text").and_then(Value::as_str) {
-                    if !t.is_empty() {
-                        text_parts.push(t.to_owned());
-                    }
+                if let Some(t) = block.get("text").and_then(Value::as_str)
+                    && !t.is_empty()
+                {
+                    text_parts.push(t.to_owned());
                 }
             }
             Some("tool_use") => {
@@ -1177,8 +1177,10 @@ mod ios_runtime {
 
     fn manager() -> &'static Manager {
         MANAGER.get_or_init(|| {
-            let mut state = RuntimeState::default();
-            state.settings = load_settings_from_disk().unwrap_or_default().normalized();
+            let mut state = RuntimeState {
+                settings: load_settings_from_disk().unwrap_or_default().normalized(),
+                ..RuntimeState::default()
+            };
             let has_key = keychain_get().map(|v| !v.is_empty()).unwrap_or(false);
             state.has_api_key = has_key;
             state.api_key_masked = if has_key {

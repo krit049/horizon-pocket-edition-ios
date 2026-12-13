@@ -50,6 +50,7 @@ SIMCTL_CHILD_HORIZON_VOICE_SELFTEST=1 SIMCTL_CHILD_HORIZON_LAUNCHER_AUTOPLAY=$au
 sleep 120
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 logs="$data/Documents/logs"
+game_log="$logs/latest.log"
 launcher_logs="$data/Library/Application Support/Starling/launcher/logs"
 # A slow machine gets more time: a Simulator's first start can take minutes there, and after two
 # the log had only its first lines, which read as a start that never drew (it passed when run
@@ -57,7 +58,11 @@ launcher_logs="$data/Library/Application Support/Starling/launcher/logs"
 # its first frame, without autoplay), or it stopped, or five more minutes have gone.
 settled() {
   grep -q 'panicked at' "$logs/stderr.log" 2>/dev/null && return 0
-  grep -qF 'Horizon: loading the title artwork' "$logs/latest.log" 2>/dev/null     && grep -qF 'Horizon voice self-test: done' "$logs/latest.log" 2>/dev/null && return 0
+  # Play hands off in-process. The process logger may still write to the launcher log.
+  if grep -qF 'Horizon: iOS, game folder' "$launcher_logs/latest.log" 2>/dev/null; then
+    game_log="$launcher_logs/latest.log"
+  fi
+  grep -qF 'Horizon: loading the title artwork'  "$game_log" 2>/dev/null     && grep -qF 'Horizon voice self-test: done' "$game_log" 2>/dev/null && return 0
   [ -z "$autoplay" ] && grep -qF 'Horizon: the launcher drew its first frame' "$launcher_logs/latest.log" 2>/dev/null
 }
 waited=120
@@ -67,7 +72,7 @@ until settled || [ $waited -ge 420 ]; do
 done
 echo "The start was read $waited seconds in."
 echo "::group::stderr.log"; cat "$logs/stderr.log" 2>/dev/null || true; echo "::endgroup::"
-echo "::group::latest.log"; cat "$logs/latest.log" 2>/dev/null || true; echo "::endgroup::"
+echo "::group::latest.log"; cat "$game_log" 2>/dev/null || true; echo "::endgroup::"
 echo "::group::launcher.log"; cat "$launcher_logs/latest.log" 2>/dev/null || true; echo "::endgroup::"
 failed=0
 # The Simulator's GPU is not of Apple's family 4, so wgpu gives it 15 inter-stage shader variables
@@ -97,22 +102,22 @@ if [ $ran_launcher = 0 ] || [ -n "$autoplay" ]; then
   # start ends on the setup screen, drawn by the loading screen's own small renderer: its first
   # frame is as far as it goes. (With game files the game's renderer follows, and stops at the
   # Simulator's limit above.)
-  if ! grep -qE 'Horizon: loading screen shown|Horizon renderer: creating the pipelines' "$logs/latest.log" 2>/dev/null; then
+  if ! grep -qE 'Horizon: loading screen shown|Horizon renderer: creating the pipelines' "$game_log" 2>/dev/null; then
     echo "::error::the game did not draw its loading screen (latest.log above)"
     failed=1
   fi
-  if ! grep -q 'Horizon renderer: device ready' "$logs/latest.log" 2>/dev/null; then
+  if ! grep -q 'Horizon renderer: device ready' "$game_log" 2>/dev/null; then
     echo "::error::the renderer got no device (latest.log above)"
     failed=1
   fi
   # Voice chat's self-test went through every call without the system refusing one as unknown
   # (what a machine with no microphone answers is shown, not judged).
-  grep -F 'Horizon voice self-test' "$logs/latest.log" 2>/dev/null | sed 's/^/  /' || true
-  if ! grep -qF 'Horizon voice self-test: done' "$logs/latest.log" 2>/dev/null; then
+  grep -F 'Horizon voice self-test' "$game_log" 2>/dev/null | sed 's/^/  /' || true
+  if ! grep -qF 'Horizon voice self-test: done' "$game_log" 2>/dev/null; then
     echo "::error::voice chat's self-test did not finish (latest.log above)"
     failed=1
   fi
-  if ! grep -qE 'Horizon: iOS, game folder' "$logs/latest.log" 2>/dev/null; then
+  if ! grep -qE 'Horizon: iOS, game folder' "$game_log" 2>/dev/null; then
     echo "::error::Starling's start did not reach its log (latest.log above)"
     failed=1
   fi
@@ -158,7 +163,7 @@ fi
 # The job log lives on a host this repo's tooling cannot read back: on failure, the logs' own last
 # lines go into annotations (one per file) so a failed start can still be read.
 if [ $failed = 1 ]; then
-  for f in "$launcher_logs/latest.log" "$logs/latest.log" "$logs/stderr.log"; do
+  for f in "$launcher_logs/latest.log" "$game_log" "$logs/stderr.log"; do
     [ -f "$f" ] || continue
     excerpt=$(tail -6 "$f" 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g' || true)
     if [ -n "$excerpt" ]; then echo "::error::tail ${f##*/}: %0A$excerpt"; fi
