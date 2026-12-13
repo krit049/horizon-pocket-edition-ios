@@ -197,7 +197,7 @@ impl AiControlSettings {
             }
             if is_sensitive_header(k) {
                 return Err(ValidationError::Invalid(
-                    "header name".into(),
+                    "header name",
                     "API key / Authorization must be set via the API key field, not custom headers"
                         .into(),
                 ));
@@ -284,8 +284,6 @@ pub fn endpoint_for_request(endpoint: &str, format: ApiFormat) -> String {
         ApiFormat::OpenAiCompatible => {
             if lower.ends_with("/chat/completions") || lower.ends_with("/responses") {
                 e
-            } else if lower.ends_with("/v1") {
-                format!("{e}/chat/completions")
             } else {
                 format!("{e}/chat/completions")
             }
@@ -293,8 +291,6 @@ pub fn endpoint_for_request(endpoint: &str, format: ApiFormat) -> String {
         ApiFormat::AnthropicMessages => {
             if lower.ends_with("/messages") {
                 e
-            } else if lower.ends_with("/v1") {
-                format!("{e}/messages")
             } else {
                 format!("{e}/messages")
             }
@@ -409,15 +405,15 @@ pub fn extract_json_value(text: &str) -> Option<Value> {
         if t.is_empty() {
             continue;
         }
-        if let Ok(v) = serde_json::from_str::<Value>(t) {
-            if looks_like_plan(&v) {
-                return Some(v);
-            }
+        if let Ok(v) = serde_json::from_str::<Value>(t)
+            && looks_like_plan(&v)
+        {
+            return Some(v);
         }
-        if let Some(v) = extract_balanced_json(t) {
-            if looks_like_plan(&v) {
-                return Some(v);
-            }
+        if let Some(v) = extract_balanced_json(t)
+            && looks_like_plan(&v)
+        {
+            return Some(v);
         }
     }
     // Then balanced JSON candidates in the text.
@@ -467,12 +463,12 @@ fn balanced_json_candidates(text: &str) -> Vec<Value> {
     let mut i = 0;
     while i < bytes.len() {
         let b = bytes[i];
-        if b == b'{' || b == b'[' {
-            if let Some((end, value)) = parse_balanced_json_at(text, i) {
-                out.push(value);
-                i = end;
-                continue;
-            }
+        if (b == b'{' || b == b'[')
+            && let Some((end, value)) = parse_balanced_json_at(text, i)
+        {
+            out.push(value);
+            i = end;
+            continue;
         }
         i += 1;
     }
@@ -524,7 +520,7 @@ fn parse_balanced_json_at(text: &str, start: usize) -> Option<(usize, Value)> {
 
 pub fn validate_command(cmd: &AiCommand) -> Result<(), String> {
     let name = cmd.command.trim();
-    if !ALLOWED_COMMANDS.iter().any(|c| *c == name) {
+    if !ALLOWED_COMMANDS.contains(&name) {
         return Err(format!(
             "command '{}' is not allowed (allowed: {})",
             name,
@@ -566,10 +562,10 @@ pub fn validate_command(cmd: &AiCommand) -> Result<(), String> {
             let _x = arg_i64(args, &["x"]).ok_or("break.args.x is required")?;
             let _y = arg_i64(args, &["y"]).ok_or("break.args.y is required")?;
             let _z = arg_i64(args, &["z"]).ok_or("break.args.z is required")?;
-            if let Some(t) = arg_f64(args, &["timeout"]) {
-                if !t.is_finite() || t <= 0.0 || t > 120.0 {
-                    return Err("break.args.timeout must be between 0 and 120".into());
-                }
+            if let Some(t) = arg_f64(args, &["timeout"])
+                && (!t.is_finite() || t <= 0.0 || t > 120.0)
+            {
+                return Err("break.args.timeout must be between 0 and 120".into());
             }
             Ok(())
         }
@@ -577,18 +573,18 @@ pub fn validate_command(cmd: &AiCommand) -> Result<(), String> {
             let _x = arg_i64(args, &["x"]).ok_or("place.args.x is required")?;
             let _y = arg_i64(args, &["y"]).ok_or("place.args.y is required")?;
             let _z = arg_i64(args, &["z"]).ok_or("place.args.z is required")?;
-            if let Some(item) = arg_str(args, &["item"]) {
-                if !is_safe_item_name(item) {
-                    return Err("place.args.item is not a valid item name".into());
-                }
+            if let Some(item) = arg_str(args, &["item"])
+                && !is_safe_item_name(item)
+            {
+                return Err("place.args.item is not a valid item name".into());
             }
             Ok(())
         }
         "use-item" => {
-            if let Some(hold) = arg_f64(args, &["hold", "seconds", "duration"]) {
-                if !hold.is_finite() || hold < 0.0 || hold > 30.0 {
-                    return Err("use-item.args.hold must be between 0 and 30".into());
-                }
+            if let Some(hold) = arg_f64(args, &["hold", "seconds", "duration"])
+                && (!hold.is_finite() || hold < 0.0 || hold > 30.0)
+            {
+                return Err("use-item.args.hold must be between 0 and 30".into());
             }
             Ok(())
         }
