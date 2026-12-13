@@ -416,8 +416,8 @@ pub enum Action {
         dir: PathBuf,
         selected: Vec<String>,
     },
-    /// Starling on Android: back to the launcher (Horizon Android's, `ha_launcher`), where the
-    /// instance that opens directly is chosen.
+    /// Starling on the phones: back to the launcher (Horizon Android's, `ha_launcher`), where
+    /// the instance that opens directly is chosen.
     Launcher,
     /// Shared Worlds' Start or Join: the game takes the world with this id (`game/shared_worlds.rs`).
     SharedPlay {

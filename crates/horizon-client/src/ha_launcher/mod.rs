@@ -8,23 +8,45 @@
 //! Horizon Android knew it by.
 //!
 //! A process runs the launcher or the game, never both: winit's event loop is made once a process
-//! (`android::main`). Play keeps the chosen instance in `android-launcher.json` and starts the app
-//! again into the game ([`play`]); the Launcher button of the title screen and the pause menu
+//! (`android::main`; the app's own loop on iOS). Play keeps the chosen instance
+//! in `android-launcher.json` and starts the app again into the game ([`play`]); the Launcher
+//! button of the title screen and the pause menu
 //! starts it again into the launcher ([`back_to_launcher`]). An instance can open directly, which
 //! skips the launcher until the player turns that off there.
 #![allow(dead_code, clippy::all)]
 
 pub(crate) mod catalog;
 pub(crate) mod device_preferences;
+#[cfg(target_os = "android")]
 pub(crate) mod device_runtime;
+#[cfg(target_os = "ios")]
+pub(crate) mod device_runtime_ios;
+#[cfg(target_os = "ios")]
+pub(crate) use device_runtime_ios as device_runtime;
 pub(crate) mod display;
+#[cfg(target_os = "android")]
 pub(crate) mod document_bridge;
 pub(crate) mod document_store;
 pub(crate) mod documents;
+#[cfg(target_os = "android")]
 pub(crate) mod gallery;
+#[cfg(target_os = "ios")]
+pub(crate) mod gallery_ios;
+#[cfg(target_os = "ios")]
+pub(crate) use gallery_ios as gallery;
 pub(crate) mod launcher;
+#[cfg(target_os = "android")]
 pub(crate) mod native_ime;
+#[cfg(target_os = "ios")]
+pub(crate) mod native_ime_ios;
+#[cfg(target_os = "ios")]
+pub(crate) use native_ime_ios as native_ime;
+#[cfg(target_os = "android")]
 pub(crate) mod platform;
+#[cfg(target_os = "ios")]
+pub(crate) mod platform_ios;
+#[cfg(target_os = "ios")]
+pub(crate) use platform_ios as platform;
 pub(crate) mod search_queue;
 pub(crate) mod shader_catalog;
 // Horizon's desktop launcher's catalog search, downloads and skins, as Horizon Android shared them
@@ -228,10 +250,13 @@ pub(crate) mod backend {
     }
 }
 
+#[cfg(target_os = "android")]
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "android")]
 use winit::platform::android::activity::AndroidApp;
 
+#[cfg(target_os = "android")]
 thread_local! {
     pub(crate) static APP: RefCell<Option<AndroidApp>> = const { RefCell::new(None) };
 }
@@ -311,7 +336,7 @@ pub fn acknowledge_play(private: &Path) {
 }
 
 /// The game's next start, in the instance the launcher chose: the app starts again
-/// (`StarlingActivity.restart`).
+/// (`StarlingActivity.restart`; on iOS the app asks to be opened again, into the game).
 pub fn play(installed: bool) -> Result<(), String> {
     let marker = horizon_client::logging::private_home().join(PLAY);
     std::fs::write(&marker, b"")
@@ -321,9 +346,18 @@ pub fn play(installed: bool) -> Result<(), String> {
     } else {
         horizon_client::lang::get_or("starling.restart.setup", "Opening setup…")
     };
-    if !crate::android::call_restart(&message) {
-        let _ = std::fs::remove_file(marker);
-        return Err("Android could not start Starling. Try again.".into());
+    #[cfg(target_os = "android")]
+    {
+        if !crate::android::call_restart(&message) {
+            let _ = std::fs::remove_file(marker);
+            return Err("Android could not start Starling. Try again.".into());
+        }
+    }
+    // iOS starts no app for another: the app asks to be opened again, into the game.
+    #[cfg(target_os = "ios")]
+    {
+        let _ = message;
+        crate::ios::play_requested();
     }
     Ok(())
 }
@@ -375,6 +409,7 @@ pub fn game_started(folder: &Path, home: &Path) {
 }
 
 /// `StarlingActivity.nativeDocumentResult`: the file the launcher's picker chose (android_lib.rs).
+#[cfg(target_os = "android")]
 pub fn document_result(
     env: jni::JNIEnv<'_>,
     activity: jni::objects::JObject<'_>,
@@ -385,8 +420,18 @@ pub fn document_result(
     documents::document_result(env, activity, request, result, uri);
 }
 
+/// The launcher's run on iOS, from the app once the process has its folders and hooks: UIKit
+/// owns the event loop, so the launcher is handed to the app's loop as the game is.
+#[cfg(target_os = "ios")]
+pub fn run(home: PathBuf) {
+    backend::initialize(home.clone());
+    let launcher = launcher::Launcher::new(home);
+    let _ = crate::ios::take_launcher(Box::new(launcher));
+}
+
 /// The launcher's run, from `android::main` once the process has its folders and platform hooks:
 /// its window until the player leaves or presses Play.
+#[cfg(target_os = "android")]
 pub fn run(app: AndroidApp, home: PathBuf) {
     use winit::event_loop::EventLoop;
     use winit::platform::android::EventLoopBuilderExtAndroid;

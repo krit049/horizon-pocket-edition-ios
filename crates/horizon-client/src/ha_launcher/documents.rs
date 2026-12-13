@@ -5,6 +5,7 @@ use crate::ha_launcher::client::{
     hud::{HudAtlas, HudBatch, rgba},
     ui_theme::{Face, Ui, color},
 };
+#[cfg(target_os = "android")]
 use jni::{
     JNIEnv,
     objects::{JObject, JString},
@@ -113,8 +114,12 @@ pub fn begin(kind: Kind, home: PathBuf) -> std::result::Result<(), String> {
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
+    #[cfg(target_os = "android")]
+    let cache_missing = "Could not access the Android import cache";
+    #[cfg(target_os = "ios")]
+    let cache_missing = "Could not access the import cache";
     let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access the Android import cache")?
+        .ok_or(cache_missing)?
         .join("content-imports");
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind,
@@ -124,8 +129,12 @@ pub fn begin(kind: Kind, home: PathBuf) -> std::result::Result<(), String> {
         cache,
     });
     if !crate::ha_launcher::native_ime::pick_document() {
-        picker_failed("Android document picker is unavailable");
-        return Err("Android document picker is unavailable".into());
+        #[cfg(target_os = "android")]
+        let unavailable = "Android document picker is unavailable";
+        #[cfg(target_os = "ios")]
+        let unavailable = "The file picker is unavailable";
+        picker_failed(unavailable);
+        return Err(unavailable.into());
     }
     notice(format!("Choose a {} file", kind.label()), false);
     Ok(())
@@ -143,8 +152,12 @@ pub fn begin_appearance(
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
+    #[cfg(target_os = "android")]
+    let cache_missing = "Could not access Android's import cache";
+    #[cfg(target_os = "ios")]
+    let cache_missing = "Could not access the import cache";
     let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access Android's import cache")?
+        .ok_or(cache_missing)?
         .join("appearance-imports");
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
@@ -154,22 +167,31 @@ pub fn begin_appearance(
         cache,
     });
     if !crate::ha_launcher::native_ime::pick_document() {
-        picker_failed("Android document picker is unavailable");
-        return Err("Android document picker is unavailable".into());
+        #[cfg(target_os = "android")]
+        let unavailable = "Android document picker is unavailable";
+        #[cfg(target_os = "ios")]
+        let unavailable = "The file picker is unavailable";
+        picker_failed(unavailable);
+        return Err(unavailable.into());
     }
     notice("Choose a skin or cape PNG", false);
     Ok(())
 }
 
-/// Opens Android's `ACTION_OPEN_DOCUMENT` picker to import a file directly into `target_dir`.
+/// Opens the file picker (Android's `ACTION_OPEN_DOCUMENT`, Files' on iOS) to import a file
+/// directly into `target_dir`.
 pub fn begin_into_dir(target_dir: PathBuf) -> std::result::Result<(), String> {
     if busy() {
         return Err("Finish or cancel the current import first".into());
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
+    #[cfg(target_os = "android")]
+    let cache_missing = "Could not access the Android import cache";
+    #[cfg(target_os = "ios")]
+    let cache_missing = "Could not access the import cache";
     let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access the Android import cache")?
+        .ok_or(cache_missing)?
         .join("file-manager-imports");
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
@@ -179,19 +201,26 @@ pub fn begin_into_dir(target_dir: PathBuf) -> std::result::Result<(), String> {
         cache,
     });
     if !crate::ha_launcher::native_ime::pick_document() {
-        picker_failed("Android document picker is unavailable");
-        return Err("Android document picker is unavailable".into());
+        #[cfg(target_os = "android")]
+        let unavailable = "Android document picker is unavailable";
+        #[cfg(target_os = "ios")]
+        let unavailable = "The file picker is unavailable";
+        picker_failed(unavailable);
+        return Err(unavailable.into());
     }
     notice("Choose a file to import into this folder", false);
     Ok(())
 }
 
-/// Exports or shares a local file via Android MediaStore / SAF DocumentsUI.
+/// Exports or shares a local file via Android MediaStore / SAF DocumentsUI, or iOS's
+/// share sheet.
 pub fn export_file(
     home: &std::path::Path,
     profile: u32,
     file_path: &std::path::Path,
 ) -> std::result::Result<String, String> {
+    #[cfg(target_os = "ios")]
+    let _ = (home, profile);
     let meta = std::fs::symlink_metadata(file_path).map_err(|e| e.to_string())?;
     if meta.file_type().is_symlink() || !meta.is_file() {
         return Err("Only regular files can be exported.".into());
@@ -202,40 +231,54 @@ pub fn export_file(
         .ok_or("Invalid filename")?;
     if file_name.to_ascii_lowercase().ends_with(".png") {
         let _ = crate::ha_launcher::gallery::save(file_path);
+        #[cfg(target_os = "android")]
         return Ok(format!(
             "Exporting '{file_name}' to Pictures/HorizonAndroid..."
         ));
+        #[cfg(target_os = "ios")]
+        return Ok(format!("Opening '{file_name}' in the share sheet..."));
     }
-    let rel_str = file_path
-        .strip_prefix(home)
-        .ok()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let saf_folder = if rel_str.contains("horizon-mods") {
-        crate::ha_launcher::document_store::folder_id(profile, "mods")
-    } else if rel_str.contains("resourcepacks") {
-        crate::ha_launcher::document_store::folder_id(profile, "packs")
-    } else if rel_str.contains("shaderpacks") {
-        crate::ha_launcher::document_store::folder_id(profile, "shaders")
-    } else if rel_str.contains("saves") {
-        crate::ha_launcher::document_store::folder_id(profile, "worlds")
-    } else if rel_str.contains("performance") {
-        "reports".into()
-    } else {
-        crate::ha_launcher::document_store::ROOT.into()
-    };
-    if crate::ha_launcher::platform::open_documents(&saf_folder) {
-        Ok(format!(
-            "Opened '{file_name}' in Android Files for sharing/export."
-        ))
-    } else {
-        Ok(format!(
-            "Ready to export '{file_name}' via system Files > Starling."
-        ))
+    #[cfg(target_os = "ios")]
+    {
+        if horizon_gamecontroller::share(file_path) {
+            return Ok(format!("Opened '{file_name}' in the share sheet."));
+        }
+        return Ok(format!("Could not open the share sheet for '{file_name}'."));
+    }
+    #[cfg(target_os = "android")]
+    {
+        let rel_str = file_path
+            .strip_prefix(home)
+            .ok()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let saf_folder = if rel_str.contains("horizon-mods") {
+            crate::ha_launcher::document_store::folder_id(profile, "mods")
+        } else if rel_str.contains("resourcepacks") {
+            crate::ha_launcher::document_store::folder_id(profile, "packs")
+        } else if rel_str.contains("shaderpacks") {
+            crate::ha_launcher::document_store::folder_id(profile, "shaders")
+        } else if rel_str.contains("saves") {
+            crate::ha_launcher::document_store::folder_id(profile, "worlds")
+        } else if rel_str.contains("performance") {
+            "reports".into()
+        } else {
+            crate::ha_launcher::document_store::ROOT.into()
+        };
+        if crate::ha_launcher::platform::open_documents(&saf_folder) {
+            Ok(format!(
+                "Opened '{file_name}' in Android Files for sharing/export."
+            ))
+        } else {
+            Ok(format!(
+                "Ready to export '{file_name}' via system Files > Starling."
+            ))
+        }
     }
 }
 /// Called by the approved Activity result bridge, never from a game tick:
 /// `StarlingActivity.nativeDocumentResult` (android_lib.rs).
+#[cfg(target_os = "android")]
 pub fn document_result(
     mut env: JNIEnv<'_>,
     activity: JObject<'_>,
@@ -306,6 +349,47 @@ pub fn document_result(
         notice(format!("Import failed: {error}"), false);
     }
 }
+
+/// Files' picker's answer on iOS (native_ime_ios): the first file staged on a worker thread,
+/// as Android's `document_result` stages its document.
+#[cfg(target_os = "ios")]
+pub fn picked(paths: Vec<std::path::PathBuf>) {
+    let pending = STATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .request
+        .take();
+    let Some(pending) = pending else {
+        notice("Import interrupted. Choose the file again.", false);
+        return;
+    };
+    let Some(path) = paths.into_iter().next() else {
+        notice("Import cancelled", false);
+        return;
+    };
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "import".into());
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).working = true;
+    let spawned = std::thread::Builder::new()
+        .name("Content import".into())
+        .spawn(move || {
+            let result = (|| -> Result<()> {
+                let input = std::fs::File::open(&path)?;
+                stage(pending, input, name)
+            })();
+            STATE.lock().unwrap_or_else(|e| e.into_inner()).working = false;
+            if let Err(error) = result {
+                notice(format!("Import failed: {error}"), false);
+            }
+        });
+    if let Err(error) = spawned {
+        STATE.lock().unwrap_or_else(|e| e.into_inner()).working = false;
+        notice(format!("Import failed: {error}"), false);
+    }
+}
+
 fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()> {
     if let Some(target_dir) = request.target_dir {
         crate::ha_launcher::document_store::validate_entry_name(&name)?;

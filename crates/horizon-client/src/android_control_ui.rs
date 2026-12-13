@@ -1389,11 +1389,8 @@ const HUB_LINE_END: f32 = 292.0;
 /// On a hub too narrow for it beside the line under the title, the line goes; on one too narrow
 /// for it beside the title, there is none (the pause menu still has Launcher).
 fn hub_launcher_button(dx: f32, dy: f32, dw: f32) -> Option<[f32; 4]> {
-    // Horizon PE: iOS has no launcher (the app starts in the game), so the hub has no button for
-    // one: there it would save the world and end the game.
-    if cfg!(target_os = "ios") {
-        return None;
-    }
+    // Horizon PE: iOS runs the launcher too (M1), so the hub keeps its button there: it saves
+    // the world and ends the game into the launcher, as on Android.
     let r = [dx + dw - 272.0, dy + 10.0, 76.0, 28.0];
     (r[0] >= dx + HUB_TITLE_END).then_some(r)
 }

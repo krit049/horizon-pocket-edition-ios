@@ -11,7 +11,9 @@ pub mod android;
 // Horizon Android 0.7.8's launcher, before the game (ha_launcher/mod.rs).
 #[doc(hidden)]
 pub mod entry;
-#[cfg(target_os = "android")]
+// iOS runs it as its opening screen too (M1); its Android-only files have iOS counterparts
+// beside them.
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub mod ha_launcher;
 
 // The game's allocator lives in the library, not the executable: the prebuilt game (#589) is this crate as a

@@ -2259,7 +2259,7 @@ impl Game<'_> {
                 // As the pause menu's Launcher row: a world saves and the game ends as Quit does,
                 // and the app starts again in the launcher (ha_launcher).
                 InGameMenuAction::OpenLauncher => {
-                    #[cfg(target_os = "android")]
+                    #[cfg(any(target_os = "android", target_os = "ios"))]
                     crate::ha_launcher::back_to_launcher();
                     if self.title.is_some() || self.player.is_none() {
                         events.exit();

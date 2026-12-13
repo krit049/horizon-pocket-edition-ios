@@ -1148,7 +1148,7 @@ impl Loading {
         match action {
             Action::Quit => event_loop.exit(),
             Action::Launcher => {
-                #[cfg(target_os = "android")]
+                #[cfg(any(target_os = "android", target_os = "ios"))]
                 crate::ha_launcher::back_to_launcher();
                 event_loop.exit();
             }

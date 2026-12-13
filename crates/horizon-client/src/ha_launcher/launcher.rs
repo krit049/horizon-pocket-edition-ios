@@ -252,8 +252,12 @@ impl Launcher {
             renderer.resize(size.width, size.height);
             return Ok(());
         }
-        let window =
-            Arc::new(events.create_window(Window::default_attributes().with_title("Starling"))?);
+        let attributes = Window::default_attributes().with_title("Starling");
+        #[cfg(target_os = "ios")]
+        let attributes = crate::ios::window_attributes(attributes);
+        let window = Arc::new(events.create_window(attributes)?);
+        #[cfg(target_os = "ios")]
+        crate::ha_launcher::platform::set_window(window.clone());
         crate::ha_launcher::display::prepare(&window)?;
         // Starling's prepared resources, when there are any yet: the launcher shows before the
         // first preparing, with the theme's own faces (the boot screen's atlas).
