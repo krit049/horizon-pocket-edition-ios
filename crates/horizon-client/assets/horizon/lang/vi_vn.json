@@ -1648,5 +1648,20 @@
   "horizon.ai.note.manual": "Manual JSON uses the {\"commands\":[...],\"done\":false} schema.",
   "Zoom (hold)": "Zoom (hold)",
   "Waypoints: Menu": "Waypoints: Menu",
-  "Waypoints: Add Here": "Waypoints: Add Here"
+  "Waypoints: Add Here": "Waypoints: Add Here",
+  "Battery Saver": "Tiết kiệm pin",
+  "Performance Mode": "Chế độ hiệu suất",
+  "RAM Budget": "Ngân sách RAM",
+  "Jetsam Guard": "Bảo vệ Jetsam",
+  "RAM": "RAM",
+  "Memory": "Bộ nhớ",
+  "Low": "Thấp",
+  "Standard": "Tiêu chuẩn",
+  "High": "Cao",
+  "Unlock FPS": "Mở khóa FPS",
+  "heap": "heap",
+  "headroom": "trống",
+  "Memory: unknown": "Không rõ bộ nhớ",
+  "Low memory: shed %s. Raise it back in Video Settings when the device is calm.": "Bộ nhớ thấp: đã giảm %s. Hãy tăng lại trong Cài đặt video khi máy đã ổn định.",
+  "Low memory: nothing left to shed. Lower the view distance yourself.": "Bộ nhớ thấp: không còn gì để giảm. Hãy tự hạ tầm nhìn (view distance)."
 }

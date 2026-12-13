@@ -1091,5 +1091,18 @@
   "horizon.ai.note.manual": "Manual JSON uses the {\"commands\":[...],\"done\":false} schema.",
   "Zoom (hold)": "Zoom (hold)",
   "Waypoints: Menu": "Waypoints: Menu",
-  "Waypoints: Add Here": "Waypoints: Add Here"
+  "Waypoints: Add Here": "Waypoints: Add Here",
+  "Battery Saver": "省电",
+  "Performance Mode": "性能模式",
+  "RAM Budget": "内存预算",
+  "Jetsam Guard": "防内存终止保护",
+  "RAM": "内存",
+  "Memory": "内存",
+  "Low": "低",
+  "Standard": "标准",
+  "High": "高",
+  "Unlock FPS": "解锁帧率",
+  "heap": "堆内存",
+  "headroom": "可用内存",
+  "Memory: unknown": "内存未知"
 }

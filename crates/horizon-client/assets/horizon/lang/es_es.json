@@ -1091,5 +1091,18 @@
   "horizon.ai.note.manual": "Manual JSON uses the {\"commands\":[...],\"done\":false} schema.",
   "Zoom (hold)": "Zoom (hold)",
   "Waypoints: Menu": "Waypoints: Menu",
-  "Waypoints: Add Here": "Waypoints: Add Here"
+  "Waypoints: Add Here": "Waypoints: Add Here",
+  "Battery Saver": "Ahorro de batería",
+  "Performance Mode": "Modo de rendimiento",
+  "RAM Budget": "Presupuesto de RAM",
+  "Jetsam Guard": "Protección Jetsam",
+  "RAM": "RAM",
+  "Memory": "Memoria",
+  "Low": "Bajo",
+  "Standard": "Estándar",
+  "High": "Alto",
+  "Unlock FPS": "Desbloquear FPS",
+  "heap": "montón",
+  "headroom": "libre",
+  "Memory: unknown": "Memoria desconocida"
 }
