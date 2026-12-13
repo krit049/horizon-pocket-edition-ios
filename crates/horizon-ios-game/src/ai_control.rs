@@ -46,17 +46,12 @@ Prefer small steps: inspect with state, then act. \
 When the goal is complete or cannot be completed safely, return done=true with a short note. \
 Do not invent commands, do not claim actions you did not take, and do not include secrets.";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ApiFormat {
+    #[default]
     OpenAiCompatible,
     AnthropicMessages,
-}
-
-impl Default for ApiFormat {
-    fn default() -> Self {
-        Self::OpenAiCompatible
-    }
 }
 
 impl ApiFormat {
@@ -67,16 +62,6 @@ impl ApiFormat {
         }
     }
 
-    pub fn parse(value: &str) -> Option<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "openai" | "openai-compatible" | "open_ai" | "openai_compatible"
-            | "chat-completions" => Some(Self::OpenAiCompatible),
-            "anthropic" | "anthropic-messages" | "anthropic_messages" | "messages" => {
-                Some(Self::AnthropicMessages)
-            }
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -200,13 +185,13 @@ impl AiControlSettings {
             }
             if k.contains(':') || k.contains('\n') || k.contains('\r') {
                 return Err(ValidationError::Invalid(
-                    "header name".into(),
+                    "header name",
                     "contains ':' or newline".into(),
                 ));
             }
             if v.contains('\n') || v.contains('\r') {
                 return Err(ValidationError::Invalid(
-                    "header value".into(),
+                    "header value",
                     "contains newline".into(),
                 ));
             }
@@ -329,6 +314,14 @@ pub fn redact_for_log(value: &str) -> String {
     }
     out.push_str("...");
     out
+}
+
+fn redact_api_key(message: &str, api_key: &str) -> String {
+    if api_key.is_empty() {
+        message.to_owned()
+    } else {
+        message.replace(api_key, &redact_for_log(api_key))
+    }
 }
 
 pub fn parse_plan_value(value: &Value) -> Result<AiPlan, String> {
@@ -836,9 +829,6 @@ pub fn anthropic_tools() -> Value {
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 #[serde(tag = "role", rename_all = "lowercase")]
 pub enum ChatMessage {
-    System {
-        content: String,
-    },
     User {
         content: String,
     },
@@ -881,9 +871,6 @@ pub fn build_openai_request(settings: &AiControlSettings, messages: &[ChatMessag
     out_messages.push(json!({"role":"system","content":system}));
     for m in messages {
         match m {
-            ChatMessage::System { content } => {
-                out_messages.push(json!({"role":"system","content":content}));
-            }
             ChatMessage::User { content } => {
                 out_messages.push(json!({"role":"user","content":content}));
             }
@@ -943,7 +930,6 @@ pub fn build_anthropic_request(settings: &AiControlSettings, messages: &[ChatMes
 
     for m in messages {
         match m {
-            ChatMessage::System { content } => system_parts.push(content.clone()),
             ChatMessage::User { content } => {
                 out_messages.push(json!({"role":"user","content":content}));
             }
@@ -1326,12 +1312,19 @@ mod ios_runtime {
     }
 
     fn status_snapshot_json(state: &RuntimeState) -> String {
+        let warnings = state.settings.warnings(state.has_api_key);
         let value = json!({
             "running": state.running,
             "goal": state.goal,
             "status": state.status,
             "last_error": state.last_error,
             "step": state.step,
+            "warnings": {
+                "http_lan": warnings.http_lan,
+                "missing_model": warnings.missing_model,
+                "missing_endpoint": warnings.missing_endpoint,
+                "missing_key": warnings.missing_key,
+            },
         });
         value.to_string()
     }
@@ -1419,10 +1412,6 @@ mod ios_runtime {
             "release".to_owned(),
             Duration::from_millis(750),
         );
-    }
-
-    pub fn is_running() -> bool {
-        lock_state().running
     }
 
     fn build_http_agent(timeout: Duration) -> ureq::Agent {
@@ -1553,7 +1542,9 @@ mod ios_runtime {
                 let messages = vec![ChatMessage::User {
                     content: "Reply with a JSON object: {\"commands\":[],\"done\":true,\"note\":\"ok\"}. No other text.".to_owned(),
                 }];
-                let result = match provider_request(&test_settings, &messages, &key) {
+                let result = match provider_request(&test_settings, &messages, &key)
+                    .map_err(|e| redact_api_key(&e, &key))
+                {
                     Ok(reply) => {
                         let note = reply
                             .plan
@@ -1821,7 +1812,9 @@ mod ios_runtime {
                 s.status = format!("Thinking (step {step}/{max_steps})...");
             }
 
-            let reply = match provider_request(&settings, &messages, &api_key) {
+            let reply = match provider_request(&settings, &messages, &api_key)
+                .map_err(|e| redact_api_key(&e, &api_key))
+            {
                 Ok(r) => r,
                 Err(e) => {
                     final_status = "Provider error.".to_owned();

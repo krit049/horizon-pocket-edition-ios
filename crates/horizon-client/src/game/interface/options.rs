@@ -569,6 +569,18 @@ impl Game<'_> {
             if !last_error.is_empty() {
                 line = format!("{line}\nError: {last_error}");
             }
+            if let Some(warnings) = v.get("warnings") {
+                for (key, message) in [
+                    ("missing_endpoint", "Warning: AI provider endpoint is not set."),
+                    ("missing_model", "Warning: AI provider model is not set."),
+                    ("missing_key", "Warning: API key is not saved to Keychain."),
+                ] {
+                    if warnings.get(key).and_then(|x| x.as_bool()).unwrap_or(false) {
+                        line.push('\n');
+                        line.push_str(message);
+                    }
+                }
+            }
             ai.status_line = line;
         }
         ai.log_text = log;
