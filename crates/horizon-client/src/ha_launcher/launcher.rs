@@ -56,6 +56,12 @@ pub(super) struct Launcher {
     list_view: Option<[f32; 3]>,
     pending_focus: Option<pages::Action>,
     drag: Option<gesture::Drag>,
+    /// A flicked list's glide (density points a second): decays in `about_to_wait` until a
+    /// touch, the wheel or a tap takes over.
+    scroll_velocity: f32,
+    /// The active drag scrolled the catalog list (not the header above it).
+    drag_scrolled: bool,
+    last_frame: std::time::Instant,
     chooser: Option<chooser::Chooser>,
     exit_confirmation: bool,
     setup_destination_open: bool,
@@ -206,6 +212,9 @@ impl Launcher {
             list_view: None,
             pending_focus: None,
             drag: None,
+            scroll_velocity: 0.0,
+            drag_scrolled: false,
+            last_frame: std::time::Instant::now(),
             chooser: None,
             exit_confirmation: false,
             setup_destination_open: false,
@@ -401,6 +410,7 @@ impl Launcher {
         self.targets.clear();
         self.list_targets.clear();
         self.drag = None;
+        self.scroll_velocity = 0.0;
         if let Err(error) = self.catalog.config.save(&self.home) {
             self.fail(error);
         }
@@ -481,6 +491,30 @@ impl Launcher {
         let _ = std::fs::remove_file(self.home.join("android-error.txt"));
         Ok(())
     }
+
+    /// A flicked catalog list's glide: the release speed eases the list further until it is
+    /// slow or an end stops it. Only the catalog list glides (the chooser and the project
+    /// modal are short enough to stop dead).
+    fn glide_list(&mut self, dt: f32) {
+        if self.drag.is_some() || self.scroll_velocity == 0.0 {
+            return;
+        }
+        let maximum = self
+            .list_view
+            .map(|view| view[2])
+            .unwrap_or(f32::MAX)
+            .max(0.0);
+        let next = (self.catalog.scroll + self.scroll_velocity * dt).clamp(0.0, maximum);
+        self.catalog.scroll = next;
+        if next <= 0.0 || next >= maximum {
+            self.scroll_velocity = 0.0;
+            return;
+        }
+        self.scroll_velocity *= (-3.5 * dt).exp();
+        if self.scroll_velocity.abs() < 30.0 {
+            self.scroll_velocity = 0.0;
+        }
+    }
 }
 
 impl ApplicationHandler for Launcher {
@@ -494,6 +528,7 @@ impl ApplicationHandler for Launcher {
     fn suspended(&mut self, _events: &ActiveEventLoop) {
         crate::ha_launcher::diagnostics::heartbeat("suspended", || serde_json::json!({}));
         self.drag = None;
+        self.scroll_velocity = 0.0;
         if let Some(renderer) = &mut self.renderer {
             renderer.suspend_surface();
         }
@@ -534,6 +569,7 @@ impl ApplicationHandler for Launcher {
                 self.controller_repeat = None;
                 self.mouse_down = false;
                 self.drag = None;
+                self.scroll_velocity = 0.0;
                 Ok(())
             }
             WindowEvent::MouseInput {
@@ -554,6 +590,8 @@ impl ApplicationHandler for Launcher {
                 if self.exit_confirmation {
                     return;
                 }
+                // The wheel takes over from a glide.
+                self.scroll_velocity = 0.0;
                 let y = match delta {
                     winit::event::MouseScrollDelta::LineDelta(_, y) => y * 42.0,
                     winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / self.ui_density(),
@@ -603,11 +641,18 @@ impl ApplicationHandler for Launcher {
         if matches!(event, DeviceEvent::Removed) {
             self.mouse_down = false;
             self.drag = None;
+            self.scroll_velocity = 0.0;
         }
         let _ = (events, id);
     }
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         crate::ha_launcher::diagnostics::heartbeat("launcher", || serde_json::json!({}));
+        let frame_dt = std::time::Instant::now()
+            .duration_since(self.last_frame)
+            .as_secs_f32()
+            .clamp(0.001, 0.05);
+        self.last_frame = std::time::Instant::now();
+        self.glide_list(frame_dt);
         self.poll_gui_assets();
         if let Some(result) = self
             .diagnostic_export

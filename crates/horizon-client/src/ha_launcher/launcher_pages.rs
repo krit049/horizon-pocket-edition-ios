@@ -7075,6 +7075,9 @@ impl Launcher {
         let py = t.location.y as f32 / density;
         match t.phase {
             TouchPhase::Started => {
+                // A new touch grabs the list: any glide stops dead.
+                self.scroll_velocity = 0.0;
+                self.drag_scrolled = false;
                 let hit_slider = SLIDER_TRACK_TARGETS.with(|list| {
                     list.borrow()
                         .iter()
@@ -7112,6 +7115,7 @@ impl Launcher {
                                 .is_some_and(|view| drag.origin_y() / density_f64 >= view[0] as f64)
                             {
                                 self.catalog.scroll = (self.catalog.scroll + delta).max(0.0);
+                                self.drag_scrolled = true;
                             }
                         }
                     }
@@ -7120,13 +7124,25 @@ impl Launcher {
             TouchPhase::Ended => {
                 if ACTIVE_SLIDER_DRAG.with(|c| c.take()).is_some() {
                     self.drag = None;
-                } else if self.drag.take().is_some_and(|drag| !drag.moved) {
-                    self.activate(events)?;
+                    self.scroll_velocity = 0.0;
+                } else if let Some(drag) = self.drag.take() {
+                    // A flick lets go with speed: the list glides (a tap still activates).
+                    self.scroll_velocity = if drag.moved && self.drag_scrolled {
+                        drag.release_velocity()
+                    } else {
+                        0.0
+                    };
+                    if !drag.moved {
+                        self.activate(events)?;
+                    }
                 }
+                self.drag_scrolled = false;
             }
             TouchPhase::Cancelled => {
                 ACTIVE_SLIDER_DRAG.with(|c| c.set(None));
                 self.drag = None;
+                self.scroll_velocity = 0.0;
+                self.drag_scrolled = false;
             }
         }
         Ok(())

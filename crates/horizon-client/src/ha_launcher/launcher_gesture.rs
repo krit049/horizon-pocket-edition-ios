@@ -15,6 +15,8 @@ pub(super) struct Drag {
     origin: [f64; 2],
     previous_y: f64,
     pub(super) moved: bool,
+    previous_t: Option<std::time::Instant>,
+    velocity: f32,
 }
 
 impl Drag {
@@ -23,6 +25,8 @@ impl Drag {
             origin: [x, y],
             previous_y: y,
             moved: false,
+            previous_t: None,
+            velocity: 0.0,
         }
     }
 
@@ -38,8 +42,35 @@ impl Drag {
         } else {
             0.0
         };
+        // The flick's speed, smoothed: the list glides with it after the release.
+        let now = std::time::Instant::now();
+        if let Some(then) = self.previous_t {
+            let dt = now.duration_since(then).as_secs_f32();
+            if dt > 0.0005 && delta != 0.0 {
+                let instant = (delta / dt).clamp(-9000.0, 9000.0);
+                self.velocity = if self.velocity == 0.0 {
+                    instant
+                } else {
+                    self.velocity * 0.7 + instant * 0.3
+                };
+            }
+        }
+        self.previous_t = Some(now);
         self.previous_y = y;
         delta
+    }
+
+    /// The speed to glide with after the release (density points a second, the scroll's
+    /// own sign): none when the finger rested before lifting.
+    pub(super) fn release_velocity(&self) -> f32 {
+        let rested = self
+            .previous_t
+            .is_none_or(|then| then.elapsed().as_secs_f32() > 0.08);
+        if !self.moved || rested {
+            0.0
+        } else {
+            self.velocity.clamp(-6000.0, 6000.0)
+        }
     }
 }
 
@@ -85,5 +116,11 @@ mod tests {
         assert_eq!(drag.update(200.0, 580.0, 2.0), 0.0);
         assert_eq!(drag.update(200.0, 570.0, 2.0), 5.0);
         assert!(drag.moved);
+    }
+
+    #[test]
+    fn a_drag_that_never_moved_releases_no_velocity() {
+        let drag = Drag::new(200.0, 600.0);
+        assert_eq!(drag.release_velocity(), 0.0);
     }
 }
