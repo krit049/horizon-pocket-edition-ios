@@ -3,7 +3,7 @@ name: iOS AI control
 on:
   push:
     branches:
-      - arena/b392494d-horizon-pocket-edition-ios
+      - arena/f988282a-horizon-pocket-edition-ios
   pull_request:
   workflow_dispatch:
     inputs:
@@ -261,11 +261,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Rust (iOS targets)
+      - name: Install Rust (clippy + iOS targets)
         run: |
           set -euo pipefail
           bash tools/ci/rustup_install.sh \
             --profile minimal \
+            --component clippy \
             --target aarch64-apple-ios \
             --target aarch64-apple-ios-sim
           rustc --version

@@ -2627,6 +2627,7 @@ pub struct AiControlUiState {
     pub send_screenshot: bool,
     pub test_result: String,
     pub status_line: String,
+    pub log_text: String,
     pub loaded: bool,
 }
 
@@ -2660,6 +2661,7 @@ impl AiControlUiState {
             send_screenshot: false,
             test_result: String::new(),
             status_line: String::new(),
+            log_text: String::new(),
             loaded: false,
         };
         s.blur_all();
@@ -4987,6 +4989,21 @@ impl OptionsUi {
                         if !line.trim().is_empty() {
                             rows.push(Row::Note(line.to_owned()));
                         }
+                    }
+                }
+                if !self.ai.log_text.trim().is_empty() {
+                    rows.push(Row::Note(tr("horizon.ai.log").plain()));
+                    for line in self
+                        .ai
+                        .log_text
+                        .lines()
+                        .rev()
+                        .take(12)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                    {
+                        rows.push(Row::Note(line.to_owned()));
                     }
                 }
                 rows

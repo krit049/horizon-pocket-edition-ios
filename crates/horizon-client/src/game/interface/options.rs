@@ -511,6 +511,7 @@ impl Game<'_> {
             return;
         };
         let status = (hook.status_json)();
+        let log = (hook.log_text)();
         let has_key = (hook.has_api_key)();
         let masked = (hook.api_key_masked)();
         if !ai.loaded {
@@ -569,6 +570,7 @@ impl Game<'_> {
             }
             ai.status_line = line;
         }
+        ai.log_text = log;
     }
 
     #[cfg(target_os = "ios")]
