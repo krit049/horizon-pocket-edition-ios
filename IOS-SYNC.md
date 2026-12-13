@@ -277,6 +277,7 @@ module into area folders (`game/starling/`, `game/interface/`, `game/runtime/`, 
 | `horizon-ios-game/src/app.rs` (`after_callback`, `play_reopen`, `launcher_drew`), `ha_launcher/platform_ios.rs` (`clear_window`), `tools/ci/ios_simulator_smoke.sh` | Play starts the game in this process, on the same loop (the launcher drops, the instance becomes home); only a game that never starts asks to reopen. The smoke check autoplays it (`HORIZON_LAUNCHER_AUTOPLAY`) and reads both starts | Play goes straight into the game (M1 follow-up) |
 | `horizon-client-render/src/graphics.rs` (`unlock_fps`, `unlockFps`), `graphics_ui.rs` (`H::UnlockFps`, Power), `horizon-client/src/game/interface/options.rs` (`framerate_limit`, `menu_frame_cap`) | Unlock FPS (graphics screen, Power): no frame cap in game or menus; heat still slows it down, presets unaffected. Off by default, kept in the graphics settings | M2: run at the most the phone holds |
 | `horizon-client/src/ha_launcher/login.rs` (`open_link`) | Microsoft sign-in opens the plain code page (the code stays copied for pasting): filling it through the link (`?otc=...`) is what Microsoft refuses with invalid_request | M2: the sign-in works again (shared with Android) |
+| `horizon-ios-game/src/ai_control.rs` (worker), `horizon-client/src/ios.rs` (`AiControlHook`), options UI `AiControl` page | AI Control (merged from main): a goal goes to the model, its commands play the game; the API key lives in the Keychain | M2: the AI plays along |
 
 ## Gate ledger
 
