@@ -598,9 +598,8 @@ fn params(m: &Mob, s: &State, frame: &Frame, rule_index: f32, slots: &mut [f32])
         }
         _ => m.extra.pose == 3 || (m.species() == super::Species::Drowned && m.extra.flag),
     };
-    // Only a player or mannequin falls flying (elytra); nothing else takes the pose.
-    let glide_pose = matches!(&*m.kind.id, "minecraft:player" | "minecraft:mannequin")
-        && m.extra.avatar_pose == crate::pose::Pose::FallFlying;
+    // Elytra flight, the same flag the vanilla humanoid animation poses from.
+    let glide_pose = m.extra.fall_flying;
     // The arm the current swing moves: the main arm unless the swing named its hand.
     let swinging = m.ai.swinging || m.extra.swing_right_arm.is_some();
     let swing_right = m.extra.swing_right_arm.unwrap_or(!m.main_arm_left());
