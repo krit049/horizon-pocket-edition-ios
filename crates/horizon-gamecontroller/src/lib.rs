@@ -690,6 +690,72 @@ mod uikit {
         unsafe { os_proc_available_memory() as u64 }
     }
 
+    unsafe extern "C" {
+        static _dispatch_source_type_memorypressure: u8;
+        fn dispatch_get_global_queue(identifier: isize, flags: usize) -> *mut c_void;
+        fn dispatch_source_create(
+            type_: *const c_void,
+            handle: usize,
+            mask: usize,
+            queue: *mut c_void,
+        ) -> *mut c_void;
+        fn dispatch_set_context(object: *mut c_void, context: *mut c_void);
+        fn dispatch_source_set_event_handler_f(
+            source: *mut c_void,
+            handler: extern "C" fn(*mut c_void),
+        );
+        fn dispatch_source_get_data(source: *mut c_void) -> usize;
+        fn dispatch_resume(object: *mut c_void);
+    }
+
+    /// The last memory-pressure event: 0 normal (or unwatched), 1 warning, 2 critical.
+    static PRESSURE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+    static PRESSURE_WATCH: std::sync::Once = std::sync::Once::new();
+
+    extern "C" fn pressure_event(context: *mut c_void) {
+        // SAFETY: the context is the source this module created; reading its data is the
+        // handler's purpose. 0x02 is WARN, 0x04 CRITICAL, anything else normal.
+        let data = unsafe { dispatch_source_get_data(context) };
+        let level = if data & 0x04 != 0 {
+            2
+        } else if data & 0x02 != 0 {
+            1
+        } else {
+            0
+        };
+        PRESSURE.store(level, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Watches the system's memory pressure on a queue of its own (libdispatch's memory
+    /// pressure source): unlike the event loop's warnings, its handler runs while the main
+    /// thread hitches. Once a process; the source lives as long as it.
+    pub fn watch_memory_pressure() {
+        PRESSURE_WATCH.call_once(|| {
+            // SAFETY: the global queue outlives the process; a null source is left
+            // unwatched; the source is leaked on purpose and the handler only stores a byte.
+            unsafe {
+                let queue = dispatch_get_global_queue(0, 0);
+                let source = dispatch_source_create(
+                    std::ptr::addr_of!(_dispatch_source_type_memorypressure).cast::<c_void>(),
+                    0,
+                    0x07,
+                    queue,
+                );
+                if source.is_null() {
+                    return;
+                }
+                dispatch_set_context(source, source);
+                dispatch_source_set_event_handler_f(source, pressure_event);
+                dispatch_resume(source);
+            }
+        });
+    }
+
+    /// The watched pressure: 0 normal, 1 warning, 2 critical.
+    pub fn memory_pressure() -> u8 {
+        PRESSURE.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn app_version() -> Option<String> {
         let key = NSString::from_str("CFBundleShortVersionString");
         // SAFETY: NSBundle is thread-safe; the Info.plist's value is an NSString.
@@ -1161,6 +1227,21 @@ pub fn available_memory() -> Option<u64> {
     return Some(uikit::available_memory());
     #[cfg(not(target_os = "ios"))]
     None
+}
+
+/// Starts the memory-pressure watch (iOS): the system grades its memory NORMAL, WARN and
+/// CRITICAL on a queue of its own. Elsewhere there is nothing to start.
+pub fn watch_memory_pressure() {
+    #[cfg(target_os = "ios")]
+    uikit::watch_memory_pressure();
+}
+
+/// The watched pressure: 0 normal, 1 warning, 2 critical. Elsewhere always 0.
+pub fn memory_pressure() -> u8 {
+    #[cfg(target_os = "ios")]
+    return uikit::memory_pressure();
+    #[cfg(not(target_os = "ios"))]
+    0
 }
 
 /// The app's version, its Info.plist's `CFBundleShortVersionString`.

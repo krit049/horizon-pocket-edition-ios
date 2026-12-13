@@ -251,6 +251,7 @@ pub fn install() {
         thermal_headroom,
         available_bytes: horizon_gamecontroller::available_memory,
     });
+    horizon_gamecontroller::watch_memory_pressure();
     if let Some(ram) = horizon_gamecontroller::physical_memory() {
         // Every Apple chip iOS 16 runs on clocks its fast cores at 2.39 GHz or more, and every
         // one in a device with 7 GB or more at 3.2 GHz or more: the memory decides the tier.

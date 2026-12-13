@@ -285,8 +285,8 @@ impl Game<'_> {
     /// The Jetsam guard's tick (from the particle tick, as the thermal relief's): while the
     /// guard is on and the platform says the headroom, a headroom below a floor sheds
     /// quality a notch at a time (the chat says what went) instead of the system ending the
-    /// app. At most one notch every ten seconds; nothing is saved, so a calmer start
-    /// restores the player's file.
+    /// app. At most one notch every ten seconds, at once on a critical pressure; nothing is
+    /// saved, so a calmer start restores the player's file.
     pub(crate) fn tick_jetsam_guard(&mut self) {
         use horizon_client_render::{jetsam, system_stats};
         if !self.settings.horizon.jetsam_guard {
@@ -296,7 +296,12 @@ impl Game<'_> {
         let Some(headroom) = system_stats::available_now() else {
             return;
         };
-        let want = jetsam::level_for(headroom, jetsam::floors(self.settings.horizon.ram_budget));
+        // The watched pressure (iOS) grades the same shortage NORMAL, WARN and CRITICAL on
+        // a queue of its own: a warning sheds at least a notch, a critical sheds at once,
+        // whatever the ten seconds say. Elsewhere it is always 0 and changes nothing.
+        let pressure = horizon_gamecontroller::memory_pressure();
+        let want = jetsam::level_for(headroom, jetsam::floors(self.settings.horizon.ram_budget))
+            .max(if pressure >= 2 { 3 } else { pressure });
         if want == 0 {
             self.jetsam.level = 0;
             return;
@@ -307,13 +312,14 @@ impl Game<'_> {
             self.jetsam.level = want;
             return;
         }
-        // At the level or below a deeper floor: shed another notch when one is due.
+        // At the level or below a deeper floor: shed another notch when one is due, at once
+        // on a critical pressure.
         let now = std::time::Instant::now();
-        if self
+        let due = !self
             .jetsam
             .last_step
-            .is_some_and(|at| now - at < std::time::Duration::from_secs(10))
-        {
+            .is_some_and(|at| now - at < std::time::Duration::from_secs(10));
+        if pressure < 2 && !due {
             return;
         }
         horizon_threads::release_free_memory();
