@@ -284,6 +284,7 @@ module into area folders (`game/starling/`, `game/interface/`, `game/runtime/`, 
 | `horizon-client-render/src/mods_screen.rs` (`buildable`), `horizon-mod-package/src/mod_list.rs` (`NOT_BUILT`), the `not_built_tip_ios` lines | A mod the app was not built with opens the Build page from its own middle button; the red text no longer points at a top section this screen has none of | M2: Build is one tap from the mod that needs it |
 | `packaging/ios/HorizonPE.entitlements` (new), `project.yml` (the target's `entitlements`), `docs/ios.md` | The project asks iOS for a higher memory ceiling (`increased-memory-limit`, `extended-virtual-addressing`); an unsigned IPA carries none, so they take effect only if the signer's tool includes them | M2: a signed app may hold more RAM |
 | `horizon-gamecontroller/src/lib.rs` (`watch_memory_pressure`, `memory_pressure`, the dispatch source), `horizon-client/src/ios.rs`, `game/interface/render_settings.rs` (`tick_jetsam_guard`) | The guard also reads the system's graded memory pressure (NORMAL, WARN, CRITICAL) from a queue of its own: a warning sheds at least a notch, a critical sheds at once, whatever the ten seconds say | M2: the shed no longer waits for its tick |
+| `horizon-client/src/diagnostics.rs` (`memory`, `summary`) | The session record carries the heap and the headroom where no /proc names them (iOS); the launcher's previous-session line shows them, tells a background end from a death in play, and on iOS points at the view distance and the RAM budget | M2: the last run reports why it ended |
 
 ## Gate ledger
 
