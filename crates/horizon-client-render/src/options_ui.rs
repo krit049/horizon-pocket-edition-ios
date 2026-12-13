@@ -2197,6 +2197,8 @@ pub enum Page {
     Studio,
     /// AI Agent: agent control on or off, whether an agent is connected, the connection details.
     Agent,
+    /// iOS AI Control: LLM endpoint/model/key and a test/start/stop panel.
+    AiControl,
     /// SkinCustomizationScreen: the skin layers and Main Hand, and in the game's own options
     /// (`skin_page`) the player's name and own skin (`own_skin`) before them.
     Skin,
@@ -2284,6 +2286,15 @@ pub(crate) enum Act {
     /// Credits & Attribution's Credits button (WinScreen without the poem).
     Credits,
     CopyAgentDetails,
+    /// AI Control (iOS): save settings, test provider connection, manage API key.
+    AiSaveSettings,
+    AiTestConnection,
+    AiApplyApiKey,
+    AiPasteApiKey,
+    AiRevealApiKey,
+    AiClearApiKey,
+    AiCycleApiFormat,
+    AiToggleScreenshot,
     /// Skin Customization: the next skin of `skins/`, the other model, the system's file picker
     /// (phones), the folder, Ely.by's skins.
     SelectSkin(Option<String>),
@@ -2549,6 +2560,18 @@ pub enum Event {
     ToggleRecording,
     /// The AI Agent page's export button.
     ExportRepro,
+    /// AI Control (iOS): save the page's settings fields.
+    AiSaveSettings,
+    /// AI Control (iOS): test the configured provider connection.
+    AiTestConnection,
+    /// AI Control (iOS): store the typed API key in Keychain.
+    AiApplyApiKey,
+    /// AI Control (iOS): paste the system clipboard into the API key field.
+    AiPasteApiKey,
+    /// AI Control (iOS): reveal the stored API key.
+    AiRevealApiKey,
+    /// AI Control (iOS): clear the stored API key from Keychain.
+    AiClearApiKey,
     /// The narrator option changed (after its `Changed`): the option's
     /// `onValueUpdate`, `GameNarrator.updateNarratorStatus`.
     Narrator,
@@ -2578,6 +2601,136 @@ pub struct MusicGroup {
     /// The rows, in `sounds.json` order.
     pub tracks: Vec<MusicTrack>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AiFieldId {
+    Endpoint,
+    Model,
+    SystemPrompt,
+    MaxSteps,
+    Timeout,
+    ExtraHeaders,
+    ApiKey,
+}
+
+pub struct AiControlUiState {
+    pub endpoint: ui::EditBox,
+    pub model: ui::EditBox,
+    pub system_prompt: ui::EditBox,
+    pub max_steps: ui::EditBox,
+    pub timeout_seconds: ui::EditBox,
+    pub extra_headers: ui::EditBox,
+    pub api_key: ui::EditBox,
+    pub api_key_masked: String,
+    pub has_api_key: bool,
+    pub api_format_openai: bool,
+    pub send_screenshot: bool,
+    pub test_result: String,
+    pub status_line: String,
+    pub log_text: String,
+    pub loaded: bool,
+}
+
+impl AiControlUiState {
+    pub fn new() -> Self {
+        let mut endpoint = ui::EditBox::new(0.0, 0.0, 310.0, 20.0);
+        endpoint.max_length = 500;
+        let mut model = ui::EditBox::new(0.0, 0.0, 310.0, 20.0);
+        model.max_length = 200;
+        let mut system_prompt = ui::EditBox::new(0.0, 0.0, 310.0, 20.0);
+        system_prompt.max_length = 4000;
+        let mut max_steps = ui::EditBox::new(0.0, 0.0, 150.0, 20.0);
+        max_steps.max_length = 4;
+        let mut timeout_seconds = ui::EditBox::new(0.0, 0.0, 150.0, 20.0);
+        timeout_seconds.max_length = 4;
+        let mut extra_headers = ui::EditBox::new(0.0, 0.0, 310.0, 20.0);
+        extra_headers.max_length = 1000;
+        let mut api_key = ui::EditBox::new(0.0, 0.0, 310.0, 20.0);
+        api_key.max_length = 500;
+        let mut s = Self {
+            endpoint,
+            model,
+            system_prompt,
+            max_steps,
+            timeout_seconds,
+            extra_headers,
+            api_key,
+            api_key_masked: String::new(),
+            has_api_key: false,
+            api_format_openai: true,
+            send_screenshot: false,
+            test_result: String::new(),
+            status_line: String::new(),
+            log_text: String::new(),
+            loaded: false,
+        };
+        s.blur_all();
+        s
+    }
+
+    pub fn field_mut(&mut self, id: AiFieldId) -> &mut ui::EditBox {
+        match id {
+            AiFieldId::Endpoint => &mut self.endpoint,
+            AiFieldId::Model => &mut self.model,
+            AiFieldId::SystemPrompt => &mut self.system_prompt,
+            AiFieldId::MaxSteps => &mut self.max_steps,
+            AiFieldId::Timeout => &mut self.timeout_seconds,
+            AiFieldId::ExtraHeaders => &mut self.extra_headers,
+            AiFieldId::ApiKey => &mut self.api_key,
+        }
+    }
+
+    pub fn field(&self, id: AiFieldId) -> &ui::EditBox {
+        match id {
+            AiFieldId::Endpoint => &self.endpoint,
+            AiFieldId::Model => &self.model,
+            AiFieldId::SystemPrompt => &self.system_prompt,
+            AiFieldId::MaxSteps => &self.max_steps,
+            AiFieldId::Timeout => &self.timeout_seconds,
+            AiFieldId::ExtraHeaders => &self.extra_headers,
+            AiFieldId::ApiKey => &self.api_key,
+        }
+    }
+
+    pub fn any_focused(&self) -> bool {
+        self.endpoint.focused
+            || self.model.focused
+            || self.system_prompt.focused
+            || self.max_steps.focused
+            || self.timeout_seconds.focused
+            || self.extra_headers.focused
+            || self.api_key.focused
+    }
+
+    pub fn focused_id(&self) -> Option<AiFieldId> {
+        [
+            AiFieldId::Endpoint,
+            AiFieldId::Model,
+            AiFieldId::SystemPrompt,
+            AiFieldId::MaxSteps,
+            AiFieldId::Timeout,
+            AiFieldId::ExtraHeaders,
+            AiFieldId::ApiKey,
+        ]
+        .into_iter()
+        .find(|id| self.field(*id).focused)
+    }
+
+    pub fn blur_all(&mut self) {
+        for id in [
+            AiFieldId::Endpoint,
+            AiFieldId::Model,
+            AiFieldId::SystemPrompt,
+            AiFieldId::MaxSteps,
+            AiFieldId::Timeout,
+            AiFieldId::ExtraHeaders,
+            AiFieldId::ApiKey,
+        ] {
+            self.field_mut(id).focused = false;
+        }
+    }
+}
+
 pub struct OptionsUi {
     frame_draw: Option<draw::FrameDraw>,
     pub stack: Vec<Page>,
@@ -2696,6 +2849,8 @@ pub struct OptionsUi {
     pub calibrate: Vec<String>,
     /// A repro recording is running: the AI Agent page's button says stop.
     pub agent_recording: bool,
+    /// AI Control (iOS) settings page state.
+    pub ai: AiControlUiState,
     /// The Music page's groups (set by the game when it opens the page).
     pub music_groups: Vec<MusicGroup>,
     /// Keyboard focus: the interactive target currently focused.
@@ -2874,6 +3029,7 @@ impl Default for OptionsUi {
             calibrate_notes: Vec::new(),
             calibrate: Vec::new(),
             agent_recording: false,
+            ai: AiControlUiState::new(),
             music_groups: Vec::new(),
             focus: None,
             focus_from_keyboard: false,
@@ -3138,6 +3294,8 @@ enum Row {
     Canvas(u32),
     /// A line of red text: what was refused.
     Warning(String),
+    /// An AI Control page text field.
+    AiField(AiFieldId),
 }
 /// The GPU Drivers page (Android arm64, #470): the system driver or one installed driver,
 /// applied at the next start, the notice when a driver was set aside for crashing starts, and
@@ -3515,6 +3673,7 @@ impl OptionsUi {
                 .is_some_and(|p| p.search_focused()),
             Page::Skin => self.profile_name.is_none() && self.skin.name.focused,
             Page::CustomButton(_) => self.custom_send.focused,
+            Page::AiControl => self.ai.any_focused(),
             _ => self.settings_search_active(),
         }
     }
@@ -3528,6 +3687,7 @@ impl OptionsUi {
             Page::Packs => self.pack_screen.as_ref().is_some_and(|p| p.search_at(x, y)),
             Page::Skin => self.profile_name.is_none() && on(&self.skin.name),
             Page::CustomButton(_) => on(&self.custom_send),
+            Page::AiControl => self.ai.focused_id().is_some_and(|id| on(self.ai.field(id))),
             _ => self.settings_search_active() && on(&self.settings_search),
         }
     }
@@ -4031,6 +4191,7 @@ impl OptionsUi {
                     .as_ref()
                     .is_some_and(|p| p.search_focused()),
                 Page::ControllerRadialName => self.radial_name_typing(),
+                Page::AiControl => self.ai.any_focused(),
                 _ => match self.shell() {
                     Some(shell) => shell.typing(),
                     None => self.settings_search_active(),
@@ -4249,6 +4410,7 @@ impl OptionsUi {
             Page::Horizon => "horizon.pages.settings",
             Page::Studio => "horizon.pages.studio",
             Page::Agent => "horizon.pages.agent",
+            Page::AiControl => "horizon.pages.ai_control",
             Page::SplitProfiles => "horizon.pages.split_profiles",
             Page::SplitSetup => "horizon.pages.split_setup",
             Page::Music => "horizon.pages.music",
@@ -4721,6 +4883,129 @@ impl OptionsUi {
                     None,
                 ));
                 rows.extend(self.agent_status.iter().cloned().map(Row::Note));
+                rows
+            }
+            Page::AiControl => {
+                let format_label = if self.ai.api_format_openai {
+                    tr("horizon.ai.format.openai")
+                } else {
+                    tr("horizon.ai.format.anthropic")
+                };
+                let screenshot_label = if self.ai.send_screenshot {
+                    tr("horizon.ai.screenshot.on")
+                } else {
+                    tr("horizon.ai.screenshot.off")
+                };
+                let mut rows = vec![
+                    Row::Paragraph(tr("horizon.pages.ai_control.tooltip").plain()),
+                    Row::AiField(AiFieldId::Endpoint),
+                    Row::AiField(AiFieldId::Model),
+                    Row::Buttons(
+                        button(0.0, 0.0, 310.0, format_label, Act::AiCycleApiFormat),
+                        None,
+                    ),
+                    Row::AiField(AiFieldId::ApiKey),
+                    Row::Note(if self.ai.has_api_key {
+                        let masked = if self.ai.api_key_masked.is_empty() {
+                            "saved".to_owned()
+                        } else {
+                            self.ai.api_key_masked.clone()
+                        };
+                        tr("horizon.ai.key.masked")
+                            .plain()
+                            .replacen("%s", &masked, 1)
+                    } else {
+                        tr("horizon.ai.key.none").plain()
+                    }),
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("horizon.ai.key.apply"),
+                            Act::AiApplyApiKey,
+                        ),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("horizon.ai.key.clear"),
+                            Act::AiClearApiKey,
+                        )),
+                    ),
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("horizon.ai.key.paste"),
+                            Act::AiPasteApiKey,
+                        ),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("horizon.ai.key.reveal"),
+                            Act::AiRevealApiKey,
+                        )),
+                    ),
+                    Row::AiField(AiFieldId::MaxSteps),
+                    Row::AiField(AiFieldId::Timeout),
+                    Row::AiField(AiFieldId::SystemPrompt),
+                    Row::AiField(AiFieldId::ExtraHeaders),
+                    Row::Buttons(
+                        button(0.0, 0.0, 310.0, screenshot_label, Act::AiToggleScreenshot),
+                        None,
+                    ),
+                    Row::Buttons(
+                        button(0.0, 0.0, 150.0, tr("horizon.ai.save"), Act::AiSaveSettings),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("horizon.ai.test"),
+                            Act::AiTestConnection,
+                        )),
+                    ),
+                ];
+                let endpoint = self.ai.endpoint.value.trim().to_ascii_lowercase();
+                if endpoint.starts_with("http://") {
+                    let host = endpoint["http://".len()..].split('/').next().unwrap_or("");
+                    let host = host.split(':').next().unwrap_or("");
+                    let local = host == "localhost"
+                        || host == "127.0.0.1"
+                        || host == "::1"
+                        || host == "[::1]";
+                    if !local && !host.is_empty() {
+                        rows.push(Row::Warning(tr("horizon.ai.http_warning").plain()));
+                    }
+                }
+                if !self.ai.test_result.trim().is_empty() {
+                    rows.push(Row::Paragraph(self.ai.test_result.clone()));
+                }
+                if !self.ai.status_line.trim().is_empty() {
+                    rows.push(Row::Note(tr("horizon.ai.status").plain()));
+                    for line in self.ai.status_line.lines() {
+                        if !line.trim().is_empty() {
+                            rows.push(Row::Note(line.to_owned()));
+                        }
+                    }
+                }
+                if !self.ai.log_text.trim().is_empty() {
+                    rows.push(Row::Note(tr("horizon.ai.log").plain()));
+                    for line in self
+                        .ai
+                        .log_text
+                        .lines()
+                        .rev()
+                        .take(12)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                    {
+                        rows.push(Row::Note(line.to_owned()));
+                    }
+                }
                 rows
             }
             Page::Skin => {
@@ -5797,6 +6082,40 @@ impl OptionsUi {
             }
             field.focused = false;
         }
+        if !drag && !right && self.page() == Page::AiControl {
+            let mut hit = None;
+            for id in [
+                AiFieldId::Endpoint,
+                AiFieldId::Model,
+                AiFieldId::SystemPrompt,
+                AiFieldId::MaxSteps,
+                AiFieldId::Timeout,
+                AiFieldId::ExtraHeaders,
+                AiFieldId::ApiKey,
+            ] {
+                let (fx, fy, fw, fh) = {
+                    let f = self.ai.field(id);
+                    (f.x, f.y, f.width, f.height)
+                };
+                if ui::hovered((x, y), fx, fy, fw, fh) && y >= top && y < bottom {
+                    hit = Some(id);
+                    break;
+                }
+            }
+            if let Some(id) = hit {
+                self.ai.blur_all();
+                let field = self.ai.field_mut(id);
+                if !field.focused {
+                    field.reset_blink();
+                }
+                field.focused = true;
+                field.click(atlas, x, false, false);
+                events.push(Event::ButtonClick);
+                return events;
+            } else {
+                self.ai.blur_all();
+            }
+        }
         if !drag && self.page() == Page::Language {
             let search = &mut self.language_search;
             search.focused = ui::hovered((x, y), search.x, search.y, search.width, search.height);
@@ -6105,6 +6424,22 @@ impl OptionsUi {
                         Act::AccessibilityHelp => events.push(Event::AccessibilityHelp),
                         Act::Credits => events.push(Event::Credits),
                         Act::CopyAgentDetails => events.push(Event::CopyAgentDetails),
+                        Act::AiSaveSettings => events.push(Event::AiSaveSettings),
+                        Act::AiTestConnection => events.push(Event::AiTestConnection),
+                        Act::AiApplyApiKey => events.push(Event::AiApplyApiKey),
+                        Act::AiPasteApiKey => events.push(Event::AiPasteApiKey),
+                        Act::AiRevealApiKey => events.push(Event::AiRevealApiKey),
+                        Act::AiClearApiKey => events.push(Event::AiClearApiKey),
+                        Act::AiCycleApiFormat => {
+                            self.ai.api_format_openai = !self.ai.api_format_openai;
+                            self.relayout();
+                            events.push(Event::AiSaveSettings);
+                        }
+                        Act::AiToggleScreenshot => {
+                            self.ai.send_screenshot = !self.ai.send_screenshot;
+                            self.relayout();
+                            events.push(Event::AiSaveSettings);
+                        }
                         Act::SelectSkin(file) => self.select_skin(file.clone()),
                         Act::WardrobeTab(capes) => self.select_wardrobe_tab(*capes),
                         Act::AutoRotateWardrobe => self.toggle_wardrobe_auto_rotate(),
@@ -6784,6 +7119,10 @@ impl OptionsUi {
             self.skin.name.insert_text(text);
         } else if matches!(self.page(), Page::CustomButton(_)) && self.custom_send.focused {
             self.custom_send.insert_text(text);
+        } else if self.page() == Page::AiControl {
+            if let Some(id) = self.ai.focused_id() {
+                self.ai.field_mut(id).insert_text(text);
+            }
         }
     }
     /// Ctrl+A/C/V/X in the language or pack search box; false when neither
@@ -6840,6 +7179,12 @@ impl OptionsUi {
         if matches!(self.page(), Page::CustomButton(_)) && self.custom_send.focused {
             self.custom_send.shortcut(shortcut, clipboard);
             return true;
+        }
+        if self.page() == Page::AiControl {
+            if let Some(id) = self.ai.focused_id() {
+                self.ai.field_mut(id).shortcut(shortcut, clipboard);
+                return true;
+            }
         }
         false
     }
@@ -7123,6 +7468,23 @@ impl OptionsUi {
                 }
             }
             field.reset_blink();
+        } else if self.page() == Page::AiControl && self.ai.any_focused() {
+            if matches!(key, K::Escape | K::Enter | K::NumpadEnter) {
+                self.ai.blur_all();
+                return Vec::new();
+            }
+            if let Some(id) = self.ai.focused_id() {
+                let field = self.ai.field_mut(id);
+                if !field.key(key, false, shift)
+                    && let Some(t) = text
+                {
+                    let typed: String = t.chars().filter(|c| !c.is_control()).collect();
+                    if !typed.is_empty() {
+                        field.insert_text(&typed);
+                    }
+                }
+                field.reset_blink();
+            }
         }
 
         // Gather focusables on the current page
@@ -7433,6 +7795,22 @@ impl OptionsUi {
                         Act::AccessibilityHelp => events.push(Event::AccessibilityHelp),
                         Act::Credits => events.push(Event::Credits),
                         Act::CopyAgentDetails => events.push(Event::CopyAgentDetails),
+                        Act::AiSaveSettings => events.push(Event::AiSaveSettings),
+                        Act::AiTestConnection => events.push(Event::AiTestConnection),
+                        Act::AiApplyApiKey => events.push(Event::AiApplyApiKey),
+                        Act::AiPasteApiKey => events.push(Event::AiPasteApiKey),
+                        Act::AiRevealApiKey => events.push(Event::AiRevealApiKey),
+                        Act::AiClearApiKey => events.push(Event::AiClearApiKey),
+                        Act::AiCycleApiFormat => {
+                            self.ai.api_format_openai = !self.ai.api_format_openai;
+                            self.relayout();
+                            events.push(Event::AiSaveSettings);
+                        }
+                        Act::AiToggleScreenshot => {
+                            self.ai.send_screenshot = !self.ai.send_screenshot;
+                            self.relayout();
+                            events.push(Event::AiSaveSettings);
+                        }
                         Act::ToggleRecording => events.push(Event::ToggleRecording),
                         Act::DiagnosticsExport => events.push(Event::DiagnosticsExport),
                         Act::DiagnosticsOpen => events.push(Event::DiagnosticsOpen),
@@ -8264,7 +8642,7 @@ mod tests {
                 w.kind,
                 WKind::Button {
                     active: true,
-                    act: Act::Push(Page::NativeGame),
+                    act: Act::Push(Page::Mods),
                     ..
                 }
             )
@@ -9873,6 +10251,13 @@ mod tests {
             let at = ui.extras.point_at(s, size, ExtraRow::Item(item));
             ui.click(s, &atlas, at.0, at.1, size, [960, 960], false, false)
         };
+        // Sort defaults to on; toggle it off then on to exercise the control.
+        assert!(s.extras.sort);
+        assert_eq!(
+            press(&mut ui, &mut s, crate::extras::Item::Sort),
+            vec![Event::ButtonClick, Event::Changed]
+        );
+        assert!(!s.extras.sort);
         assert_eq!(
             press(&mut ui, &mut s, crate::extras::Item::Sort),
             vec![Event::ButtonClick, Event::Changed]
@@ -10945,7 +11330,7 @@ mod tests {
         let main = pushes(&mut ui);
         assert_eq!(
             &main[main.len() - 3..],
-            [Page::Horizon, Page::NativeGame, Page::Credits]
+            [Page::Horizon, Page::Mods, Page::Credits]
         );
         // Video Settings... is the graphics screen, as Sodium's.
         assert!(main.contains(&Page::Graphics) && !main.contains(&Page::Video));
@@ -10958,10 +11343,11 @@ mod tests {
                 Page::SplitSetup,
                 Page::Studio,
                 Page::Agent,
+                Page::AiControl,
                 Page::ModBrowser,
             ]
         );
-        // No AI hides the AI Agent page.
+        // No AI hides the AI Agent and AI Control pages.
         let mut no_ai = Settings::default();
         no_ai.extras.no_ai = true;
         let (widgets, _, _, _) = ui.layout(&no_ai, 427.0, 240.0);
@@ -10969,6 +11355,13 @@ mod tests {
             &w.kind,
             WKind::Button {
                 act: Act::Push(Page::Agent),
+                ..
+            }
+        )));
+        assert!(!widgets.iter().any(|w| matches!(
+            &w.kind,
+            WKind::Button {
+                act: Act::Push(Page::AiControl),
                 ..
             }
         )));
@@ -10985,6 +11378,20 @@ mod tests {
             .collect();
         assert!(acts.contains(&&Act::Extra(crate::extras::Item::AgentControl)));
         assert!(acts.contains(&&Act::CopyAgentDetails));
+        // The AI Control page: settings fields and action buttons.
+        ui.push(Page::AiControl);
+        let (widgets, _, _, _) = ui.layout(&s, 427.0, 240.0);
+        let acts: Vec<&Act> = widgets
+            .iter()
+            .filter_map(|w| match &w.kind {
+                WKind::Button { act, .. } => Some(act),
+                _ => None,
+            })
+            .collect();
+        assert!(acts.contains(&&Act::AiSaveSettings));
+        assert!(acts.contains(&&Act::AiTestConnection));
+        assert!(acts.contains(&&Act::AiApplyApiKey));
+        assert!(acts.contains(&&Act::AiPasteApiKey));
         ui.stack = vec![Page::Main, Page::Controls];
         assert!(pushes(&mut ui).contains(&Page::Controller));
     }
@@ -11685,6 +12092,7 @@ mod tests {
 
         // 1. Extras page: with the wheel extra on, the wheel on the Sort switch cycles it
         s.extras.wheel_cycles_settings = true;
+        s.extras.sort = false;
         ui.show(Page::Extras);
         let size = (480.0, 600.0);
         let cursor = ui
@@ -12439,6 +12847,42 @@ mod tests {
         ui.update_pack_infos(vec![pack_info("file/new")]);
         assert_eq!(ui.pack_infos.len(), listed);
         assert!(!ui.pack_infos.iter().any(|p| p.id == "file/new"));
+    }
+
+    #[test]
+    fn ai_control_ui_state_focus_and_defaults() {
+        let mut ai = AiControlUiState::new();
+        assert!(!ai.any_focused());
+        assert!(!ai.send_screenshot);
+        assert!(ai.api_format_openai);
+        assert!(!ai.has_api_key);
+        assert!(!ai.loaded);
+
+        ai.endpoint.focused = true;
+        assert!(ai.any_focused());
+        assert_eq!(ai.focused_id(), Some(AiFieldId::Endpoint));
+
+        ai.blur_all();
+        assert!(!ai.any_focused());
+        assert_eq!(ai.focused_id(), None);
+
+        ai.api_key.focused = true;
+        assert_eq!(ai.focused_id(), Some(AiFieldId::ApiKey));
+        ai.blur_all();
+
+        for id in [
+            AiFieldId::Endpoint,
+            AiFieldId::Model,
+            AiFieldId::SystemPrompt,
+            AiFieldId::MaxSteps,
+            AiFieldId::Timeout,
+            AiFieldId::ExtraHeaders,
+            AiFieldId::ApiKey,
+        ] {
+            ai.field_mut(id).focused = true;
+            assert_eq!(ai.focused_id(), Some(id));
+            ai.blur_all();
+        }
     }
 }
 

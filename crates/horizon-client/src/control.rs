@@ -484,6 +484,85 @@ impl Drop for Server {
     }
 }
 
+/// In-process command bridge for the iOS AI control panel.
+///
+/// The bridge is a dedicated command channel independent of the socket control
+/// server. The game installs it (so [`try_recv_bridge`] can be polled on the
+/// game thread) and callers outside the game thread use [`bridge_command`] to
+/// execute a command line through the same path as `horizon-ctl`.
+struct Bridge {
+    sender: mpsc::Sender<Request>,
+    receiver: std::sync::Mutex<mpsc::Receiver<Request>>,
+}
+
+static BRIDGE: std::sync::Mutex<Option<Bridge>> = std::sync::Mutex::new(None);
+
+/// Installs a fresh in-process bridge. Replaces any previous bridge.
+pub fn install_bridge() {
+    let (sender, receiver) = mpsc::channel();
+    *BRIDGE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Bridge {
+        sender,
+        receiver: std::sync::Mutex::new(receiver),
+    });
+}
+
+/// Installs the in-process bridge only when none is present.
+pub fn ensure_bridge() {
+    let mut guard = BRIDGE.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.is_none() {
+        let (sender, receiver) = mpsc::channel();
+        *guard = Some(Bridge {
+            sender,
+            receiver: std::sync::Mutex::new(receiver),
+        });
+    }
+}
+
+/// Clears the in-process bridge so [`bridge_command`] reports it unavailable.
+pub fn clear_bridge() {
+    *BRIDGE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Polls one queued bridge request, if any. Called by the game thread.
+pub fn try_recv_bridge() -> Option<Request> {
+    let guard = BRIDGE.lock().unwrap_or_else(|e| e.into_inner());
+    let bridge = guard.as_ref()?;
+    bridge
+        .receiver
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .try_recv()
+        .ok()
+}
+
+/// Sends `line` through the in-process bridge and waits up to `timeout` for the
+/// game's JSON reply.
+pub fn bridge_command(
+    line: String,
+    timeout: std::time::Duration,
+) -> std::result::Result<String, String> {
+    let sender = {
+        let guard = BRIDGE.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .as_ref()
+            .map(|b| b.sender.clone())
+            .ok_or_else(|| "the game control bridge is not available".to_owned())?
+    };
+    let (reply, response) = mpsc::channel();
+    sender
+        .send(Request { line, reply })
+        .map_err(|_| "the game control bridge is closed".to_owned())?;
+    match response.recv_timeout(timeout) {
+        Ok(value) => Ok(value),
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            Err("the game did not answer the command in time".to_owned())
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            Err("the game control bridge disconnected".to_owned())
+        }
+    }
+}
+
 /// The longest request line a connection may send. The game reads and parses a request on its
 /// own thread between two ticks, so one without bound could stall the server (a proxy's
 /// `player-import` carries a whole player, a few hundred kilobytes at most).

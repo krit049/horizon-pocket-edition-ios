@@ -145,6 +145,9 @@ pub(super) struct Touch {
     controls: TouchControls,
     /// The finger acting as the mouse off the playing screen.
     pointer: touch::TouchPointer,
+    /// iOS AI panel touch owner; keep consuming its drag/release even outside its hitbox.
+    #[cfg(target_os = "ios")]
+    ai_panel_finger: Option<u64>,
     /// Horizon PE: the part of a chat line a finger's drag has scrolled so far (`chat_scroll`).
     pub(in crate::game) chat_lines: f32,
     /// The finger on a slot and the stack it picked (slots.rs).
@@ -911,6 +914,47 @@ impl Game<'_> {
         #[cfg(target_os = "ios")]
         if !self.mobile.ui.virtual_mouse && self.title_cards_touch(t) {
             return true;
+        }
+        // Once the AI panel claims a finger, own its entire gesture through release. Otherwise a
+        // drag that leaves the panel could fall through to the game controls or camera.
+        #[cfg(target_os = "ios")]
+        if self.touch.ai_panel_finger == Some(t.id) {
+            if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                self.touch.ai_panel_finger = None;
+            }
+            return true;
+        }
+        // iOS in-game AI control panel: floating button/panel consumes touches on it.
+        #[cfg(target_os = "ios")]
+        if self.ai_panel_enabled() {
+            let in_game = matches!(self.screen, Screen::Playing | Screen::Paused);
+            if in_game || self.ai_panel.open {
+                let [fw, fh] = self.touch_size();
+                let batch = HudBatch::new([fw, fh], self.settings.gui_scale_inputs());
+                let gx = t.location.x as f32 / batch.scale;
+                let gy = t.location.y as f32 / batch.scale;
+                let (bx, by, bww, bhh) = Self::ai_panel_button_rect(&batch);
+                let on_button = gx >= bx && gx <= bx + bww && gy >= by && gy <= by + bhh;
+                let on_panel = if self.ai_panel.open {
+                    let px = (batch.width - 280.0 - 8.0).max(8.0);
+                    let py = 36.0f32;
+                    let ph = if self.ai_panel.collapsed {
+                        44.0
+                    } else {
+                        220.0f32.min((batch.height - 44.0).max(120.0))
+                    };
+                    gx >= px && gx <= px + 280.0 && gy >= py && gy <= py + ph
+                } else {
+                    false
+                };
+                if on_button || on_panel {
+                    if t.phase == TouchPhase::Started {
+                        self.touch.ai_panel_finger = Some(t.id);
+                        let _ = self.ai_panel_click(gx, gy, fw as f32, fh as f32);
+                    }
+                    return true;
+                }
+            }
         }
         #[cfg(target_os = "android")]
         if self.files_offer_touch(t)

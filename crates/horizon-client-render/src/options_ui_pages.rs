@@ -82,6 +82,7 @@ pub(super) fn horizon_page_tooltip(page: Page) -> Option<&'static str> {
         Page::Extras => "horizon.pages.extras.tooltip",
         Page::Pvp => "horizon.pages.pvp.tooltip",
         Page::Agent => "horizon.pages.agent.tooltip",
+        Page::AiControl => "horizon.pages.ai_control.tooltip",
         Page::SplitProfiles => "horizon.pages.split_profiles.tooltip",
         Page::ShaderPacks => "horizon.pages.shader_packs.tooltip",
         Page::GpuDrivers => "horizon.pages.gpu_drivers.tooltip",
@@ -125,28 +126,35 @@ impl OptionsUi {
                 ),
                 Some(open("horizon.pages.open.studio", Page::Studio)),
             ),
-            // No AI hides the AI Agent page and everything AI.
-            if s.extras.no_ai {
-                Row::Buttons(self.extra_button(s, crate::extras::Item::NoAi), None)
-            } else {
-                Row::Buttons(
-                    open("horizon.pages.open.agent", Page::Agent),
-                    Some(self.extra_button(s, crate::extras::Item::NoAi)),
-                )
-            },
-            // Horizon PE: on an iPhone the registry's own browser lists mods that can't run
-            // there (their code is WebAssembly, which an iPhone app may not run). Its mods are
-            // the catalog's, built into the app: Browse Mods opens the catalog.
-            Row::Buttons(
-                if cfg!(target_os = "ios") {
-                    let catalog = Act::OpenCatalog(CatalogShelf::Mods);
-                    button(0.0, 0.0, 150.0, tr("horizon.mods.browse"), catalog)
-                } else {
-                    open("horizon.mods.browse", Page::ModBrowser)
-                },
-                None,
-            ),
         ];
+        // No AI hides the AI Agent page and everything AI.
+        if s.extras.no_ai {
+            rows.push(Row::Buttons(
+                self.extra_button(s, crate::extras::Item::NoAi),
+                None,
+            ));
+        } else {
+            rows.push(Row::Buttons(
+                open("horizon.pages.open.agent", Page::Agent),
+                Some(open("horizon.pages.open.ai_control", Page::AiControl)),
+            ));
+            rows.push(Row::Buttons(
+                self.extra_button(s, crate::extras::Item::NoAi),
+                None,
+            ));
+        }
+        // Horizon PE: on an iPhone the registry's own browser lists mods that can't run
+        // there (their code is WebAssembly, which an iPhone app may not run). Its mods are
+        // the catalog's, built into the app: Browse Mods opens the catalog.
+        rows.push(Row::Buttons(
+            if cfg!(target_os = "ios") {
+                let catalog = Act::OpenCatalog(CatalogShelf::Mods);
+                button(0.0, 0.0, 150.0, tr("horizon.mods.browse"), catalog)
+            } else {
+                open("horizon.mods.browse", Page::ModBrowser)
+            },
+            None,
+        ));
         self.added_entries(&mut rows);
         rows
     }

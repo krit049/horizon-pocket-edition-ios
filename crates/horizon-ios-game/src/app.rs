@@ -157,6 +157,7 @@ pub fn main() {
         eprintln!("Horizon: the audio session is not shared: other apps' sound will stop");
     }
     horizon_client::ios::install();
+    crate::ai_control::install_ios_hook();
     horizon_protocol::install_system_srv_lookup(crate::dns::query_srv);
     horizon_client::ios::set_args(args);
     // The engine's seal, the mods' instrumentation, the friends resolver and the diagnostics
@@ -507,6 +508,7 @@ impl App {
         };
         log::error!("Horizon: the game panicked and cannot go on: {message}");
         log::logger().flush();
+        crate::ai_control::on_app_panic();
         self.handler = None;
         let name = horizon_client::APP_NAME;
         let shown = horizon_gamecontroller::notice(
@@ -589,10 +591,12 @@ impl App {
     }
 
     fn suspended_inner(&mut self, event_loop: &ActiveEventLoop) {
+        crate::ai_control::on_app_suspended();
         self.with_handler(event_loop, |game| game.suspended(event_loop));
     }
 
     fn exiting_inner(&mut self, event_loop: &ActiveEventLoop) {
+        crate::ai_control::on_app_exit();
         if let Some(mut game) = self.handler.take() {
             on_game_stack(|| game.exiting(event_loop));
         }

@@ -9,6 +9,7 @@
 //! is `Starling` in shared storage; the private files (the prepared resources, caches, the import
 //! inbox, `horizon-args.txt`) are in Library/Application Support/Starling, as Android's are in
 //! the app's own files.
+mod ai_control;
 #[cfg(target_os = "ios")]
 mod app;
 #[cfg(target_os = "ios")]

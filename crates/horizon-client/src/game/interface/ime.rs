@@ -11,6 +11,9 @@ use horizon_client::{
 impl Game<'_> {
     /// Whether a text box has focus right now (the fields `ime_commit` can fill).
     pub(super) fn text_field_focused(&mut self) -> bool {
+        if self.ai_panel_typing() {
+            return true;
+        }
         if self.dialog_open() {
             return self.dialog_has_text_field();
         }
@@ -169,6 +172,11 @@ impl Game<'_> {
     /// A committed character into the focused text box.
     fn ime_type(&mut self, text: &str) {
         if !self.text_field_focused() {
+            return;
+        }
+        if self.ai_panel_typing() {
+            // The AI panel is an in-game overlay: handle it before screen-specific routing.
+            self.ai_panel_type_text(text);
             return;
         }
         if self.dialog_type(text) {

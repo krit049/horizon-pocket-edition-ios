@@ -1048,6 +1048,128 @@ impl Loading {
                         audio.preview(source, volume);
                     }
                 }
+                Event::AiSaveSettings => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        let json = Game::ai_control_settings_json_from_state(&self.menu.options.ai);
+                        match (hook.save_settings_json)(json) {
+                            Ok(()) => {
+                                self.menu.options.ai.test_result = "Settings saved.".to_owned();
+                            }
+                            Err(e) => {
+                                self.menu.options.ai.test_result = format!("Save failed: {e}");
+                            }
+                        }
+                        Game::sync_ai_control_state(&mut self.menu.options.ai);
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.menu.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiTestConnection => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        let json = Game::ai_control_settings_json_from_state(&self.menu.options.ai);
+                        let _ = (hook.save_settings_json)(json);
+                        let result = (hook.test_connection)();
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&result) {
+                            let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let msg = v
+                                .get("message")
+                                .or_else(|| v.get("error"))
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("");
+                            self.menu.options.ai.test_result = if ok {
+                                format!("Test: {msg}")
+                            } else {
+                                format!("Test failed: {msg}")
+                            };
+                        } else {
+                            self.menu.options.ai.test_result = result;
+                        }
+                        Game::sync_ai_control_state(&mut self.menu.options.ai);
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.menu.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiApplyApiKey => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        let value = self.menu.options.ai.api_key.value.clone();
+                        match (hook.set_api_key)(value) {
+                            Ok(()) => {
+                                self.menu.options.ai.api_key.set_value("");
+                                self.menu.options.ai.test_result =
+                                    "API key saved to Keychain.".to_owned();
+                            }
+                            Err(e) => {
+                                self.menu.options.ai.test_result = format!("Key save failed: {e}");
+                            }
+                        }
+                        Game::sync_ai_control_state(&mut self.menu.options.ai);
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.menu.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiPasteApiKey => {
+                    let value = self.clipboard.text();
+                    if value.is_empty() {
+                        self.menu.options.ai.test_result = "Clipboard is empty.".to_owned();
+                    } else {
+                        self.menu.options.ai.api_key.set_value(&value);
+                        self.menu.options.ai.test_result =
+                            "Pasted API key from clipboard.".to_owned();
+                    }
+                }
+                Event::AiRevealApiKey => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        match (hook.reveal_api_key)() {
+                            Ok(value) => {
+                                self.menu.options.ai.api_key.set_value(&value);
+                                self.menu.options.ai.test_result =
+                                    "API key revealed (local only).".to_owned();
+                            }
+                            Err(e) => {
+                                self.menu.options.ai.test_result = format!("Reveal failed: {e}");
+                            }
+                        }
+                        Game::sync_ai_control_state(&mut self.menu.options.ai);
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.menu.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiClearApiKey => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        match (hook.clear_api_key)() {
+                            Ok(()) => {
+                                self.menu.options.ai.api_key.set_value("");
+                                self.menu.options.ai.test_result = "API key cleared.".to_owned();
+                            }
+                            Err(e) => {
+                                self.menu.options.ai.test_result = format!("Clear failed: {e}");
+                            }
+                        }
+                        Game::sync_ai_control_state(&mut self.menu.options.ai);
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.menu.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
                 // The startup menu runs before the game opens a control socket, and has no music
                 // tracks to list or play.
                 Event::CopyAgentDetails

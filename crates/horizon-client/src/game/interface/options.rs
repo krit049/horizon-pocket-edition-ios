@@ -312,6 +312,9 @@ impl Game<'_> {
         }
         let cursor = self.options_pointer(&mut ui);
         self.ui.options = ui;
+        if self.ui.options.page() == horizon_client::options_ui::Page::AiControl {
+            self.sync_ai_control_page();
+        }
         let output = self
             .renderer
             .as_ref()
@@ -503,6 +506,129 @@ impl Game<'_> {
         let events = self.ui.options.bind_mouse(&mut self.settings, button);
         self.handle_option_events(events)
     }
+    #[cfg(target_os = "ios")]
+    pub(super) fn sync_ai_control_state(ai: &mut horizon_client::options_ui::AiControlUiState) {
+        let Some(hook) = crate::ios::ai_control() else {
+            return;
+        };
+        let status = (hook.status_json)();
+        let log = (hook.log_text)();
+        let has_key = (hook.has_api_key)();
+        let masked = (hook.api_key_masked)();
+        if !ai.loaded {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&(hook.settings_json)()) {
+                if let Some(s) = v.get("endpoint").and_then(|x| x.as_str()) {
+                    ai.endpoint.set_value(s);
+                }
+                if let Some(s) = v.get("model").and_then(|x| x.as_str()) {
+                    ai.model.set_value(s);
+                }
+                if let Some(s) = v.get("system_prompt").and_then(|x| x.as_str()) {
+                    ai.system_prompt.set_value(s);
+                }
+                if let Some(n) = v.get("max_steps").and_then(|x| x.as_u64()) {
+                    ai.max_steps.set_value(&n.to_string());
+                }
+                if let Some(n) = v.get("timeout_seconds").and_then(|x| x.as_u64()) {
+                    ai.timeout_seconds.set_value(&n.to_string());
+                }
+                if let Some(b) = v.get("send_screenshot").and_then(|x| x.as_bool()) {
+                    ai.send_screenshot = b;
+                }
+                ai.api_format_openai = v
+                    .get("api_format")
+                    .and_then(|x| x.as_str())
+                    .map(|x| x != "anthropic-messages")
+                    .unwrap_or(true);
+                if let Some(headers) = v.get("extra_headers").and_then(|x| x.as_array()) {
+                    let text = headers
+                        .iter()
+                        .filter_map(|h| {
+                            let name = h.get(0).and_then(|x| x.as_str())?;
+                            let value = h.get(1).and_then(|x| x.as_str())?;
+                            Some(format!("{name}: {value}"))
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    ai.extra_headers.set_value(&text);
+                }
+                ai.loaded = true;
+            }
+        }
+        ai.has_api_key = has_key;
+        ai.api_key_masked = masked;
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&status) {
+            let running = v.get("running").and_then(|x| x.as_bool()).unwrap_or(false);
+            let status_line = v.get("status").and_then(|x| x.as_str()).unwrap_or("");
+            let step = v.get("step").and_then(|x| x.as_u64()).unwrap_or(0);
+            let last_error = v.get("last_error").and_then(|x| x.as_str()).unwrap_or("");
+            let mut line = status_line.to_owned();
+            if running && step > 0 {
+                line = format!("{line} (step {step})");
+            }
+            if !last_error.is_empty() {
+                line = format!("{line}\nError: {last_error}");
+            }
+            ai.status_line = line;
+        }
+        ai.log_text = log;
+    }
+
+    #[cfg(target_os = "ios")]
+    fn sync_ai_control_page(&mut self) {
+        Self::sync_ai_control_state(&mut self.ui.options.ai);
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    fn sync_ai_control_page(&mut self) {}
+
+    #[cfg(not(target_os = "ios"))]
+    pub(super) fn sync_ai_control_state(_ai: &mut horizon_client::options_ui::AiControlUiState) {}
+
+    pub(super) fn ai_control_settings_json_from_state(
+        ai: &horizon_client::options_ui::AiControlUiState,
+    ) -> String {
+        let max_steps = ai
+            .max_steps
+            .value
+            .trim()
+            .parse::<u32>()
+            .unwrap_or(16)
+            .clamp(1, 64);
+        let timeout_seconds = ai
+            .timeout_seconds
+            .value
+            .trim()
+            .parse::<u32>()
+            .unwrap_or(20)
+            .clamp(5, 120);
+        let mut extra_headers: Vec<(String, String)> = Vec::new();
+        for line in ai.extra_headers.value.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            if let Some((name, value)) = line.split_once(':') {
+                let name = name.trim();
+                let value = value.trim();
+                if !name.is_empty() && !value.is_empty() {
+                    extra_headers.push((name.to_owned(), value.to_owned()));
+                }
+            }
+        }
+        let settings = serde_json::json!({
+            "endpoint": ai.endpoint.value.trim(),
+            "model": ai.model.value.trim(),
+            "api_format": if ai.api_format_openai { "open-ai-compatible" } else { "anthropic-messages" },
+            "system_prompt": ai.system_prompt.value.clone(),
+            "max_steps": max_steps,
+            "timeout_seconds": timeout_seconds,
+            "send_screenshot": ai.send_screenshot,
+            "extra_headers": extra_headers,
+        });
+        settings.to_string()
+    }
+
     pub(super) fn handle_option_events(&mut self, events: Vec<Event>) -> Result<()> {
         for e in events {
             match e {
@@ -547,6 +673,127 @@ impl Game<'_> {
                 // The AI Agent page's repro buttons (game/runtime/repro.rs).
                 Event::ToggleRecording => self.toggle_recording_key(),
                 Event::ExportRepro => self.export_repro_key(),
+                Event::AiSaveSettings => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        let json = Self::ai_control_settings_json_from_state(&self.ui.options.ai);
+                        match (hook.save_settings_json)(json) {
+                            Ok(()) => {
+                                self.ui.options.ai.test_result = "Settings saved.".to_owned();
+                            }
+                            Err(e) => {
+                                self.ui.options.ai.test_result = format!("Save failed: {e}");
+                            }
+                        }
+                        self.sync_ai_control_page();
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.ui.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiTestConnection => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        let json = Self::ai_control_settings_json_from_state(&self.ui.options.ai);
+                        let _ = (hook.save_settings_json)(json);
+                        let result = (hook.test_connection)();
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&result) {
+                            let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let msg = v
+                                .get("message")
+                                .or_else(|| v.get("error"))
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("");
+                            self.ui.options.ai.test_result = if ok {
+                                format!("Test: {msg}")
+                            } else {
+                                format!("Test failed: {msg}")
+                            };
+                        } else {
+                            self.ui.options.ai.test_result = result;
+                        }
+                        self.sync_ai_control_page();
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.ui.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiApplyApiKey => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        let value = self.ui.options.ai.api_key.value.clone();
+                        match (hook.set_api_key)(value) {
+                            Ok(()) => {
+                                self.ui.options.ai.api_key.set_value("");
+                                self.ui.options.ai.test_result =
+                                    "API key saved to Keychain.".to_owned();
+                            }
+                            Err(e) => {
+                                self.ui.options.ai.test_result = format!("Key save failed: {e}");
+                            }
+                        }
+                        self.sync_ai_control_page();
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.ui.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiPasteApiKey => {
+                    let value = self.clipboard.text();
+                    if value.is_empty() {
+                        self.ui.options.ai.test_result = "Clipboard is empty.".to_owned();
+                    } else {
+                        self.ui.options.ai.api_key.set_value(&value);
+                        self.ui.options.ai.test_result = "Pasted API key from clipboard.".to_owned();
+                    }
+                }
+                Event::AiRevealApiKey => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        match (hook.reveal_api_key)() {
+                            Ok(value) => {
+                                self.ui.options.ai.api_key.set_value(&value);
+                                self.ui.options.ai.test_result =
+                                    "API key revealed (local only).".to_owned();
+                            }
+                            Err(e) => {
+                                self.ui.options.ai.test_result = format!("Reveal failed: {e}");
+                            }
+                        }
+                        self.sync_ai_control_page();
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.ui.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
+                Event::AiClearApiKey => {
+                    #[cfg(target_os = "ios")]
+                    if let Some(hook) = crate::ios::ai_control() {
+                        match (hook.clear_api_key)() {
+                            Ok(()) => {
+                                self.ui.options.ai.api_key.set_value("");
+                                self.ui.options.ai.test_result = "API key cleared.".to_owned();
+                            }
+                            Err(e) => {
+                                self.ui.options.ai.test_result = format!("Clear failed: {e}");
+                            }
+                        }
+                        self.sync_ai_control_page();
+                    }
+                    #[cfg(not(target_os = "ios"))]
+                    {
+                        self.ui.options.ai.test_result =
+                            "AI Control is only available on iOS.".to_owned();
+                    }
+                }
                 // The Music page: the situations' tracks, and playing one now.
                 Event::ListMusicTracks => self.ui.options.music_groups = self.music_groups(),
                 Event::PlayMusicTrack(event, track) => self.play_music_track(&event, &track),

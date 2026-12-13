@@ -517,7 +517,11 @@ jobs:
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
             --message-format short 2>&1 | tee clippy.log || true
-          if grep -E '^(crates|launcher)/[^:]+:[0-9]+:[0-9]+: (warning|error)' clippy.log; then
+          issues=$(grep -E '^(crates|launcher)/[^:]+:[0-9]+:[0-9]+: (warning|error)' clippy.log || true)
+          if [ -n "$issues" ]; then
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done <<< "$issues"
             echo '::error::clippy found the problems above in the game'
             exit 1
           fi

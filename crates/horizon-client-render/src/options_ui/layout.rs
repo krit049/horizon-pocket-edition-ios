@@ -897,6 +897,34 @@ impl OptionsUi {
                             (field.width, field.height) = (list_w - 40.0, 20.0);
                             y += 25.0;
                         }
+                        Row::AiField(id) => {
+                            let (label, label_w) = match id {
+                                AiFieldId::Endpoint => (tr("horizon.ai.endpoint"), 84.0),
+                                AiFieldId::Model => (tr("horizon.ai.model"), 84.0),
+                                AiFieldId::SystemPrompt => (tr("horizon.ai.prompt"), 84.0),
+                                AiFieldId::MaxSteps => (tr("horizon.ai.max_steps"), 120.0),
+                                AiFieldId::Timeout => (tr("horizon.ai.timeout"), 120.0),
+                                AiFieldId::ExtraHeaders => (tr("horizon.ai.headers"), 120.0),
+                                AiFieldId::ApiKey => (tr("horizon.ai.key"), 84.0),
+                            };
+                            out.push(Widget {
+                                x: list_left,
+                                y: y + 8.0,
+                                w: label_w,
+                                h: 9.0,
+                                kind: WKind::Text {
+                                    text: label,
+                                    color: 0xFFA0_A0A0,
+                                    centered: false,
+                                },
+                                list: false,
+                                row: 0,
+                            });
+                            let field = self.ai.field_mut(id);
+                            (field.x, field.y) = (list_left + label_w, y + 2.0);
+                            (field.width, field.height) = ((list_w - label_w).max(80.0), 20.0);
+                            y += 25.0;
+                        }
                         Row::SendField => {
                             // Drawn and edited by the page itself.
                             let field = &mut self.custom_send;

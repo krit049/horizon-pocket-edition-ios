@@ -222,7 +222,10 @@ impl OptionsUi {
         // Horizon PE: while a mod's slider is dragged the page is drawn over the live game
         // (`draw_background` keeps the menu away then); a light band over the title says the
         // menu will come back when the finger lifts, and keeps the text legible.
-        if self.native_slider_hold.is_some_and(|held| held == self.page()) {
+        if self
+            .native_slider_hold
+            .is_some_and(|held| held == self.page())
+        {
             let w = batch.width;
             batch.fill(atlas, 0.0, 0.0, w, 30.0, 0x9900_0000);
         }
@@ -640,6 +643,42 @@ impl OptionsUi {
                 field.draw(batch, atlas, None);
             }
             self.custom_send = field;
+        }
+        if self.page() == Page::AiControl {
+            for id in [
+                AiFieldId::Endpoint,
+                AiFieldId::Model,
+                AiFieldId::SystemPrompt,
+                AiFieldId::MaxSteps,
+                AiFieldId::Timeout,
+                AiFieldId::ExtraHeaders,
+                AiFieldId::ApiKey,
+            ] {
+                let mut field = self.ai.field(id).clone();
+                if field.y >= top && field.y + field.height <= bottom {
+                    field.draw(batch, atlas, None);
+                    if field.value.is_empty() && !field.focused {
+                        let hint = match id {
+                            AiFieldId::Endpoint => tr("horizon.ai.endpoint.hint"),
+                            AiFieldId::Model => tr("horizon.ai.model.hint"),
+                            AiFieldId::SystemPrompt => Text::literal("Optional system prompt"),
+                            AiFieldId::MaxSteps => Text::literal("16"),
+                            AiFieldId::Timeout => Text::literal("20"),
+                            AiFieldId::ExtraHeaders => Text::literal("Header-Name: value"),
+                            AiFieldId::ApiKey => tr("horizon.ai.key.hint"),
+                        };
+                        batch.text_styled(
+                            atlas,
+                            &hint.with_color(text::GRAY).italic(),
+                            field.text_x(),
+                            field.text_y(),
+                            u32::MAX,
+                            true,
+                        );
+                    }
+                }
+                *self.ai.field_mut(id) = field;
+            }
         }
         if matches!(self.page(), Page::CustomDraw(_)) {
             self.painter.draw(batch, atlas);

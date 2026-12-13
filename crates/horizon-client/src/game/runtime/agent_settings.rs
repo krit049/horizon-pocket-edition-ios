@@ -74,6 +74,13 @@ impl Game<'_> {
         } else if changed && wanted && self.control.is_none() {
             self.open_agent_socket();
         }
+        // The in-process AI control bridge is independent of the socket. No AI
+        // disables it; otherwise keep it available for the iOS AI panel.
+        if self.settings.extras.no_ai {
+            horizon_client::control::clear_bridge();
+        } else {
+            horizon_client::control::ensure_bridge();
+        }
     }
 
     /// An agent's command arrived.
