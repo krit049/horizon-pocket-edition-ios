@@ -1050,6 +1050,10 @@ struct Game<'a> {
     /// while the device runs hot, and gives back when it cools. The player's settings are never
     /// touched, so nothing of this reaches `options.txt` or `horizon-graphics.txt`.
     thermal: horizon_client::thermal_relief::ThermalRelief,
+    /// The Jetsam guard's watch: the shed level reached and when it last shed. Unlike the
+    /// thermal relief, a shed changes the settings (the sliders show what the game runs),
+    /// applied at once; nothing is saved, so a calmer start restores the player's file.
+    jetsam: horizon_client_render::jetsam::Watch,
     /// `LocalPlayer.itemActivation`: the totem flying up to the screen.
     item_activation: horizon_client::item_activation::ItemActivation,
     weather_parameters: horizon_client::weather::ParameterCache,
@@ -11020,6 +11024,7 @@ impl<'a> Game<'a> {
             fog: Default::default(),
             screen_fx: Default::default(),
             thermal: Default::default(),
+            jetsam: Default::default(),
             item_activation: Default::default(),
             weather_parameters: Default::default(),
             panorama_rotation: Default::default(),

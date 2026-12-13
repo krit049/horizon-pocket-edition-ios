@@ -5,7 +5,10 @@
 //! choice: the display preferences (`graphics_ui`'s `touched`), Far Detail and Leaf
 //! Culling, which follow the machine and the look the player picked, and Translucent
 //! Batching, on unless the player turned it off.
-use super::{EntityCullingMode, GpuCullingMode, ParticleCullingMode, Preset, Upscaling};
+use super::{
+    EntityCullingMode, GpuCullingMode, ParticleCullingMode, PerfMode, Preset, RamBudget,
+    Upscaling,
+};
 use crate::settings::Settings;
 
 /// What differs between the presets. Every one of them also turns on entity and particle
@@ -166,4 +169,116 @@ pub fn apply_preset(preset: Preset, s: &mut Settings) {
     g.fxaa = t.fxaa;
     g.taa = false;
     g.upscaling = Upscaling::Native;
+}
+
+/// Sets what performance `mode`'s bundle names: the frame cap and VSync, the battery saver,
+/// the resolution and Dynamic Resolution's target, and the preset table's own fields
+/// (distances, particles, clouds, shadows, caches). Like a preset, what no bundle names
+/// keeps the player's choice (the RAM budget's texture, upload, worker and far-terrain
+/// settings, Far Detail, Leaf Culling and Translucent Batching).
+pub fn apply_perf_mode(mode: PerfMode, s: &mut Settings) {
+    let g = &mut s.horizon;
+    g.perf_mode = mode;
+    match mode {
+        PerfMode::BatterySaver => {
+            s.max_fps = 60;
+            s.vsync = true;
+            s.menu_blur = 0;
+            s.render_distance = 8;
+            s.simulation_distance = 5;
+            s.clouds = "false".into();
+            s.particles = 2;
+            s.entity_shadows = false;
+            s.biome_blend = 0;
+            s.mipmap_levels = 0;
+            s.entity_distance = 0.5;
+            s.cutout_leaves = false;
+            s.weather_radius = 3;
+            g.opaque_ice = true;
+            g.resolution_scale = 75;
+            g.fxaa = false;
+            g.battery = true;
+            g.target_fps = 30;
+            g.dynamic_resolution = true;
+        }
+        PerfMode::Balanced => {
+            s.max_fps = 120;
+            s.vsync = true;
+            s.render_distance = 12;
+            s.simulation_distance = 8;
+            s.clouds = "fast".into();
+            s.particles = 1;
+            s.entity_shadows = true;
+            s.biome_blend = 1;
+            s.mipmap_levels = 2;
+            s.entity_distance = 0.75;
+            s.cutout_leaves = true;
+            s.weather_radius = 5;
+            g.opaque_ice = false;
+            g.resolution_scale = 100;
+            g.fxaa = false;
+            g.battery = false;
+            g.target_fps = 60;
+            g.dynamic_resolution = false;
+        }
+        PerfMode::Performance => {
+            s.max_fps = 260;
+            s.vsync = false;
+            s.render_distance = 12;
+            s.simulation_distance = 8;
+            s.clouds = "fast".into();
+            s.particles = 0;
+            s.entity_shadows = true;
+            s.biome_blend = 2;
+            s.mipmap_levels = 4;
+            s.entity_distance = 1.0;
+            s.cutout_leaves = true;
+            s.weather_radius = 8;
+            g.opaque_ice = false;
+            g.resolution_scale = 100;
+            g.fxaa = false;
+            g.battery = false;
+            g.target_fps = 120;
+            g.dynamic_resolution = false;
+        }
+    }
+    s.graphics_preset = "custom".into();
+    g.dither_cutout_mips = false;
+    g.cave_culling = true;
+    g.gpu_culling = GpuCullingMode::Auto;
+    g.entity_culling = EntityCullingMode::Asynchronous;
+    g.particle_culling = ParticleCullingMode::Asynchronous;
+    g.cache_shulker_boxes = true;
+    g.cache_signs = true;
+    g.cache_decorated_pots = true;
+    g.cache_bells = true;
+    g.cache_chests = true;
+    g.cache_banners = true;
+    g.cache_copper_golem_statues = true;
+    g.chunk_updates = 0;
+    g.sky = true;
+    g.fog = true;
+    g.weather = true;
+    g.animated_textures = true;
+    g.taa = false;
+    g.upscaling = Upscaling::Native;
+}
+
+/// Sets what RAM `budget`'s bundle names: the texture and upload budgets, the worker threads
+/// and the far terrain. Auto is what the device's RAM calls for (Low at 4 GB or less,
+/// Standard at 6 or less, High above).
+pub fn apply_ram_budget(budget: RamBudget, s: &mut Settings) {
+    let g = &mut s.horizon;
+    g.ram_budget = budget;
+    let (texture, upload, lod, workers) = match budget.resolved() {
+        RamBudget::Low => (256, 1536, 0, 2),
+        RamBudget::Standard => (512, 3072, 4, 0),
+        RamBudget::High => (1024, 6144, 8, 0),
+        // `resolved` never answers Auto; Standard's, defensively.
+        RamBudget::Auto => (512, 3072, 4, 0),
+    };
+    g.texture_budget_mib = texture;
+    g.upload_budget_kib = upload;
+    g.lod_distance = lod;
+    g.workers = workers;
 }

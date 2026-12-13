@@ -525,6 +525,18 @@ impl ApplicationHandler for Launcher {
             events.exit();
         }
     }
+    /// The system is short of memory (iOS's warning): the launcher holds no world, so it only
+    /// says what the headroom is. The app already gave the free pages back before this runs.
+    fn memory_warning(&mut self, _events: &ActiveEventLoop) {
+        let mib = |b: Option<u64>| {
+            b.map_or_else(|| "?".to_owned(), |b| format!("{} MB", b / (1 << 20)))
+        };
+        log::warn!(
+            "Horizon: the system is short of memory (heap {}, headroom {})",
+            mib(crate::system_stats::heap_now()),
+            mib(crate::system_stats::available_now())
+        );
+    }
     fn suspended(&mut self, _events: &ActiveEventLoop) {
         crate::ha_launcher::diagnostics::heartbeat("suspended", || serde_json::json!({}));
         self.drag = None;

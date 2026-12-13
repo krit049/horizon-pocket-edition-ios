@@ -281,6 +281,92 @@ impl Game<'_> {
     }
 }
 
+impl Game<'_> {
+    /// The Jetsam guard's tick (from the particle tick, as the thermal relief's): while the
+    /// guard is on and the platform says the headroom, a headroom below a floor sheds
+    /// quality a notch at a time (the chat says what went) instead of the system ending the
+    /// app. At most one notch every ten seconds; nothing is saved, so a calmer start
+    /// restores the player's file.
+    pub(crate) fn tick_jetsam_guard(&mut self) {
+        use horizon_client_render::{jetsam, system_stats};
+        if !self.settings.horizon.jetsam_guard {
+            self.jetsam.level = 0;
+            return;
+        }
+        let Some(headroom) = system_stats::available_now() else {
+            return;
+        };
+        let want = jetsam::level_for(headroom, jetsam::floors(self.settings.horizon.ram_budget));
+        if want == 0 {
+            self.jetsam.level = 0;
+            return;
+        }
+        if want < self.jetsam.level {
+            // Headroom recovered (a world closed): the levels rest, but shed settings stay
+            // shed — raising them again is the player's choice, said in the chat then.
+            self.jetsam.level = want;
+            return;
+        }
+        // At the level or below a deeper floor: shed another notch when one is due.
+        let now = std::time::Instant::now();
+        if self
+            .jetsam
+            .last_step
+            .is_some_and(|at| now - at < std::time::Duration::from_secs(10))
+        {
+            return;
+        }
+        horizon_threads::release_free_memory();
+        let shed = jetsam::shed_step(&mut self.settings);
+        self.jetsam.level = want;
+        self.jetsam.last_step = Some(now);
+        self.apply_settings();
+        let said = match shed.as_deref() {
+            Some(what) => horizon_client::lang::tr(
+                "Low memory: shed %s. Raise it back in Video Settings when the device is calm.",
+                &[&what],
+            ),
+            None => horizon_client::lang::get(
+                "Low memory: nothing left to shed. Lower the view distance yourself.",
+            ),
+        };
+        log::warn!(
+            "Horizon: shed for memory: {}",
+            shed.as_deref().unwrap_or("nothing left")
+        );
+        self.system_message(horizon_client::text::Text::literal(said));
+    }
+
+    /// The system warned that memory runs short (the app already gave the free pages back):
+    /// shed a notch at once when the guard is on, else only say what the headroom is.
+    pub(crate) fn jetsam_warning(&mut self) {
+        use horizon_client_render::{jetsam, system_stats};
+        let mib = |b: Option<u64>| {
+            b.map_or_else(|| "?".to_owned(), |b| format!("{} MB", b / (1 << 20)))
+        };
+        log::warn!(
+            "Horizon: the system is short of memory (heap {}, headroom {})",
+            mib(system_stats::heap_now()),
+            mib(system_stats::available_now())
+        );
+        if !self.settings.horizon.jetsam_guard {
+            return;
+        }
+        // A warning sheds at once, whatever the tick's ten seconds say.
+        self.jetsam.last_step = None;
+        if let Some(what) = jetsam::shed_step(&mut self.settings) {
+            self.jetsam.level = self.jetsam.level.max(1);
+            self.jetsam.last_step = Some(std::time::Instant::now());
+            self.apply_settings();
+            let said = horizon_client::lang::tr(
+                "Low memory: shed %s. Raise it back in Video Settings when the device is calm.",
+                &[&what.as_str()],
+            );
+            self.system_message(horizon_client::text::Text::literal(said));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::FrameAttempt;

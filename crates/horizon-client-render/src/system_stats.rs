@@ -22,6 +22,10 @@ pub struct Probes {
     pub thermal_status: fn() -> Option<i32>,
     /// How close the device is to throttling in the next seconds: 1.0 is the throttling point.
     pub thermal_headroom: fn() -> Option<f32>,
+    /// How much more memory the process may take before the system ends it (iOS's
+    /// `os_proc_available_memory`): the Jetsam guard's headroom. None where the platform
+    /// does not say.
+    pub available_bytes: fn() -> Option<u64>,
 }
 
 static PROBES: OnceLock<Probes> = OnceLock::new();
@@ -46,6 +50,27 @@ pub fn set_device(ram_bytes: u64, fastest_mhz: u32) {
 /// not say.
 pub fn thermal_now() -> Option<i32> {
     (PROBES.get()?.thermal_status)()
+}
+
+/// Bytes the native allocator has handed out now, without the sampler's thread.
+pub fn heap_now() -> Option<u64> {
+    (PROBES.get()?.heap_bytes)()
+}
+
+/// The headroom now: how much more memory the process may take before the system ends it.
+/// None where the platform does not say (everywhere but iOS).
+pub fn available_now() -> Option<u64> {
+    (PROBES.get()?.available_bytes)()
+}
+
+/// The device's RAM in bytes: what a platform without /proc and sysfs registered
+/// ([`set_device`], iOS), else Linux's `MemTotal`. None where neither says.
+pub fn device_ram() -> Option<u64> {
+    if let Some(&(ram, _)) = DEVICE.get() {
+        return Some(ram);
+    }
+    let meminfo = fs::read_to_string("/proc/meminfo").ok()?;
+    Some(kib_field(&meminfo, "MemTotal:")? * 1024)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

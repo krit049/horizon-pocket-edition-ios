@@ -249,6 +249,7 @@ pub fn install() {
         heap_bytes: horizon_gamecontroller::heap_in_use,
         thermal_status,
         thermal_headroom,
+        available_bytes: horizon_gamecontroller::available_memory,
     });
     if let Some(ram) = horizon_gamecontroller::physical_memory() {
         // Every Apple chip iOS 16 runs on clocks its fast cores at 2.39 GHz or more, and every
