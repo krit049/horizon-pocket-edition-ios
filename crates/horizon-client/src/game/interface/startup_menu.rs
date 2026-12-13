@@ -1120,7 +1120,8 @@ impl Loading {
                     }
                 }
                 Event::AiPasteApiKey => {
-                    let value = self.clipboard.text();
+                    use horizon_client::clipboard::Clipboard;
+                    let value = self.menu.clipboard.text();
                     if value.is_empty() {
                         self.menu.options.ai.test_result = "Clipboard is empty.".to_owned();
                     } else {

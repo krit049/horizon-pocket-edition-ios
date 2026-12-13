@@ -2631,6 +2631,12 @@ pub struct AiControlUiState {
     pub loaded: bool,
 }
 
+impl Default for AiControlUiState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AiControlUiState {
     pub fn new() -> Self {
         let mut endpoint = ui::EditBox::new(0.0, 0.0, 310.0, 20.0);
@@ -4969,8 +4975,8 @@ impl OptionsUi {
                     ),
                 ];
                 let endpoint = self.ai.endpoint.value.trim().to_ascii_lowercase();
-                if endpoint.starts_with("http://") {
-                    let host = endpoint["http://".len()..].split('/').next().unwrap_or("");
+                if let Some(address) = endpoint.strip_prefix("http://") {
+                    let host = address.split('/').next().unwrap_or("");
                     let host = host.split(':').next().unwrap_or("");
                     let local = host == "localhost"
                         || host == "127.0.0.1"
@@ -7119,10 +7125,10 @@ impl OptionsUi {
             self.skin.name.insert_text(text);
         } else if matches!(self.page(), Page::CustomButton(_)) && self.custom_send.focused {
             self.custom_send.insert_text(text);
-        } else if self.page() == Page::AiControl {
-            if let Some(id) = self.ai.focused_id() {
-                self.ai.field_mut(id).insert_text(text);
-            }
+        } else if self.page() == Page::AiControl
+            && let Some(id) = self.ai.focused_id()
+        {
+            self.ai.field_mut(id).insert_text(text);
         }
     }
     /// Ctrl+A/C/V/X in the language or pack search box; false when neither
@@ -7180,11 +7186,11 @@ impl OptionsUi {
             self.custom_send.shortcut(shortcut, clipboard);
             return true;
         }
-        if self.page() == Page::AiControl {
-            if let Some(id) = self.ai.focused_id() {
-                self.ai.field_mut(id).shortcut(shortcut, clipboard);
-                return true;
-            }
+        if self.page() == Page::AiControl
+            && let Some(id) = self.ai.focused_id()
+        {
+            self.ai.field_mut(id).shortcut(shortcut, clipboard);
+            return true;
         }
         false
     }
