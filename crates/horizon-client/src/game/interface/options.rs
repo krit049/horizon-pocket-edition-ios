@@ -36,12 +36,13 @@ fn catalog_shelf(shelf: horizon_client::options_ui::CatalogShelf) -> starling_ca
 
 /// Starling: on a phone a menu over the world (pause, inventory, ...) draws at most 60 frames a
 /// second. A paused game's menu draws its kept backdrop (`menu_blur_cache`) so cheaply that it
-/// ran at 300+ FPS, warming the phone for nothing. A computer keeps its limit.
-fn menu_frame_cap(limit: i32, has_screen: bool) -> i32 {
-    if horizon_client::PHONE && has_screen {
-        limit.min(60)
-    } else {
+/// ran at 300+ FPS, warming the phone for nothing. A computer keeps its limit, and so does
+/// Unlock FPS everywhere.
+fn menu_frame_cap(limit: i32, has_screen: bool, unlock_fps: bool) -> i32 {
+    if unlock_fps || !(horizon_client::PHONE && has_screen) {
         limit
+    } else {
+        limit.min(60)
     }
 }
 
@@ -1013,18 +1014,27 @@ impl Game<'_> {
             has_screen: self.title.is_some() || self.screen != super::Screen::Playing,
             has_overlay: false,
         };
-        let limit = framerate_limit(self.settings.max_fps as i32, context);
-        let limit = self
-            .settings
-            .horizon
-            .battery_limit(limit, self.title.is_none(), self.focused);
+        // Unlock FPS: no cap anywhere, menus included; heat still slows it down below.
+        let unlock = self.settings.horizon.unlock_fps;
+        let limit = if unlock {
+            260
+        } else {
+            framerate_limit(self.settings.max_fps as i32, context)
+        };
+        let limit = if unlock {
+            limit
+        } else {
+            self.settings
+                .horizon
+                .battery_limit(limit, self.title.is_none(), self.focused)
+        };
         // A phone that runs hot draws fewer frames until it cools (`thermal_relief`): applied
         // here, as Battery Mode's, so the option itself stays what the player chose.
         let limit = self.thermal.fps(limit);
         // Starling: a phone's menu over the world draws at most 60 frames a second
         // (`menu_frame_cap`). No `cfg` here: dynamic_fps_for_rust hooks this function, and
         // horizon-mixins refuses a target body with one.
-        let limit = menu_frame_cap(limit, context.has_screen);
+        let limit = menu_frame_cap(limit, context.has_screen, unlock);
         // A native mod may only lower it (`native_framerate_limit`).
         let mut hooked = limit;
         self.native_framerate_limit(
@@ -1429,8 +1439,15 @@ mod menu_frame_cap_tests {
     #[test]
     fn a_menu_caps_the_frame_rate_on_a_phone_only() {
         let capped = if horizon_client::PHONE { 60 } else { 300 };
-        assert_eq!(menu_frame_cap(300, true), capped);
-        assert_eq!(menu_frame_cap(300, false), 300);
-        assert_eq!(menu_frame_cap(30, true), 30);
+        assert_eq!(menu_frame_cap(300, true, false), capped);
+        assert_eq!(menu_frame_cap(300, false, false), 300);
+        assert_eq!(menu_frame_cap(30, true, false), 30);
+    }
+
+    /// Unlock FPS keeps the limit everywhere, a phone's menu included.
+    #[test]
+    fn unlock_fps_keeps_the_limit_in_menus() {
+        assert_eq!(menu_frame_cap(300, true, true), 300);
+        assert_eq!(menu_frame_cap(300, false, true), 300);
     }
 }

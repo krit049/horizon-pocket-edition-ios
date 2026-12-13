@@ -127,6 +127,7 @@ pub enum H {
     HdrUiBrightness,
     HdrLighting,
     BatteryMode,
+    UnlockFps,
     ShadowCache,
     /// Opens the shader pack list (`options_ui::Page::ShaderPacks`).
     ShaderPacks,
@@ -543,11 +544,18 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                 ),
                 (
                     "Power",
-                    vec![h(
-                        H::BatteryMode,
-                        None,
-                        "60 FPS cap (30 in menus or unfocused), half the workers: less power.",
-                    )],
+                    vec![
+                        h(
+                            H::BatteryMode,
+                            None,
+                            "60 FPS cap (30 in menus or unfocused), half the workers: less power.",
+                        ),
+                        h(
+                            H::UnlockFps,
+                            None,
+                            "No FPS cap in game or menus; heat still slows it down.",
+                        ),
+                    ],
                 ),
             ],
         ),
@@ -1071,6 +1079,7 @@ impl H {
             H::HdrBlackLevel => labelled("Black Level", format!("{:.2}", g.black_level_nits())),
             H::HdrLighting => labelled("HDR Lighting", on_off(g.hdr_lighting)),
             H::BatteryMode => labelled("Battery Mode", on_off(g.battery)),
+            H::UnlockFps => labelled("Unlock FPS", on_off(g.unlock_fps)),
             H::ShadowCache => labelled("Shadow Cache", on_off(g.shadow_cache)),
             // A press across the row, as Calibrate...: the list it opens shows the pick.
             H::ShaderPacks => Text::literal(lang::get("Shader Packs...")),
@@ -1220,6 +1229,7 @@ impl H {
             }
             H::HdrLighting => g.hdr_lighting = !g.hdr_lighting,
             H::BatteryMode => g.battery = !g.battery,
+            H::UnlockFps => g.unlock_fps = !g.unlock_fps,
             H::ShadowCache => g.shadow_cache = !g.shadow_cache,
             H::GraphicsApi => g.api = step(GraphicsApi::choices(), g.api, back),
             H::TranslucentBatching => g.translucent_batching = !g.translucent_batching,
@@ -1349,6 +1359,7 @@ impl Item {
             Item::Horizon(H::DitherCutoutMips) => g.dither_cutout_mips,
             Item::Horizon(H::HdrLighting) => g.hdr_lighting,
             Item::Horizon(H::BatteryMode) => g.battery,
+            Item::Horizon(H::UnlockFps) => g.unlock_fps,
             Item::Horizon(H::ShadowCache) => g.shadow_cache,
             Item::Horizon(H::TranslucentBatching) => {
                 g.translucent_batching && crate::graphics::translucent_batching_offered()
@@ -1455,6 +1466,7 @@ impl Item {
                         | H::ParallelTick
                         | H::FrameGeneration
                         | H::BatteryMode
+                        | H::UnlockFps
                         | H::ShadowCache
                         | H::GraphicsApi
                         | H::TranslucentBatching
