@@ -1,0 +1,354 @@
+name: iOS AI control
+
+on:
+  push:
+    branches:
+      - arena/f988282a-horizon-pocket-edition-ios
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_clippy:
+        description: Run the optional iOS-target Clippy check (slower)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ai-control-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Match the project's iOS minimum for consistency with iOS-target checks.
+      # Canonical value: packaging/ios/project.yml (IPHONEOS_DEPLOYMENT_TARGET: 15.0),
+      # also set in .github/workflows/ios.yml.
+      IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust (fmt)
+        run: |
+          set -euo pipefail
+          bash tools/ci/rustup_install.sh --profile minimal --component rustfmt
+          rustc --version
+          cargo --version
+
+      - name: Install Linux system deps (render/client build deps)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libudev-dev libvulkan1 mesa-vulkan-drivers \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev \
+            libxkbcommon-dev libwayland-dev \
+            pkg-config
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ios-ai-control-ubuntu-${{ runner.os }}
+          cache-on-failure: true
+
+      - name: Format check (cargo fmt)
+        run: |
+          set +e
+          fmt_out=$(cargo fmt --all 2>&1)
+          fmt_status=$?
+          set -e
+          if [ $fmt_status -ne 0 ]; then
+            echo "$fmt_out"
+            echo "$fmt_out" > /tmp/cargo-fmt-error.txt
+            b64=$(printf '%s' "$fmt_out" | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              echo "::error title=cargo-fmt-error-$n::$chunk"
+              n=$((n+1))
+            done
+            exit $fmt_status
+          fi
+          git diff > /tmp/cargo-fmt.diff || true
+          if [ -s /tmp/cargo-fmt.diff ]; then
+            echo "cargo fmt produced diff:"
+            git diff --stat
+            git diff --name-only | while IFS= read -r f; do
+              echo "::error file=$f::cargo fmt would reformat this file"
+              b64=$(git diff -U0 -- "$f" | base64 | tr -d '\n')
+              len=${#b64}
+              n=0
+              while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+                chunk=${b64:$((n*4000)):4000}
+                if [ "$n" -lt 10 ]; then kind="notice"; else kind="warning"; fi
+                echo "::${kind} file=$f,title=fmt-diff-b64-$n::$chunk"
+                n=$((n+1))
+              done
+            done
+            exit 1
+          fi
+
+      - name: Format check (game source tree)
+        run: |
+          set -euo pipefail
+          find crates/horizon-client/src/game -name '*.rs' -print0 \
+            | xargs -0 rustfmt --edition 2024 --config skip_children=true
+          git diff > /tmp/game-rustfmt.diff || true
+          if [ -s /tmp/game-rustfmt.diff ]; then
+            echo "rustfmt (game source tree) produced diff:"
+            git diff --stat
+            git diff --name-only | while IFS= read -r f; do
+              echo "::error file=$f::rustfmt (game source tree) would reformat this file"
+              b64=$(git diff -U0 -- "$f" | base64 | tr -d '\n')
+              len=${#b64}
+              n=0
+              while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+                chunk=${b64:$((n*4000)):4000}
+                if [ "$n" -lt 10 ]; then kind="notice"; else kind="warning"; fi
+                echo "::${kind} file=$f,title=fmt-diff-b64-$n::$chunk"
+                n=$((n+1))
+              done
+            done
+            exit 1
+          fi
+
+      - name: Test (horizon-ios-game host stubs/logic)
+        run: |
+          set +e
+          cargo test -p horizon-ios-game -- --nocapture 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="error"; else kind="notice"; fi
+              echo "::${kind} title=step-log-$n::$chunk"
+              n=$((n+1))
+            done
+            exit $status
+          fi
+
+      - name: Check (horizon-client-render lib, Linux host)
+        run: |
+          set +e
+          cargo check -p horizon-client-render --lib 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="error"; else kind="notice"; fi
+              echo "::${kind} title=step-log-$n::$chunk"
+              n=$((n+1))
+            done
+            exit $status
+          fi
+
+      - name: Test (horizon-client-render options_ui)
+        run: |
+          set +e
+          cargo test -p horizon-client-render --lib options_ui -- --nocapture 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="error"; else kind="notice"; fi
+              echo "::${kind} title=step-log-$n::$chunk"
+              n=$((n+1))
+            done
+            exit $status
+          fi
+
+      - name: Host check (horizon-client, Linux)
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          cargo check -p horizon-client 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="error"; else kind="notice"; fi
+              echo "::${kind} title=step-log-$n::$chunk"
+              n=$((n+1))
+            done
+            exit $status
+          fi
+
+      - name: iOS target check (horizon-ios-game, aarch64-apple-ios on Linux; does NOT replace iOS build)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-ios
+          set +e
+          cargo check --target aarch64-apple-ios -p horizon-ios-game 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="error"; else kind="notice"; fi
+              echo "::${kind} title=step-log-$n::$chunk"
+              n=$((n+1))
+            done
+            # Do not hack around missing Apple SDK/linker toolchains. If this is only
+            # an environment limitation (missing xcrun/SDKROOT/Apple C toolchain on Linux),
+            # report it clearly but do not treat it as a source compile success.
+            if grep -Eq "xcrun|SDKROOT|failed to find tool|apple|iphoneos" /tmp/step-output.txt \
+               && ! grep -Eq "error\\[E[0-9]+\\]|could not compile .horizon-ios-game." /tmp/step-output.txt; then
+              echo "::warning title=ios-target-check-inconclusive::aarch64-apple-ios check failed on Linux due to missing Apple SDK/toolchain (e.g. xcrun/SDKROOT). This is NOT an iOS build and NOT proof horizon-ios-game compiles for iOS."
+              echo "INCONCLUSIVE: missing Apple SDK/linker/C toolchain on Linux; not a source-compile proof."
+              exit 1
+            fi
+            exit $status
+          fi
+
+      - name: Upload fmt diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-fmt-diffs
+          path: |
+            /tmp/cargo-fmt.diff
+            /tmp/game-rustfmt.diff
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      # The app's own minimum (packaging/ios/project.yml: IPHONEOS_DEPLOYMENT_TARGET 15.0);
+      # also set in .github/workflows/ios.yml. rustc/cc read it.
+      IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust (clippy + iOS targets)
+        run: |
+          set -euo pipefail
+          bash tools/ci/rustup_install.sh \
+            --profile minimal \
+            --component clippy \
+            --target aarch64-apple-ios \
+            --target aarch64-apple-ios-sim
+          rustc --version
+          cargo --version
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ios-ai-control-macos-${{ runner.os }}
+          cache-on-failure: true
+
+      - name: Build (iOS device)
+        timeout-minutes: 25
+        run: |
+          set +e
+          cargo build --target aarch64-apple-ios -p horizon-ios-game 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="error"; else kind="notice"; fi
+              echo "::${kind} title=step-log-$n::$chunk"
+              n=$((n+1))
+            done
+            exit $status
+          fi
+
+      - name: Build (iOS simulator)
+        timeout-minutes: 20
+        run: |
+          set +e
+          cargo build --target aarch64-apple-ios-sim -p horizon-ios-game 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="error"; else kind="notice"; fi
+              echo "::${kind} title=step-log-$n::$chunk"
+              n=$((n+1))
+            done
+            exit $status
+          fi
+
+      - name: Optional Clippy (horizon-ios-game, iOS target; non-blocking)
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.run_clippy }}
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set +e
+          cargo clippy --target aarch64-apple-ios -p horizon-ios-game --bins 2>&1 | tee /tmp/step-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -q "^warning:" /tmp/step-output.txt || [ $status -ne 0 ]; then
+            b64=$(tail -c 32000 /tmp/step-output.txt | base64 | tr -d '\n')
+            len=${#b64}
+            n=0
+            while [ "$n" -lt $(( (len + 3999) / 4000 )) ]; do
+              chunk=${b64:$((n*4000)):4000}
+              if [ "$n" -eq 0 ]; then kind="warning"; else kind="notice"; fi
+              echo "::${kind} title=clippy-log-$n::$chunk"
+              n=$((n+1))
+            done
+            echo "::warning title=clippy-non-blocking::iOS-target clippy reported warnings/issues (non-blocking); see annotations/log tail."
+          fi
+          exit $status
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ai-control-macos-logs
+          path: |
+            /tmp/step-output.txt
+            target/**/stderr
+            target/**/output
+          if-no-files-found: ignore
+          retention-days: 7

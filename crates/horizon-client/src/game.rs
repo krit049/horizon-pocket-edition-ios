@@ -229,6 +229,19 @@ use {
 
 /// A frame's finished meshes up to this many upload at once, unqueued.
 const AUTO_UPLOADS_AT_ONCE: usize = 8;
+/// In-game AI control panel state (iOS).
+#[derive(Clone, Debug, Default)]
+pub(super) struct AiPanelState {
+    pub open: bool,
+    pub collapsed: bool,
+    pub goal: String,
+    pub json: String,
+    pub focus_goal: bool,
+    pub focus_json: bool,
+    pub status: String,
+    pub log: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Screen {
     Playing,
@@ -1037,6 +1050,10 @@ struct Game<'a> {
     /// while the device runs hot, and gives back when it cools. The player's settings are never
     /// touched, so nothing of this reaches `options.txt` or `horizon-graphics.txt`.
     thermal: horizon_client::thermal_relief::ThermalRelief,
+    /// The Jetsam guard's watch: the shed level reached and when it last shed. Unlike the
+    /// thermal relief, a shed changes the settings (the sliders show what the game runs),
+    /// applied at once; nothing is saved, so a calmer start restores the player's file.
+    jetsam: horizon_client_render::jetsam::Watch,
     /// `LocalPlayer.itemActivation`: the totem flying up to the screen.
     item_activation: horizon_client::item_activation::ItemActivation,
     weather_parameters: horizon_client::weather::ParameterCache,
@@ -1727,6 +1744,8 @@ struct Game<'a> {
     agent_control_on: bool,
     /// When an agent's last command came.
     agent_last: Option<Instant>,
+    /// In-game AI control panel state (iOS overlay).
+    ai_panel: AiPanelState,
     frame_stats: horizon_client::control::FrameStats,
     /// This thread's and all threads' allocation counts at the last rendered frame.
     alloc_mark: Option<(
@@ -4967,6 +4986,8 @@ impl Game<'_> {
         self.draw_catalog(batch);
         // Horizon PE: the virtual mouse's pointer, over them.
         self.draw_pointer_over_cards(batch);
+        // AI control in-game panel (floating, collapsible).
+        self.draw_ai_control_panel(batch);
     }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn draw_phone_offers(&mut self, _batch: &mut HudBatch) {}
@@ -9267,6 +9288,9 @@ impl Game<'_> {
         if let WindowEvent::ModifiersChanged(m) = &event {
             self.update_modifiers(m.state());
         }
+        if self.ai_panel_handle_key_event(&event) {
+            return;
+        }
         if let WindowEvent::Focused(false) = &event {
             self.update_modifiers(winit::keyboard::ModifiersState::empty());
             self.debug_keys.reset();
@@ -10120,6 +10144,10 @@ impl Game<'_> {
                     match self.screen {
                         Screen::Playing => {
                             if pressed && !self.captured {
+                                let (bw, bh) = self.gui_size();
+                                if self.ai_panel_click(self.cursor.0, self.cursor.1, bw, bh) {
+                                    return Ok(());
+                                }
                                 self.capture(true);
                                 return Ok(());
                             }
@@ -10996,6 +11024,7 @@ impl<'a> Game<'a> {
             fog: Default::default(),
             screen_fx: Default::default(),
             thermal: Default::default(),
+            jetsam: Default::default(),
             item_activation: Default::default(),
             weather_parameters: Default::default(),
             panorama_rotation: Default::default(),
@@ -11389,6 +11418,7 @@ impl<'a> Game<'a> {
             control: None,
             agent_control_on: false,
             agent_last: None,
+            ai_panel: AiPanelState::default(),
             frame_stats: Default::default(),
             alloc_mark: None,
             perf: Default::default(),

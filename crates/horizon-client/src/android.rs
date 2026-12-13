@@ -1597,6 +1597,7 @@ pub fn main(
         heap_bytes,
         thermal_status,
         thermal_headroom,
+        available_bytes: || None,
     });
     crate::platform::set(crate::platform::Hooks {
         open_folder,

@@ -669,6 +669,7 @@ impl Game<'_> {
 
     pub(super) fn tick_particles(&mut self) {
         self.tick_thermal_relief();
+        self.tick_jetsam_guard();
         // A client mod's `clear_particles`, before this tick adds any.
         self.apply_mod_particle_clear();
         self.update_animation_inputs();

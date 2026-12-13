@@ -129,6 +129,12 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 [target.'cfg(target_os = "ios")'.dependencies]
 # The mods, resource packs and shader packs catalog (game/mod_catalog.rs), as Android's.
 starling-catalog = { path = "../starling-catalog" }
+# Horizon Android's launcher (ha_launcher/), as Android's: the accounts it lists and signs in,
+# the proxy rules, the skins it reads and draws in the wardrobe.
+starling-account = { path = "../starling-account" }
+horizon-port-pack = { path = "../horizon-port-pack" }
+url = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 # UIKit, GameController, CoreMotion, the Keychain and Files' picker (ios.rs, game/pad/ios.rs):
 # the calls this crate, which forbids unsafe code, can't make itself.
 horizon-gamecontroller = { path = "../horizon-gamecontroller" }

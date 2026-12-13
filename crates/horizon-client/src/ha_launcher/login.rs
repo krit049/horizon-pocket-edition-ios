@@ -242,13 +242,9 @@ impl Login {
     }
     pub fn open_link(&mut self) {
         if let Some(SignInState::Code(code)) = &self.state {
-            let mut url = url::Url::parse(&code.verification_uri).ok();
-            if let Some(uri) = &mut url {
-                uri.query_pairs_mut().append_pair("otc", &code.user_code);
-            }
-            let url = url
-                .map(String::from)
-                .unwrap_or_else(|| code.verification_uri.clone());
+            // Microsoft refuses the code page with the code filled in through the link
+            // (?otc=...): open the plain page; the code is already copied for pasting.
+            let url = code.verification_uri.clone();
             self.copy_code();
             if let Err(e) = crate::ha_launcher::platform::open_login_url(&url) {
                 self.message = e;

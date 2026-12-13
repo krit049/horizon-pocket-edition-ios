@@ -469,9 +469,7 @@ impl Game<'_> {
         // Horizon PE: a number on the page is a slider (old_button): the drag writes the number
         // under the mod's own key, where it reads its settings from. No click, and no asking the
         // buttons again, which would only step the number.
-        if let NativeSettingValue::Range {
-            value, step, ..
-        } = setting.value
+        if let NativeSettingValue::Range { value, step, .. } = setting.value
             && let Some((key, ..)) = button.split_once(OLD_HINT)
         {
             let id = row.id.clone();

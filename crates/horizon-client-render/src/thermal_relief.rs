@@ -213,7 +213,10 @@ mod tests {
 
     #[test]
     fn the_relief_is_off_on_this_port() {
-        assert!(!RELIEF_ENABLED, "1.1.6 behaviour: a hot phone keeps its frame rate");
+        assert!(
+            !RELIEF_ENABLED,
+            "1.1.6 behaviour: a hot phone keeps its frame rate"
+        );
     }
 
     /// The bug this fixes: a session warms up, the counter sits at 30 although the slider says
@@ -227,9 +230,17 @@ mod tests {
             let status = if second < 300 { 3 } else { 4 };
             let change = relief.observe(start + Duration::from_secs(second), || Some(status));
             assert_eq!(change, None, "no change at {second} s");
-            assert_eq!(relief.fps(260), 260, "Unlimited stays Unlimited at {second} s");
+            assert_eq!(
+                relief.fps(260),
+                260,
+                "Unlimited stays Unlimited at {second} s"
+            );
             assert_eq!(relief.fps(60), 60, "a chosen 60 stays 60 at {second} s");
-            assert_eq!(relief.clouds("fast"), "fast", "clouds untouched at {second} s");
+            assert_eq!(
+                relief.clouds("fast"),
+                "fast",
+                "clouds untouched at {second} s"
+            );
         }
         assert!(!relief.active(), "the relief never turned on");
     }

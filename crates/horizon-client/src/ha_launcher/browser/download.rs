@@ -55,7 +55,9 @@ pub(super) fn agent(url: &str) -> ureq::Agent {
                 crate::ha_launcher::backend::VERSION
             ))
             .timeout_connect(std::time::Duration::from_secs(15))
-            .timeout_read(std::time::Duration::from_secs(60));
+            // Big packs (a 32x overhaul is hundreds of megabytes) stall on slow links: five
+            // minutes a read, and `fetch` retries an interrupted one.
+            .timeout_read(std::time::Duration::from_secs(300));
         match proxy {
             Some(proxy) => builder.proxy(proxy).build(),
             None => builder.build(),
@@ -188,17 +190,49 @@ pub(super) fn save_from_anywhere(
     result.map(|()| target)
 }
 
-/// Downloads `file` into `folder`, checked as [`save`] does.
+/// Downloads `file` into `folder`, checked as [`save`] does; an interrupted download is
+/// tried again (three attempts), since big packs die on flaky links otherwise.
 pub fn fetch(file: &FileRef, folder: &Path, progress: &dyn Fn(f32)) -> Result<PathBuf, String> {
     if let Some(why) = refuse(file) {
         return Err(why);
     }
-    let response = agent(&file.url)
-        .get(&file.url)
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::Status(code, _) => format!("{} answered {code}.", file.url),
-            ureq::Error::Transport(t) => format!("No connection: {t}"),
-        })?;
-    save(file, response.into_reader(), folder, progress)
+    let mut last = String::new();
+    for _ in 0..3 {
+        match try_fetch(file, folder, progress) {
+            Ok(path) => return Ok(path),
+            Err(fail) => {
+                last = fail.message;
+                if !fail.retryable {
+                    break;
+                }
+            }
+        }
+    }
+    Err(last)
+}
+
+struct FetchFail {
+    message: String,
+    retryable: bool,
+}
+
+fn try_fetch(
+    file: &FileRef,
+    folder: &Path,
+    progress: &dyn Fn(f32),
+) -> Result<PathBuf, FetchFail> {
+    let response = agent(&file.url).get(&file.url).call().map_err(|e| match e {
+        ureq::Error::Status(code, _) => FetchFail {
+            message: format!("{} answered {code}.", file.url),
+            retryable: code == 429 || code >= 500,
+        },
+        ureq::Error::Transport(t) => FetchFail {
+            message: format!("No connection: {t}"),
+            retryable: true,
+        },
+    })?;
+    save(file, response.into_reader(), folder, progress).map_err(|message| FetchFail {
+        retryable: message.starts_with("Download interrupted") || message.starts_with("Got "),
+        message,
+    })
 }

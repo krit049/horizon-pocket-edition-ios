@@ -17,6 +17,8 @@ use winit::application::ApplicationHandler;
 static ARGS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// The player chose to start the game again (a world's own mods, world_content.rs).
 static RESTART: AtomicBool = AtomicBool::new(false);
+/// The launcher's Play was pressed (ha_launcher): the next start is the game's.
+static PLAY: AtomicBool = AtomicBool::new(false);
 /// Why the last start ended before it had a game to run (entry.rs).
 static FAILURE: Mutex<Option<String>> = Mutex::new(None);
 
@@ -31,6 +33,8 @@ type Handler = Box<dyn ApplicationHandler>;
 thread_local! {
     /// The game the last start made, for the app's event loop to run.
     static GAME: RefCell<Option<Handler>> = const { RefCell::new(None) };
+    /// The launcher the last start made, for the app's event loop to run.
+    static LAUNCHER: RefCell<Option<Handler>> = const { RefCell::new(None) };
     /// The gyroscope's last sample time, for what it turned since.
     static GYRO_AT: Cell<f64> = const { Cell::new(0.0) };
 }
@@ -94,6 +98,67 @@ pub fn restart_app() {
 /// Whether the game asked to be started again since the last call.
 pub fn take_restart() -> bool {
     RESTART.swap(false, Ordering::SeqCst)
+}
+
+/// The launcher's Play: the game starts next, in the instance it chose.
+pub fn play_requested() {
+    PLAY.store(true, Ordering::SeqCst);
+}
+
+/// Whether the launcher's Play was pressed since the last call.
+pub fn take_play_request() -> bool {
+    PLAY.swap(false, Ordering::SeqCst)
+}
+
+/// `ha_launcher::run`: the launcher, to run on the app's event loop.
+pub fn take_launcher(launcher: Handler) -> crate::Result<()> {
+    LAUNCHER.with(|slot| *slot.borrow_mut() = Some(launcher));
+    Ok(())
+}
+
+/// What the last start handed over as the launcher (once).
+pub fn started_launcher() -> Option<Handler> {
+    LAUNCHER.with(|slot| slot.borrow_mut().take())
+}
+
+/// The launcher drew its first frame. iOS shows the window itself; there is no starting window
+/// to dismiss and no launch request to keep for a recovery.
+pub fn first_frame_shown() {}
+
+/// The launcher's display choices (cutout, orientation, rotation, aspect): iOS turns the
+/// interface itself and insets the sensor housing, so there is nothing to apply.
+pub(crate) fn apply_display_settings(_settings: &crate::settings::Settings) {}
+
+/// The pad that drives the launcher, read now: the one iOS last saw used. `None` when no pad
+/// with a full gamepad profile is connected.
+pub fn pad_state() -> Option<(i32, crate::gamepad::PadState)> {
+    use crate::gamepad::{Button, PadState};
+    let pad = horizon_gamecontroller::active()?;
+    let mut state = PadState {
+        buttons: 0,
+        left: pad.left_stick,
+        right: pad.right_stick,
+        triggers: pad.triggers,
+    };
+    for (button, down) in [
+        (Button::South, pad.a),
+        (Button::East, pad.b),
+        (Button::West, pad.x),
+        (Button::North, pad.y),
+        (Button::LeftBumper, pad.left_shoulder),
+        (Button::RightBumper, pad.right_shoulder),
+        (Button::Select, pad.options),
+        (Button::Start, pad.menu),
+        (Button::LeftStick, pad.left_stick_button),
+        (Button::RightStick, pad.right_stick_button),
+        (Button::DPadUp, pad.dpad_up),
+        (Button::DPadDown, pad.dpad_down),
+        (Button::DPadLeft, pad.dpad_left),
+        (Button::DPadRight, pad.dpad_right),
+    ] {
+        state.set(button, down);
+    }
+    Some((0, state))
 }
 
 /// The app's version, from its Info.plist; never a build that updates itself.
@@ -184,7 +249,9 @@ pub fn install() {
         heap_bytes: horizon_gamecontroller::heap_in_use,
         thermal_status,
         thermal_headroom,
+        available_bytes: horizon_gamecontroller::available_memory,
     });
+    horizon_gamecontroller::watch_memory_pressure();
     if let Some(ram) = horizon_gamecontroller::physical_memory() {
         // Every Apple chip iOS 16 runs on clocks its fast cores at 2.39 GHz or more, and every
         // one in a device with 7 GB or more at 3.2 GHz or more: the memory decides the tier.
@@ -444,6 +511,35 @@ fn thermal_status() -> Option<i32> {
 /// iOS forecasts no throttling.
 fn thermal_headroom() -> Option<f32> {
     None
+}
+
+/// iOS AI control hook installed by the app. The game/options UI calls through
+/// this; the actual worker lives in `horizon-ios-game`.
+#[derive(Clone, Copy)]
+pub struct AiControlHook {
+    pub settings_json: fn() -> String,
+    pub save_settings_json: fn(String) -> Result<(), String>,
+    pub has_api_key: fn() -> bool,
+    pub api_key_masked: fn() -> String,
+    pub set_api_key: fn(String) -> Result<(), String>,
+    pub reveal_api_key: fn() -> Result<String, String>,
+    pub clear_api_key: fn() -> Result<(), String>,
+    pub test_connection: fn() -> String,
+    pub start_goal: fn(String) -> Result<(), String>,
+    pub start_json: fn(String) -> Result<(), String>,
+    pub stop: fn(),
+    pub status_json: fn() -> String,
+    pub log_text: fn() -> String,
+}
+
+static AI_CONTROL: std::sync::OnceLock<AiControlHook> = std::sync::OnceLock::new();
+
+pub fn install_ai_control(hook: AiControlHook) {
+    let _ = AI_CONTROL.set(hook);
+}
+
+pub fn ai_control() -> Option<&'static AiControlHook> {
+    AI_CONTROL.get()
 }
 
 #[cfg(test)]

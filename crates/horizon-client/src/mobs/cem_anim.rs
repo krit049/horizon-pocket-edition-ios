@@ -56,7 +56,8 @@ params! {
     "height_above_ground" => HeightAboveGround, "fluid_depth" => FluidDepth,
     "fluid_depth_down" => FluidDepthDown, "fluid_depth_up" => FluidDepthUp,
     "is_aggressive" => Aggressive, "is_alive" => Alive, "is_burning" => Burning,
-    "is_child" => Child, "is_glowing" => Glowing, "is_hurt" => Hurt, "is_in_hand" => InHand,
+    "is_child" => Child, "is_gliding" => Gliding, "is_glowing" => Glowing,
+    "is_hurt" => Hurt, "is_in_hand" => InHand,
     "is_in_item_frame" => InItemFrame, "is_in_ground" => InGround, "is_in_gui" => InGui,
     "is_in_lava" => InLava, "is_in_water" => InWater, "is_invisible" => Invisible,
     "is_on_ground" => OnGround, "is_on_head" => OnHead, "is_on_shoulder" => OnShoulder,
@@ -597,6 +598,8 @@ fn params(m: &Mob, s: &State, frame: &Frame, rule_index: f32, slots: &mut [f32])
         }
         _ => m.extra.pose == 3 || (m.species() == super::Species::Drowned && m.extra.flag),
     };
+    // Elytra flight, the same flag the vanilla humanoid animation poses from.
+    let glide_pose = m.extra.fall_flying;
     // The arm the current swing moves: the main arm unless the swing named its hand.
     let swinging = m.ai.swinging || m.extra.swing_right_arm.is_some();
     let swing_right = m.extra.swing_right_arm.unwrap_or(!m.main_arm_left());
@@ -701,6 +704,7 @@ fn params(m: &Mob, s: &State, frame: &Frame, rule_index: f32, slots: &mut [f32])
             // `isVisuallyCrawling`: the swimming pose out of water.
             Crawling => flag(swim_pose && !m.fluids.in_water),
             Swimming => flag(swim_pose),
+            Gliding => flag(glide_pose),
             // DATA_LIVING_ENTITY_FLAGS' using bit (the client counts the ticks).
             UsingItem => flag(m.extra.using_item > 0),
             SwingingRight => flag(swinging && swing_right),

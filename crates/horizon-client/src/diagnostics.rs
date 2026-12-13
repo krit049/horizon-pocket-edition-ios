@@ -128,6 +128,14 @@ fn memory() -> Value {
             values.insert(key.into(), value.trim().into());
         }
     }
+    // Where no /proc names the memory (iOS), the probes say it instead: the heap the
+    // allocator holds and the headroom before the system ends the app.
+    if let Some(heap) = crate::system_stats::heap_now() {
+        values.insert("heapMiB".into(), (heap / (1 << 20)).into());
+    }
+    if let Some(headroom) = crate::system_stats::available_now() {
+        values.insert("headroomMiB".into(), (headroom / (1 << 20)).into());
+    }
     json!(values)
 }
 /// Frame-safe heartbeat: a busy diagnostic state skips this update rather than
@@ -207,7 +215,27 @@ pub fn summary(home: &Path) -> String {
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
     match previous {
-        Some(v) if v["clean_exit"] != true => format!("No completion record for the previous session; last phase: {}. Android may stop background apps without a completion record. This alone does not indicate a crash.", v["phase"].as_str().unwrap_or("unknown")),
+        Some(v) if v["clean_exit"] != true => {
+            let phase = v["phase"].as_str().unwrap_or("unknown");
+            let memory = v.get("memory");
+            let mib = |key: &str| {
+                memory
+                    .and_then(|m| m.get(key))
+                    .and_then(serde_json::Value::as_u64)
+            };
+            let mem = match (mib("heapMiB"), mib("headroomMiB")) {
+                (Some(heap), Some(room)) => format!(", heap {heap} MB, headroom {room} MB"),
+                (Some(heap), None) => format!(", heap {heap} MB"),
+                _ => String::new(),
+            };
+            if matches!(phase, "suspended" | "background" | "launcher_background") {
+                format!("The previous session ended in the background (last phase: {phase}{mem}); the system reclaims background apps without a completion record. This alone does not indicate a crash.")
+            } else if cfg!(target_os = "ios") {
+                format!("No completion record for the previous session; last phase: {phase}{mem}. iOS ends apps short of memory without a completion record: if the app closed itself while playing, lower the view distance or the RAM budget (Video Settings > Performance > Memory).")
+            } else {
+                format!("No completion record for the previous session; last phase: {phase}{mem}. Android may stop background apps without a completion record. This alone does not indicate a crash.")
+            }
+        }
         _ => "Export one diagnostic ZIP to send with your report. It includes local logs, Android exit history and retained performance recordings. Review before sharing.".into(),
     }
 }

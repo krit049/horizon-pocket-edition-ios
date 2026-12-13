@@ -168,6 +168,87 @@ impl Preset {
     }
 }
 
+/// Performance mode (Performance graphics): a bundle of the speed settings, like a preset.
+/// Picking one applies its frame cap, resolution, distances, particles, clouds and battery
+/// saver; changing any of those by hand afterwards leaves the mode showing the last bundle
+/// picked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PerfMode {
+    BatterySaver,
+    #[default]
+    Balanced,
+    Performance,
+}
+impl PerfMode {
+    pub const ALL: [PerfMode; 3] =
+        [PerfMode::BatterySaver, PerfMode::Balanced, PerfMode::Performance];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BatterySaver => "battery_saver",
+            Self::Balanced => "balanced",
+            Self::Performance => "performance",
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::BatterySaver => "Battery Saver",
+            Self::Balanced => "Balanced",
+            Self::Performance => "Performance",
+        }
+    }
+    fn parse(s: &str) -> Self {
+        Self::ALL.into_iter().find(|m| m.name() == s).unwrap_or_default()
+    }
+}
+
+/// RAM budget (Performance graphics): what the game's memory caches keep to. Auto reads the
+/// device's RAM (4 GB or less is Low, 6 or less Standard, more High); the budgets set the
+/// texture and upload budgets, the worker threads and the far terrain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum RamBudget {
+    #[default]
+    Auto,
+    Low,
+    Standard,
+    High,
+}
+impl RamBudget {
+    pub const ALL: [RamBudget; 4] =
+        [RamBudget::Auto, RamBudget::Low, RamBudget::Standard, RamBudget::High];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Low => "low",
+            Self::Standard => "standard",
+            Self::High => "high",
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "Auto",
+            Self::Low => "Low",
+            Self::Standard => "Standard",
+            Self::High => "High",
+        }
+    }
+    fn parse(s: &str) -> Self {
+        Self::ALL.into_iter().find(|b| b.name() == s).unwrap_or_default()
+    }
+    /// What Auto means on this device: Low at 4 GB or less, Standard at 6 or less, High
+    /// above; Standard where the RAM is not known.
+    pub fn resolved(self) -> Self {
+        if self != Self::Auto {
+            return self;
+        }
+        match crate::system_stats::device_ram() {
+            Some(ram) if ram <= 4 << 30 => Self::Low,
+            Some(ram) if ram <= 6 << 30 => Self::Standard,
+            Some(_) => Self::High,
+            None => Self::Standard,
+        }
+    }
+}
+
 /// Entity occlusion strategy. The synchronous mode preserves the original
 /// same-frame CPU test; asynchronous results only hide a mesh when their
 /// camera, bounds and occluder evidence still match.
@@ -1008,6 +1089,22 @@ pub struct Graphics {
     /// or behind other windows, and half the worker threads. Off by default;
     /// it changes when frames are drawn, never what they show or the ticks.
     pub battery: bool,
+    /// Unlock FPS: no frame cap in game or menus (heat still slows it down).
+    /// Off by default.
+    pub unlock_fps: bool,
+    /// Performance mode (Performance graphics): Battery Saver, Balanced or Performance.
+    /// Picking one applies its bundle (the frame cap, the resolution, the distances, the
+    /// particles, the clouds, the battery saver); changing one of those by hand afterwards
+    /// leaves the mode showing the last bundle picked. Balanced by default.
+    pub perf_mode: PerfMode,
+    /// RAM budget (Performance graphics): what the game's memory caches keep to. Auto reads
+    /// the device's RAM (4 GB or less is Low, 6 or less Standard, more High); picking one
+    /// applies its texture and upload budgets, its worker threads and its far terrain.
+    pub ram_budget: RamBudget,
+    /// The Jetsam guard (Performance graphics): when memory runs short, the game trims its
+    /// heaps and sheds quality a notch at a time instead of being ended by the system, and
+    /// says so in the chat. On by default; where no platform says the headroom, it rests.
+    pub jetsam_guard: bool,
     /// Reuse the shader pack's last shadow map when sun, view, scene revision and
     /// pack uniforms still match. Off by default: vanilla loaders redraw every frame
     /// (or every `shadowInterval`), and a hit with a stale key shows old shadows.
@@ -1143,6 +1240,10 @@ impl Graphics {
             hdr_lighting: true,
             hdr_failed_start: None,
             battery: false,
+            unlock_fps: false,
+            perf_mode: PerfMode::Balanced,
+            ram_budget: RamBudget::Auto,
+            jetsam_guard: true,
             shadow_cache: false,
             api: GraphicsApi::Auto,
             translucent_batching: true,
@@ -1382,6 +1483,10 @@ impl Graphics {
                 "hdrBlackLevel" => g.hdr_black_level = number(g.hdr_black_level).min(100),
                 "hdrFailedStart" => g.hdr_failed_start = Some(value.to_owned()),
                 "batteryMode" => g.battery = flag(g.battery),
+                "unlockFps" => g.unlock_fps = flag(g.unlock_fps),
+                "perfMode" => g.perf_mode = PerfMode::parse(value),
+                "ramBudget" => g.ram_budget = RamBudget::parse(value),
+                "jetsamGuard" => g.jetsam_guard = flag(g.jetsam_guard),
                 "shadowCache" => g.shadow_cache = flag(g.shadow_cache),
                 "batchTranslucent" => g.translucent_batching = flag(g.translucent_batching),
                 "hdrSmoothGradients" => g.hdr_smooth_gradients = flag(g.hdr_smooth_gradients),
@@ -1417,7 +1522,7 @@ impl Graphics {
     }
     pub fn serialize(&self) -> String {
         let mut text = format!(
-            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\noverlay:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCulling:{}\nparallelTick:{}\nrayTracing:{}\n",
+            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\noverlay:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nunlockFps:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCulling:{}\nparallelTick:{}\nrayTracing:{}\nperfMode:{}\nramBudget:{}\njetsamGuard:{}\n",
             self.preset.name(),
             self.lod_distance,
             self.far_detail.name(),
@@ -1470,6 +1575,7 @@ impl Graphics {
             self.hdr_ui_nits,
             bool_text(self.hdr_lighting),
             bool_text(self.battery),
+            bool_text(self.unlock_fps),
             bool_text(self.shadow_cache),
             self.api.name(),
             self.shader_pack,
@@ -1479,6 +1585,9 @@ impl Graphics {
             self.gpu_culling.key(),
             self.parallel_tick.name(),
             bool_text(self.ray_tracing),
+            self.perf_mode.name(),
+            self.ram_budget.name(),
+            bool_text(self.jetsam_guard),
         );
         if let Some(driver) = &self.hdr_failed_start {
             text += &format!("hdrFailedStart:{driver}\n");
@@ -1565,7 +1674,7 @@ impl Graphics {
 
 #[path = "graphics_preset.rs"]
 mod preset;
-pub use preset::apply_preset;
+pub use preset::{apply_perf_mode, apply_preset, apply_ram_budget};
 
 /// A phone's first start: settings for its tier instead of the desktop's (measured on a
 /// Snapdragon 8 Gen 2 at 3200x1440; slower tiers scaled down from it).
@@ -1982,6 +2091,7 @@ mod tests {
                 "Vulkan 10de:2684 NVIDIA GeForce RTX 4090; NVIDIA; 581.57".into(),
             ),
             battery: true,
+            unlock_fps: true,
             shadow_cache: true,
             api: GraphicsApi::Dx12,
             translucent_batching: false,

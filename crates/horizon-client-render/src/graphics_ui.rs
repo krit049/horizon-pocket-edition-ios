@@ -10,7 +10,7 @@ use crate::{
     graphics::{
         EntityCullingMode, FarDetail, FrameGeneration, GpuCullingMode, GraphicsApi, HdrMode,
         HdrSetup as Setup, LeafCullingMode, Overlay, Pacing, ParallelTickMode, ParticleCullingMode,
-        PresentMode, Preset, Upscaling,
+        PerfMode, PresentMode, Preset, RamBudget, Upscaling,
     },
     graphics_style::Cost,
     lang,
@@ -127,6 +127,7 @@ pub enum H {
     HdrUiBrightness,
     HdrLighting,
     BatteryMode,
+    UnlockFps,
     ShadowCache,
     /// Opens the shader pack list (`options_ui::Page::ShaderPacks`).
     ShaderPacks,
@@ -142,6 +143,14 @@ pub enum H {
     PerfCalibrateNote,
     /// Opens the custom GPU drivers (`options_ui::Page::GpuDrivers`, #470). Android arm64 only.
     GpuDrivers,
+    /// The performance mode: Battery Saver, Balanced or Performance (`graphics::apply_perf_mode`).
+    PerfMode,
+    /// The RAM budget: Auto, Low, Standard or High (`graphics::apply_ram_budget`).
+    RamBudget,
+    /// The Jetsam guard: shed quality instead of being ended when memory runs short.
+    JetsamGuard,
+    /// The Memory row: the device's RAM, the heap and the headroom, to read.
+    MemoryStatus,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -543,11 +552,43 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                 ),
                 (
                     "Power",
-                    vec![h(
-                        H::BatteryMode,
-                        None,
-                        "60 FPS cap (30 in menus or unfocused), half the workers: less power.",
-                    )],
+                    vec![
+                        h(
+                            H::BatteryMode,
+                            None,
+                            "60 FPS cap (30 in menus or unfocused), half the workers: less power.",
+                        ),
+                        h(
+                            H::UnlockFps,
+                            None,
+                            "No FPS cap in game or menus; heat still slows it down.",
+                        ),
+                    ],
+                ),
+                (
+                    "Memory",
+                    vec![
+                        h(
+                            H::PerfMode,
+                            None,
+                            "Battery Saver, Balanced or Performance: applies its frame cap, resolution, distances, particles and clouds.",
+                        ),
+                        h(
+                            H::RamBudget,
+                            None,
+                            "What the game's memory caches keep to. Auto reads the device's RAM.",
+                        ),
+                        h(
+                            H::JetsamGuard,
+                            None,
+                            "When memory runs short, sheds quality a notch at a time instead of being ended by the system.",
+                        ),
+                        h(
+                            H::MemoryStatus,
+                            None,
+                            "What the device has and the game holds: RAM, heap and headroom.",
+                        ),
+                    ],
                 ),
             ],
         ),
@@ -1071,6 +1112,13 @@ impl H {
             H::HdrBlackLevel => labelled("Black Level", format!("{:.2}", g.black_level_nits())),
             H::HdrLighting => labelled("HDR Lighting", on_off(g.hdr_lighting)),
             H::BatteryMode => labelled("Battery Mode", on_off(g.battery)),
+            H::UnlockFps => labelled("Unlock FPS", on_off(g.unlock_fps)),
+            H::PerfMode => labelled("Performance Mode", g.perf_mode.label()),
+            H::RamBudget => labelled("RAM Budget", g.ram_budget.label()),
+            H::JetsamGuard => labelled("Jetsam Guard", on_off(g.jetsam_guard)),
+            H::MemoryStatus => Text::literal(
+                crate::jetsam::memory_line().unwrap_or_else(|| lang::get("Memory: unknown")),
+            ),
             H::ShadowCache => labelled("Shadow Cache", on_off(g.shadow_cache)),
             // A press across the row, as Calibrate...: the list it opens shows the pick.
             H::ShaderPacks => Text::literal(lang::get("Shader Packs...")),
@@ -1220,6 +1268,16 @@ impl H {
             }
             H::HdrLighting => g.hdr_lighting = !g.hdr_lighting,
             H::BatteryMode => g.battery = !g.battery,
+            H::UnlockFps => g.unlock_fps = !g.unlock_fps,
+            H::PerfMode => {
+                let mode = step(&PerfMode::ALL, s.horizon.perf_mode, back);
+                crate::graphics::apply_perf_mode(mode, s);
+            }
+            H::RamBudget => {
+                let budget = step(&RamBudget::ALL, s.horizon.ram_budget, back);
+                crate::graphics::apply_ram_budget(budget, s);
+            }
+            H::JetsamGuard => g.jetsam_guard = !g.jetsam_guard,
             H::ShadowCache => g.shadow_cache = !g.shadow_cache,
             H::GraphicsApi => g.api = step(GraphicsApi::choices(), g.api, back),
             H::TranslucentBatching => g.translucent_batching = !g.translucent_batching,
@@ -1324,6 +1382,7 @@ impl Item {
                         | H::PerfCalibrate
                         | H::PerfCalibrateNote
                         | H::GpuDrivers
+                        | H::MemoryStatus
                 )
             )
     }
@@ -1349,6 +1408,8 @@ impl Item {
             Item::Horizon(H::DitherCutoutMips) => g.dither_cutout_mips,
             Item::Horizon(H::HdrLighting) => g.hdr_lighting,
             Item::Horizon(H::BatteryMode) => g.battery,
+            Item::Horizon(H::UnlockFps) => g.unlock_fps,
+            Item::Horizon(H::JetsamGuard) => g.jetsam_guard,
             Item::Horizon(H::ShadowCache) => g.shadow_cache,
             Item::Horizon(H::TranslucentBatching) => {
                 g.translucent_batching && crate::graphics::translucent_batching_offered()
@@ -1455,11 +1516,14 @@ impl Item {
                         | H::ParallelTick
                         | H::FrameGeneration
                         | H::BatteryMode
+                        | H::UnlockFps
                         | H::ShadowCache
                         | H::GraphicsApi
                         | H::TranslucentBatching
                         | H::RayTracing
                         | H::HdrSmoothGradients
+                        | H::JetsamGuard
+                        | H::MemoryStatus
                 )
                 | Item::Vanilla(
                     Opt::GuiScale
@@ -1523,7 +1587,9 @@ fn row(setting: Setting, s: &Settings, out: &EffectiveOutput) -> Row<Item> {
     let (name, value) = parts(item, s, out);
     let value = match (item.switch(s, out), item.slider(s)) {
         // A line to read: the focus skips it and nothing presses it.
-        _ if item == Item::Horizon(H::PerfCalibrateNote) => Value::Note,
+        _ if matches!(item, Item::Horizon(H::PerfCalibrateNote | H::MemoryStatus)) => {
+            Value::Note
+        }
         (Some(on), _) => Value::Switch(on),
         (None, Some(position)) => Value::Slider {
             position,

@@ -91,6 +91,14 @@ impl CemModels {
     pub fn load(root: &ResourceSource, types: &HashMap<String, Arc<MobType>>) -> Self {
         let files = jem_files(root);
         let (models, standing) = Self::from_files(root, &files, &vanilla_layers(types));
+        if !models.layers.is_empty() {
+            let mut keys: Vec<&str> = models.layers.keys().map(String::as_str).collect();
+            keys.sort();
+            log::info!(
+                "Horizon: custom entity models loaded for: {}",
+                keys.join(", ")
+            );
+        }
         set_rule_species(standing);
         models
     }
@@ -156,6 +164,14 @@ impl CemModels {
                         .is_some()
                 });
             let Some((name, path)) = found else {
+                // Files existed but none parsed: say so, or a broken pack looks like no pack.
+                if !candidates.is_empty() {
+                    let names: Vec<&str> = candidates.iter().map(|(_, n)| *n).collect();
+                    log::warn!(
+                        "Horizon: custom entity models for {key} failed to parse: {}",
+                        names.join(", ")
+                    );
+                }
                 continue;
             };
             let Some(Some(jem)) = parsed.get(path) else {

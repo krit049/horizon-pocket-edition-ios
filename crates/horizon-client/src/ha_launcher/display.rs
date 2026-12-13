@@ -95,10 +95,10 @@ impl RenderScale {
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 static REQUESTED_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(100);
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn set_scale(scale: RenderScale) {
     REQUESTED_SCALE.store(scale.percent(), std::sync::atomic::Ordering::Relaxed);
 }
@@ -106,14 +106,14 @@ pub fn set_scale(scale: RenderScale) {
 /// The launcher draws at the window's own size. Horizon Android lowered its own resolution with
 /// the game's (its winit drew a smaller surface scaled up); Starling's game scales its own frame,
 /// and its winit has no such surface.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn prepare(_window: &winit::window::Window) -> Result<Option<[u32; 2]>, String> {
     Ok(None)
 }
 
 /// Some Android firmware updates the native window without delivering a matching Resized event:
 /// the renderer follows the window's size.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn apply(
     window: &winit::window::Window,
     renderer: &mut crate::ha_launcher::game::Renderer,

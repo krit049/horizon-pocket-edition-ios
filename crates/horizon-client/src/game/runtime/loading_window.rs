@@ -568,6 +568,11 @@ pub(super) fn start_game<'a>(
     // After the mods: their templates are among the ids it lists.
     game.preload_registries();
     game.start_agent_control()?;
+    if game.settings.extras.no_ai {
+        horizon_client::control::clear_bridge();
+    } else {
+        horizon_client::control::ensure_bridge();
+    }
     if let Some(scenario) = game.options.benchmark.clone() {
         let control = game
             .control

@@ -507,6 +507,11 @@ impl ApplicationHandler for Game<'_> {
         self.exit_after_server_crash();
         self.idle(event_loop);
     }
+    /// The system is short of memory (iOS's warning): shed a notch at once when the guard is
+    /// on. The app already gave the free pages back before this runs (`app.rs`).
+    fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
+        self.jetsam_warning();
+    }
     /// Android took the window away (the app went to the background, the screen went off): its
     /// surface goes now, the sound stops, and the world is saved unless losing the focus saved it
     /// already, since the system may end the process at any time from here on. Android's UI

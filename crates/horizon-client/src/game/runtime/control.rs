@@ -238,6 +238,21 @@ impl Game<'_> {
                 break;
             }
         }
+        // In-process bridge (iOS AI control): same command path, no socket.
+        while let Some(request) = horizon_client::control::try_recv_bridge() {
+            if self.settings.extras.no_ai {
+                let _ = request
+                    .reply
+                    .send(r#"{"error":"AI control is disabled by No AI","kind":"denied"}"#.into());
+                continue;
+            }
+            self.note_socket_line(&request.line);
+            self.agent_command_seen();
+            self.answer(request, event_loop);
+            if self.pending_save.is_some() {
+                break;
+            }
+        }
         // A recording made from the F3 keys or the Settings page has no socket,
         // and still wants its events.
         if self.control.is_some() || self.repro.recording_active() {
