@@ -74,6 +74,8 @@ impl Renderer {
         }
         if !self.shown {
             self.shown = true;
+            // The Simulator's smoke check reads this line.
+            log::info!("Horizon: the launcher drew its first frame");
             crate::android::first_frame_shown();
         }
         Ok(true)

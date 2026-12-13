@@ -5,6 +5,9 @@
 # panic in stderr and no crash report. GitHub's macOS machines may give the Simulator no Metal device:
 # then the renderer's "No Metal graphics device" is what the start reaches, which still proves every
 # step before it.
+# A fresh install starts in the launcher (M1), whose log is its own beside the game's
+# (Starling/launcher/logs): then the launcher's start and first frame are what the start must reach,
+# and the game's checks below don't apply.
 #   tools/ci/ios_simulator_smoke.sh path/to/HorizonPE.app [CATALOG_MODS]
 # With CATALOG_MODS (`id@version,id@version`, the mods the app was built with:
 # tools/ios_native_sdk.py), the start must also say it read each mod's package from the bundle.
@@ -42,13 +45,15 @@ SIMCTL_CHILD_HORIZON_VOICE_SELFTEST=1 xcrun simctl launch "$device" "$bundle"
 sleep 120
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 logs="$data/Documents/logs"
+launcher_logs="$data/Library/Application Support/Starling/launcher/logs"
 # A slow machine gets more time: a Simulator's first start can take minutes there, and after two
 # the log had only its first lines, which read as a start that never drew (it passed when run
-# again). The start is read once its log says the title screen is being made, or it stopped,
-# or five more minutes have gone.
+# again). The start is read once its log says the title screen is being made (or the launcher drew
+# its first frame), or it stopped, or five more minutes have gone.
 settled() {
   grep -q 'panicked at' "$logs/stderr.log" 2>/dev/null && return 0
-  grep -qF 'Horizon: loading the title artwork' "$logs/latest.log" 2>/dev/null     && grep -qF 'Horizon voice self-test: done' "$logs/latest.log" 2>/dev/null
+  grep -qF 'Horizon: loading the title artwork' "$logs/latest.log" 2>/dev/null     && grep -qF 'Horizon voice self-test: done' "$logs/latest.log" 2>/dev/null && return 0
+  grep -qF 'Horizon: the launcher drew its first frame' "$launcher_logs/latest.log" 2>/dev/null
 }
 waited=120
 until settled || [ $waited -ge 420 ]; do
@@ -58,6 +63,7 @@ done
 echo "The start was read $waited seconds in."
 echo "::group::stderr.log"; cat "$logs/stderr.log" 2>/dev/null || true; echo "::endgroup::"
 echo "::group::latest.log"; cat "$logs/latest.log" 2>/dev/null || true; echo "::endgroup::"
+echo "::group::launcher.log"; cat "$launcher_logs/latest.log" 2>/dev/null || true; echo "::endgroup::"
 failed=0
 # The Simulator's GPU is not of Apple's family 4, so wgpu gives it 15 inter-stage shader variables
 # where every iPhone iOS 16 runs on (A11 and later) has 31: the renderer's pipelines stop there,
@@ -71,28 +77,36 @@ elif grep -q 'panicked at' "$logs/stderr.log" 2>/dev/null; then
   echo '::error::the app panicked in the Simulator (stderr.log above)'
   failed=1
 fi
-# The app here has no game files (they are fetched on the phone), so from the 0.9.0 engine on the
-# start ends on the setup screen, drawn by the loading screen's own small renderer: its first
-# frame is as far as it goes. (With game files the game's renderer follows, and stops at the
-# Simulator's limit above.)
-if ! grep -qE 'Horizon: loading screen shown|Horizon renderer: creating the pipelines' "$logs/latest.log" 2>/dev/null; then
-  echo "::error::the game did not draw its loading screen (latest.log above)"
-  failed=1
-fi
-if ! grep -q 'Horizon renderer: device ready' "$logs/latest.log" 2>/dev/null; then
-  echo "::error::the renderer got no device (latest.log above)"
-  failed=1
-fi
-# Voice chat's self-test went through every call without the system refusing one as unknown
-# (what a machine with no microphone answers is shown, not judged).
-grep -F 'Horizon voice self-test' "$logs/latest.log" 2>/dev/null | sed 's/^/  /' || true
-if ! grep -qF 'Horizon voice self-test: done' "$logs/latest.log" 2>/dev/null; then
-  echo "::error::voice chat's self-test did not finish (latest.log above)"
-  failed=1
-fi
-if ! grep -qE 'Horizon: iOS, game folder' "$logs/latest.log" 2>/dev/null; then
-  echo "::error::Starling's start did not reach its log (latest.log above)"
-  failed=1
+if grep -qF 'Horizon: iOS, launcher over game folder' "$launcher_logs/latest.log" 2>/dev/null; then
+  echo 'The app started in the launcher.'
+  if ! grep -qF 'Horizon: the launcher drew its first frame' "$launcher_logs/latest.log" 2>/dev/null; then
+    echo "::error::the launcher did not draw its first frame (launcher.log above)"
+    failed=1
+  fi
+else
+  # The app here has no game files (they are fetched on the phone), so from the 0.9.0 engine on the
+  # start ends on the setup screen, drawn by the loading screen's own small renderer: its first
+  # frame is as far as it goes. (With game files the game's renderer follows, and stops at the
+  # Simulator's limit above.)
+  if ! grep -qE 'Horizon: loading screen shown|Horizon renderer: creating the pipelines' "$logs/latest.log" 2>/dev/null; then
+    echo "::error::the game did not draw its loading screen (latest.log above)"
+    failed=1
+  fi
+  if ! grep -q 'Horizon renderer: device ready' "$logs/latest.log" 2>/dev/null; then
+    echo "::error::the renderer got no device (latest.log above)"
+    failed=1
+  fi
+  # Voice chat's self-test went through every call without the system refusing one as unknown
+  # (what a machine with no microphone answers is shown, not judged).
+  grep -F 'Horizon voice self-test' "$logs/latest.log" 2>/dev/null | sed 's/^/  /' || true
+  if ! grep -qF 'Horizon voice self-test: done' "$logs/latest.log" 2>/dev/null; then
+    echo "::error::voice chat's self-test did not finish (latest.log above)"
+    failed=1
+  fi
+  if ! grep -qE 'Horizon: iOS, game folder' "$logs/latest.log" 2>/dev/null; then
+    echo "::error::Starling's start did not reach its log (latest.log above)"
+    failed=1
+  fi
 fi
 if [ -n "$catalog_mods" ]; then
   if grep -q 'the mods this app was built with are left out' "$logs/stderr.log" 2>/dev/null; then
@@ -127,6 +141,15 @@ else
   # Two minutes in, a start that got this far and then left is a crash or an exit nobody asked for.
   echo '::error::the app is no longer running'
   failed=1
+fi
+# The job log lives on a host this repo's tooling cannot read back: on failure, the logs' own last
+# lines go into annotations (one per file) so a failed start can still be read.
+if [ $failed = 1 ]; then
+  for f in "$launcher_logs/latest.log" "$logs/latest.log" "$logs/stderr.log"; do
+    [ -f "$f" ] || continue
+    excerpt=$(tail -6 "$f" 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g' || true)
+    if [ -n "$excerpt" ]; then echo "::error::tail ${f##*/}: %0A$excerpt"; fi
+  done
 fi
 xcrun simctl shutdown "$device" || true
 exit $failed
