@@ -280,6 +280,7 @@ module into area folders (`game/starling/`, `game/interface/`, `game/runtime/`, 
 | `horizon-ios-game/src/ai_control.rs` (worker), `horizon-client/src/ios.rs` (`AiControlHook`), options UI `AiControl` page | AI Control (merged from main): a goal goes to the model, its commands play the game; the API key lives in the Keychain | M2: the AI plays along |
 | `ha_launcher/{launcher,launcher_pages,launcher_gesture}.rs` (`glide_list`, `release_velocity`) | Launcher catalog lists glide after a flick (momentum, the ends stop it); a new touch, the wheel or a tap takes over | M2: lists scroll like YouTube |
 | `ha_launcher/browser/download.rs` (`fetch`, `agent`) | Pack downloads survive flaky links: five minutes a read, three attempts when interrupted; checksum and size checks unchanged | M2: big packs (Patrix) install |
+| `horizon-client/src/mobs/cem_anim.rs` (`is_gliding`) | CEM animations read elytra flight (Fresh Animations' player files use it); was an unknown name stuck at 0 | M2: FA player files parse clean |
 
 ## Gate ledger
 
