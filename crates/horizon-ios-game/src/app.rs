@@ -297,8 +297,9 @@ impl App {
             return;
         };
         // The game is on its way: the launch request is kept no longer, so a start that never
-        // reaches the game falls back to the launcher instead of retrying the game.
-        horizon_client::ha_launcher::acknowledge_play(&private);
+        // reaches the game falls back to the launcher instead of retrying the game. (`private`
+        // moved into the start's log line above; the field holds the same folder.)
+        horizon_client::ha_launcher::acknowledge_play(&self.private);
         on_game_stack(|| {
             game.new_events(event_loop, StartCause::Init);
             game.resumed(event_loop);
