@@ -109,6 +109,12 @@ pub enum H {
     Pacing,
     Workers,
     ParallelTick,
+    StatsChip,
+    StatsCpu,
+    StatsGpu,
+    StatsMemory,
+    StatsWorld,
+    StatsThermal,
     Overlay,
     ResolutionScale,
     DynamicResolution,
@@ -650,11 +656,15 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                 ),
                 (
                     "Overlay",
-                    vec![h(
-                        H::Overlay,
-                        None,
-                        "Frame rate and frame times over the game, with a graph.",
-                    )],
+                    vec![
+                        h(H::Overlay, None, "Frame rate and frame times over the game, with a graph."),
+                        h(H::StatsChip, None, "Show in Full Stats: Chip and renderer."),
+                        h(H::StatsCpu, None, "Show in Full Stats: CPU frame time."),
+                        h(H::StatsGpu, None, "Show in Full Stats: GPU frame time."),
+                        h(H::StatsMemory, None, "Show in Full Stats: Memory usage."),
+                        h(H::StatsWorld, None, "Show in Full Stats: Chunks and draws."),
+                        h(H::StatsThermal, None, "Show in Full Stats: Thermal status."),
+                    ],
                 ),
             ],
         ),
@@ -1137,6 +1147,12 @@ impl H {
                 "Smooth Gradients",
                 on_off(g.hdr_smooth_gradients && out.wide_frame_supported),
             ),
+            H::StatsChip => labelled("Chip and renderer", on_off(g.stats_mask & 1 != 0)),
+            H::StatsCpu => labelled("CPU frame time", on_off(g.stats_mask & 2 != 0)),
+            H::StatsGpu => labelled("GPU frame time", on_off(g.stats_mask & 4 != 0)),
+            H::StatsMemory => labelled("Memory usage", on_off(g.stats_mask & 8 != 0)),
+            H::StatsWorld => labelled("Chunks and draws", on_off(g.stats_mask & 16 != 0)),
+            H::StatsThermal => labelled("Thermal status", on_off(g.stats_mask & 32 != 0)),
             H::Overlay => labelled(
                 "Performance Overlay",
                 match g.overlay {
@@ -1289,6 +1305,12 @@ impl H {
                     Pacing::Precise => Pacing::Efficient,
                 }
             }
+            H::StatsChip => g.stats_mask ^= 1,
+            H::StatsCpu => g.stats_mask ^= 2,
+            H::StatsGpu => g.stats_mask ^= 4,
+            H::StatsMemory => g.stats_mask ^= 8,
+            H::StatsWorld => g.stats_mask ^= 16,
+            H::StatsThermal => g.stats_mask ^= 32,
             H::Overlay => {
                 g.overlay = step(
                     &[Overlay::Off, Overlay::Fps, Overlay::Graph, Overlay::Stats],
@@ -1400,6 +1422,12 @@ impl Item {
             Item::Horizon(H::CacheChests) => g.cache_chests,
             Item::Horizon(H::CacheBanners) => g.cache_banners,
             Item::Horizon(H::CacheCopperGolemStatues) => g.cache_copper_golem_statues,
+            Item::Horizon(H::StatsChip) => g.stats_mask & 1 != 0,
+            Item::Horizon(H::StatsCpu) => g.stats_mask & 2 != 0,
+            Item::Horizon(H::StatsGpu) => g.stats_mask & 4 != 0,
+            Item::Horizon(H::StatsMemory) => g.stats_mask & 8 != 0,
+            Item::Horizon(H::StatsWorld) => g.stats_mask & 16 != 0,
+            Item::Horizon(H::StatsThermal) => g.stats_mask & 32 != 0,
             Item::Horizon(H::Sky) => g.sky,
             Item::Horizon(H::Fog) => g.fog,
             Item::Horizon(H::Weather) => g.weather,
@@ -1508,6 +1536,12 @@ impl Item {
                     H::Preset
                         | H::BlueMapAutoDetect
                         | H::BlueMapRadius
+                        | H::StatsChip
+                        | H::StatsCpu
+                        | H::StatsGpu
+                        | H::StatsMemory
+                        | H::StatsWorld
+                        | H::StatsThermal
                         | H::Overlay
                         | H::ScreenshotQuality
                         | H::Pacing
@@ -1884,6 +1918,14 @@ mod tests {
     }
     fn focus_on(ui: &mut Ui, item: Item) {
         ui.set_focus(Some(Target::Row(item)));
+    }
+
+    #[test]
+    fn stats_rows_persist_independently() {
+        let mut graphics = crate::graphics::Graphics::default();
+        assert_eq!(graphics.stats_mask, 63);
+        graphics.stats_mask = 37;
+        assert_eq!(crate::graphics::Graphics::parse(&graphics.serialize()).stats_mask, 37);
     }
 
     #[test]

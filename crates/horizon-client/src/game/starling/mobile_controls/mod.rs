@@ -905,7 +905,7 @@ impl Game<'_> {
                 Ok(true) => {
                     // Horizon PE: which touch this ate (the reports say "clicks but nothing
                     // opens": a tap this consumes never reaches the menu behind it).
-                    log::info!(
+                    log::debug!(
                         "Horizon: touch {:?} at ({:.0},{:.0}) eaten by aux controls",
                         t.phase,
                         t.location.x,
@@ -1931,7 +1931,7 @@ impl Game<'_> {
                 self.mobile.controls.consume_ignored(t.id, true);
             }
             if moved || ended {
-                self.settings.touch = self.mobile.controls.settings.clone();
+                self.settings.touch.mouse_buttons_pos = pos;
             }
             if ended {
                 let _ = self.mobile.controls.settings.save();
@@ -2980,14 +2980,19 @@ mod controls_drawn_tests {
 /// phone with a camera cutout after sync 7, with no cause found in the code. Each side logs once
 /// per change, so the log shows what differs between the two.
 fn note_hub_layout(side: &'static str, scale: f32, insets: [f32; 4], width: f32, offset: f32) {
-    static LAST: std::sync::Mutex<[Option<String>; 2]> = std::sync::Mutex::new([None, None]);
-    let line = format!("scale {scale} insets {insets:?} width {width} utility offset {offset}");
-    let slot = usize::from(side == "hit");
-    let mut last = LAST
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if last[slot].as_deref() != Some(line.as_str()) {
-        log::info!("Horizon: touch hub {side}: {line}");
-        last[slot] = Some(line);
+    // Hit testing can run several times between draws. Compare raw geometry
+    // before allocating any diagnostic strings; each UI thread owns its layout.
+    thread_local! {
+        static LAST: std::cell::Cell<[Option<[f32; 7]>; 2]> = const { std::cell::Cell::new([None; 2]) };
     }
+    let slot = usize::from(side == "hit");
+    let current = [scale, insets[0], insets[1], insets[2], insets[3], width, offset];
+    LAST.with(|last| {
+        let mut entries = last.get();
+        if entries[slot] != Some(current) {
+            entries[slot] = Some(current);
+            last.set(entries);
+            log::info!("Horizon: touch hub {side}: scale {scale} insets {insets:?} width {width} utility offset {offset}");
+        }
+    });
 }

@@ -2040,7 +2040,7 @@ impl Game<'_> {
                 if shelf == Shelf::Mods {
                     // The older-format mods this release builds, which the registry lists no
                     // more, join its index with entries of their own.
-                    starling_catalog::add_projects(&horizon_client::mod_builds::older_catalog());
+                    starling_catalog::add_projects(&horizon_client::mod_builds::phone_catalog());
                     starling_catalog::only_native_mods(
                         horizon_client::mod_builds::buildable()
                             .iter()

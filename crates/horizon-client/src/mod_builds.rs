@@ -53,6 +53,9 @@ pub fn buildable() -> &'static std::collections::BTreeSet<String> {
         fetched(&url)
             .and_then(|text| buildable_in(&text, Some(&engine)))
             .map_or(built_with, |(_, newer)| newer)
+            .into_iter()
+            .chain(local_sdk().into_iter().filter_map(|p| p["id"].as_str().map(str::to_owned)))
+            .collect()
     })
 }
 
@@ -161,6 +164,24 @@ fn older_in(text: &str) -> std::collections::BTreeMap<String, Older> {
 /// format no more.
 const OLDER_CATALOG: &str = include_str!("../../../packaging/ios/registry/older-catalog.json");
 
+fn local_sdk() -> Vec<serde_json::Value> {
+    serde_json::from_str::<serde_json::Value>(include_str!(
+        "../../../packaging/ios/registry/local-sdk.json"
+    ))
+    .ok()
+    .and_then(|mut index| index["projects"].take().as_array().cloned())
+    .unwrap_or_default()
+}
+
+/// Extra projects for the phone shelf, including SDK mods (not legacy mixins).
+pub fn phone_catalog() -> String {
+    let mut index: serde_json::Value = serde_json::from_str(OLDER_CATALOG).unwrap_or_default();
+    if let Some(projects) = index["projects"].as_array_mut() {
+        projects.extend(local_sdk());
+    }
+    resolve_catalog(&index.to_string(), vietnamese())
+}
+
 /// [`OLDER_CATALOG`] as the catalog adds it to the registry's index: a file kept in this
 /// repository (a Mods edition mod's, packaged) is downloaded from the branch or tag the app was
 /// built from, which has it.
@@ -175,13 +196,17 @@ pub fn older_catalog() -> String {
 
 /// [`older_catalog`], in Vietnamese or not.
 fn older_catalog_in(vietnamese: bool) -> String {
+    resolve_catalog(OLDER_CATALOG, vietnamese)
+}
+
+fn resolve_catalog(text: &str, vietnamese: bool) -> String {
     let at = option_env!("HORIZON_IOS_BRANCH")
         .filter(|at| !at.is_empty())
         .unwrap_or("main");
     let repo = option_env!("HORIZON_IOS_REPO")
         .filter(|repo| !repo.is_empty())
         .unwrap_or(UPSTREAM_REPO);
-    let text = OLDER_CATALOG.replace("{ref}", at).replace("{repo}", repo);
+    let text = text.replace("{ref}", at).replace("{repo}", repo);
     if vietnamese {
         in_vietnamese(text)
     } else {
@@ -247,14 +272,14 @@ fn needs_full_in(list: &std::collections::BTreeMap<String, Older>, mods: &[Strin
 /// The most mods a build takes (the service's own limit is its to change; this is the app's).
 pub const MOST_MODS: usize = 24;
 
-/// This fork's own mod builds service (packaging/mod-builds-worker/HUONG-DAN.md), asked before
-/// the repository's `HORIZON_MOD_BUILDS_URL` variable (a wrong one can't hide it): the address its
+/// This fork's own mod builds service (packaging/mod-builds-worker/HUONG-DAN.md), used when
+/// the build did not configure its own `HORIZON_MOD_BUILDS_URL`: the address its
 /// Cloudflare Worker answers at, with no slash at its end.
 const FORK_SERVICE: &str = "https://horizon-pe-mod-builds.vetcuongje.workers.dev";
 
 /// The service's address, without a slash at its end; None when this build has none.
 pub fn service() -> Option<&'static str> {
-    address(Some(FORK_SERVICE)).or_else(|| address(BUILT_WITH))
+    address(BUILT_WITH).or_else(|| address(Some(FORK_SERVICE)))
 }
 
 fn address(built_with: Option<&'static str>) -> Option<&'static str> {
@@ -946,7 +971,10 @@ mod tests {
             );
             assert!(v.api.starts_with("native-1/"), "{}: {}", p.id, v.api);
             let kept = root.join("packaging/ios/older-bundles").join(&v.file.name);
-            let path = if kept.is_file() {
+            let local = root.join("mods/horizon").join(&v.file.name);
+            let path = if local.is_file() {
+                local
+            } else if kept.is_file() {
                 kept
             } else if let Some(dir) = &fetched {
                 dir.join(&v.file.name)
@@ -982,7 +1010,12 @@ mod tests {
             if !file.url.starts_with("https://raw.githubusercontent.com/") {
                 continue;
             }
-            let path = root.join("packaging/ios/older-bundles").join(&file.name);
+            let folder = if file.url.contains("/mods/horizon/") {
+                "mods/horizon"
+            } else {
+                "packaging/ios/older-bundles"
+            };
+            let path = root.join(folder).join(&file.name);
             let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
             assert_eq!(bytes.len() as u64, file.size, "{}", p.id);
             let digest: String = sha2::Sha256::digest(&bytes)
@@ -1054,6 +1087,10 @@ mod tests {
             "fps_hud",
             "liteminer",
             "low_health_alert",
+            "baritone",
+            "fast_trading",
+            "spotify_hud",
+            "zoomify",
         ];
         assert_eq!(channel, expected.into_iter().collect());
         let index = horizon_mod_package::index::Index::parse(&older_catalog()).unwrap();
@@ -1062,9 +1099,13 @@ mod tests {
             let tagged = p.tags.iter().any(|t| t == HNMOD_CHANNEL);
             assert_eq!(tagged, channel.contains(p.id.as_str()), "{}", p.id);
             if tagged {
-                let file = root
-                    .join("packaging/ios/older-bundles")
-                    .join(&p.versions[0].file.name);
+                let version = &p.versions[0];
+                let folder = if version.file.url.contains("/mods/horizon/") {
+                    "mods/horizon"
+                } else {
+                    "packaging/ios/older-bundles"
+                };
+                let file = root.join(folder).join(&version.file.name);
                 assert!(file.is_file(), "{}", file.display());
             }
         }

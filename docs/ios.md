@@ -26,9 +26,30 @@ What differs from Android, because iOS does not allow it or does it another way:
 - **Memory:** the project asks iOS for a higher memory ceiling (`HorizonPE.entitlements`:
   `increased-memory-limit` and `extended-virtual-addressing`), but an unsigned IPA carries no
   entitlements: they take effect only if the tool that signs the app for the device includes
-  them. A free Apple ID's signature may not carry them; a paid developer signature, TrollStore
-  or a jailbreak honours them. Without them the Jetsam guard (Video Settings > Performance >
-  Memory) sheds quality instead of the system ending the app.
+  them. A direct `ios` dispatch with `deliver` also produces a separate ad-hoc signed
+  `HorizonPE-iOS-TrollStore.ipa`. The workflow reads back both entitlements from its signature.
+  The installer may re-sign it, and the OS still decides its real limit. Check the app's
+  remaining headroom in Full Stats. Do not infer a memory limit from physical RAM alone.
+
+### Performance and diagnostics
+
+On iOS select Video Settings > Performance > Performance Mode > Performance for uncapped
+rendering and dynamic internal resolution. The 60/120 target is a resolution scaling goal,
+not a frame limit. The display and Metal may still pace presentation. In Advanced > Overlay,
+select Full Stats. Its six switches control the Metal adapter name, CPU and GPU frame times,
+memory, world workload, and thermal readings. Missing hardware counters are not estimates.
+
+### Local mod packages
+
+`mods/horizon/catalog.json` tracks each archived package, including historical versions and
+internal fixtures that are not installable mods. Run `python3 tools/check_ios_local_mods.py`
+(Python 3.11+) to check the mirror and manifests without compiling or executing mod code.
+For a direct `ios` dispatch use `mods` for bundle IDs (e.g. `fast_trading`) and `catalog_mods`
+for SDK IDs and versions (e.g. `navis_camera@0.1.0`). The native stage prefers the existing
+`native-mods/punchy` source over the older source-layout ZIP. Do not supply the filename as an ID.
+A package passing validation says nothing about whether its Rust hooks compile together.
+The in-game Build action uses a deployed Worker and a published tag, not a working branch.
+Update the release and the allowlists on main before requesting new IDs through the Worker.
 
 ## Catalog mods
 

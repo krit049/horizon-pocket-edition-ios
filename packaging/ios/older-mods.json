@@ -315,6 +315,30 @@
    "route": "fast",
    "sha256": "native-mods",
    "version": "2.0.0"
+  },
+  "baritone": {
+   "channel": "hnmod",
+   "route": "full",
+   "version": "1.1.52",
+   "sha256": "d46c541d1e673a95f343960b6fb1646a0669ec07df11958af97f1a76b3b14ffa"
+  },
+  "fast_trading": {
+   "channel": "hnmod",
+   "route": "full",
+   "version": "1.0.0",
+   "sha256": "0e215cd7eab59d37d235d8a97dd26608aa8a77c087df703143f0ef3c0bc40938"
+  },
+  "spotify_hud": {
+   "channel": "hnmod",
+   "route": "full",
+   "version": "1.0.0",
+   "sha256": "db7e370554c60fb26fea5048d31bc4b633a1c37d70174789117aa3144e5a3cf3"
+  },
+  "zoomify": {
+   "channel": "hnmod",
+   "route": "full",
+   "version": "1.1.1",
+   "sha256": "d21267c718dca9bc649f7ae47406f9b70b13ad1aaf211654844b56d8da10a7e6"
   }
  }
 }

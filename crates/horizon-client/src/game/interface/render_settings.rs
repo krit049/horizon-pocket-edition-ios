@@ -319,19 +319,19 @@ impl Game<'_> {
             .jetsam
             .last_step
             .is_some_and(|at| now - at < std::time::Duration::from_secs(10));
-        if pressure < 2 && !due {
+        // Do not repeat expensive purges every tick while the OS pressure
+        // flag stays critical. Escalating to critical still reacts immediately.
+        if !due && (pressure < 2 || self.jetsam.level == 3) {
             return;
         }
         horizon_threads::release_free_memory();
         let shed = jetsam::shed_step(&mut self.settings);
         self.jetsam.level = want;
         self.jetsam.last_step = Some(now);
-        self.apply_settings();
-        log::warn!(
-            "Horizon: shed for memory: {}",
-            shed.as_deref().unwrap_or("nothing left")
-        );
-
+        if let Some(what) = shed {
+            self.apply_settings();
+            log::warn!("Horizon: shed for memory: {what}");
+        }
     }
 
     /// The system warned that memory runs short (the app already gave the free pages back):

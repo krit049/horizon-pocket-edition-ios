@@ -1,0 +1,132 @@
+{
+ "schema": 1,
+ "projects": [
+  {
+   "id": "galaxy_physics",
+   "kind": "native-mod",
+   "name": "Galaxy Physics",
+   "summary": "Local package · iOS build required",
+   "summary_vi": "Gói cục bộ · cần biên dịch vào IPA",
+   "description": "玩家布娃娃：死亡时生成布娃娃，服务端权威模拟，与世界方块碰撞并渲染",
+   "authors": [
+    "GalaxyProLine"
+   ],
+   "license": "Apache-2.0",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "sdk"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "api": "native-1/f00125f61f794aaa3d4e950d301f353b35b6ee3d/e59da9094f0c2fdda6c627fe9eff22dec6a906f0",
+     "game": "26.3",
+     "file": {
+      "name": "GalaxyProLine-HorizonPlayerDollPhysics.V0.1.hmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/GalaxyProLine-HorizonPlayerDollPhysics.V0.1.hmod",
+      "size": 253236,
+      "sha256": "2a8312ffc060911376d074d1f9312aa9de73e9d1a587d6e66c62979fec1707b0"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ambientsounds",
+   "kind": "native-mod",
+   "name": "AmbientSounds",
+   "summary": "Local package · iOS build required",
+   "summary_vi": "Gói cục bộ · cần biên dịch vào IPA",
+   "description": "The environment engine of AmbientSounds 6.3.11 for Horizon: a slow scan of the terrain,\nthe sky exposure, the weather and the biome drives the mod's own region conditions, and the `cave` and\n`wind` ambient beds ease in and out through the game's music layers while vanilla's own music is held\nback. `/ambientsounds status|engine|volume|rescan` (operator-only) reports what the engine decided; the engine's switch\nand volume are also two settings on the mod's page in Options > Mods. This slice carries the two `.ogg`\ntakes it plays and the regions that decide them; the other 118 takes, the air-pocket scan, the\ncross-fade between takes and the pitch curves are not ported yet.",
+   "authors": [
+    "CreativeMD",
+    "AriaFreeze",
+    "AdLf0208"
+   ],
+   "license": "See package",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "sdk"
+   ],
+   "versions": [
+    {
+     "version": "0.2.1",
+     "api": "native-1/0b14f8acfd97fa2c750e42795249dcc981178ca4/e59da9094f0c2fdda6c627fe9eff22dec6a906f0",
+     "game": "26.3",
+     "file": {
+      "name": "ambientsounds.hmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/ambientsounds.hmod",
+      "size": 2082364,
+      "sha256": "0e9b878c64ab353c07291286fb78929f01352d01dd09f070a168c05bd3e14213"
+     }
+    }
+   ]
+  },
+  {
+   "id": "effortless",
+   "kind": "native-mod",
+   "name": "Effortless Building",
+   "summary": "Local package · iOS build required",
+   "summary_vi": "Gói cục bộ · cần biên dịch vào IPA",
+   "description": "Port of Requios's Effortless Building: build modes, radial menu, mirror, array and radial mirror modifiers, quick replace, undo and redo.",
+   "authors": [
+    "Requios",
+    "gbmungunshagai-png"
+   ],
+   "license": "See package",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "sdk"
+   ],
+   "versions": [
+    {
+     "version": "0.2.1",
+     "api": "native-1/8f83e5c85ae3b9a117f742e8d91170c5c9080a06/e59da9094f0c2fdda6c627fe9eff22dec6a906f0",
+     "game": "26.3",
+     "file": {
+      "name": "effortless.hmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/effortless.hmod",
+      "size": 101218,
+      "sha256": "5bafa5c0bf74e6759b00cc4436ffbaadf7942628be95c3450677e7abc17f37e7"
+     }
+    }
+   ]
+  },
+  {
+   "id": "navis_camera",
+   "kind": "native-mod",
+   "name": "Navi's Camera",
+   "summary": "Local package · iOS build required",
+   "summary_vi": "Gói cục bộ · cần biên dịch vào IPA",
+   "description": "Zoom, third-person distance, a detachable camera, two custom perspectives, a tunable cinematic camera and movement smoothing.",
+   "authors": [
+    "Navitank"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "sdk"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "api": "native-1/f1bb66f353cf67f2aa4665293fc75c8d91186fc7/e59da9094f0c2fdda6c627fe9eff22dec6a906f0",
+     "game": "26.3",
+     "file": {
+      "name": "navis_camera-0.1.0.hmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/navis_camera-0.1.0.hmod",
+      "size": 31939,
+      "sha256": "5b9d30a0186d4512ba4018173cee865e46b744d147ca76d368e9d42950572ada"
+     }
+    }
+   ]
+  }
+ ]
+}

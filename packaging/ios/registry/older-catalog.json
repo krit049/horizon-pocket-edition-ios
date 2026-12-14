@@ -1926,6 +1926,134 @@
    "name_vi": "Zoom (Phóng to)",
    "summary_vi": "Giữ một phím để phóng to",
    "description_vi": "Phóng to như ống nhòm, nhưng với bất kỳ vật phẩm nào trên tay.\n\n## Trên điện thoại\n\nMod có nút **zoom** (hình kính lúp), có thể di chuyển hoặc ẩn trong Control Hub: chạm để phóng to và chạm lần nữa để thu lại, hoặc giữ nút để phóng to trong lúc ngón tay còn đặt trên đó. Kính lúp chuyển màu vàng khi đang phóng. Tùy chọn > Mod > Zoom chỉnh mức phóng ban đầu."
+  },
+  {
+   "id": "baritone",
+   "kind": "native-mod",
+   "name": "Baritone",
+   "summary": "Baritone pathfinding and automated navigation.",
+   "summary_vi": "Tìm đường và di chuyển tự động.",
+   "description": "Baritone pathfinding and automated navigation.\n\n## On a phone\n\nSelect this mod in the build list and install the resulting IPA. The package contains native source, not a hot-loaded plugin. Compatibility with this engine revision and other selected mixins must be checked at build time.",
+   "authors": [
+    "See package"
+   ],
+   "license": "See package",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "hnmod"
+   ],
+   "versions": [
+    {
+     "version": "1.1.52",
+     "api": "native-1/6475f62f3c834b7489e1816bf47f47ea5eb2b879/0d6b103c70633d8fd9443d8d0acd3aadaacedb06",
+     "game": "26.3",
+     "file": {
+      "name": "baritone-1.1.52.hnmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/baritone-1.1.52.hnmod",
+      "size": 1305025,
+      "sha256": "d46c541d1e673a95f343960b6fb1646a0669ec07df11958af97f1a76b3b14ffa"
+     }
+    }
+   ],
+   "description_vi": "Tìm đường và di chuyển tự động.\n\n## Trên điện thoại\n\nChọn mod để biên dịch vào IPA. Cần kiểm tra tương thích với phiên bản game và các mod khác."
+  },
+  {
+   "id": "fast_trading",
+   "kind": "native-mod",
+   "name": "Fast Trading",
+   "summary": "Quick villager trades.",
+   "summary_vi": "Giao dịch nhanh với dân làng.",
+   "description": "Quick villager trades.\n\n## On a phone\n\nSelect this mod in the build list and install the resulting IPA. The package contains native source, not a hot-loaded plugin. Compatibility with this engine revision and other selected mixins must be checked at build time.",
+   "authors": [
+    "See package"
+   ],
+   "license": "See package",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "hnmod"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "api": "native-1/3fb4c3138e0c5d8fdd2fdb555cf31368e8897497/d9c83d7096b7ea5b83678da2efdfd6161f74997e",
+     "game": "26.3",
+     "file": {
+      "name": "fast_trading-1.0.0.hnmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/fast_trading-1.0.0.hnmod",
+      "size": 12648,
+      "sha256": "0e215cd7eab59d37d235d8a97dd26608aa8a77c087df703143f0ef3c0bc40938"
+     }
+    }
+   ],
+   "description_vi": "Giao dịch nhanh với dân làng.\n\n## Trên điện thoại\n\nChọn mod để biên dịch vào IPA. Cần kiểm tra tương thích với phiên bản game và các mod khác."
+  },
+  {
+   "id": "spotify_hud",
+   "kind": "native-mod",
+   "name": "Spotify Hud",
+   "summary": "A music status overlay for Spotify.",
+   "summary_vi": "Hiện thông tin nhạc Spotify.",
+   "description": "A music status overlay for Spotify.\n\n## On a phone\n\nSelect this mod in the build list and install the resulting IPA. The package contains native source, not a hot-loaded plugin. Compatibility with this engine revision and other selected mixins must be checked at build time.",
+   "authors": [
+    "See package"
+   ],
+   "license": "See package",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "hnmod"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "api": "native-1/20186e404479c70791d8376f3d5187d9bb2e6f01/e8cd0aa38cffef49cb2e088ef716baa107148c02",
+     "game": "26.3",
+     "file": {
+      "name": "spotify_hud-1.0.0.hnmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/spotify_hud-1.0.0.hnmod",
+      "size": 41749,
+      "sha256": "db7e370554c60fb26fea5048d31bc4b633a1c37d70174789117aa3144e5a3cf3"
+     }
+    }
+   ],
+   "description_vi": "Hiện thông tin nhạc Spotify.\n\n## Trên điện thoại\n\nChọn mod để biên dịch vào IPA. Cần kiểm tra tương thích với phiên bản game và các mod khác."
+  },
+  {
+   "id": "zoomify",
+   "kind": "native-mod",
+   "name": "Zoomify",
+   "summary": "Adjustable camera zoom.",
+   "summary_vi": "Thu phóng góc nhìn.",
+   "description": "Adjustable camera zoom.\n\n## On a phone\n\nSelect this mod in the build list and install the resulting IPA. The package contains native source, not a hot-loaded plugin. Compatibility with this engine revision and other selected mixins must be checked at build time.",
+   "authors": [
+    "See package"
+   ],
+   "license": "See package",
+   "source": "https://github.com/{repo}",
+   "tags": [
+    "native",
+    "rust",
+    "hnmod"
+   ],
+   "versions": [
+    {
+     "version": "1.1.1",
+     "api": "native-1/fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca/5a64af938ec86b00d53d16a408aabc0038fb3e57",
+     "game": "26.3",
+     "file": {
+      "name": "zoomify-1.1.1.hnmod",
+      "url": "https://raw.githubusercontent.com/{repo}/{ref}/mods/horizon/zoomify-1.1.1.hnmod",
+      "size": 417450,
+      "sha256": "d21267c718dca9bc649f7ae47406f9b70b13ad1aaf211654844b56d8da10a7e6"
+     }
+    }
+   ],
+   "description_vi": "Thu phóng góc nhìn.\n\n## Trên điện thoại\n\nChọn mod để biên dịch vào IPA. Cần kiểm tra tương thích với phiên bản game và các mod khác."
   }
  ]
 }

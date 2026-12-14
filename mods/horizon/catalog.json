@@ -1,0 +1,470 @@
+[
+ {
+  "file": "GalaxyProLine-HorizonPlayerDollPhysics.V0.1.hmod",
+  "source": "GalaxyProLine-HorizonPlayerDollPhysics.V0.1.hmod",
+  "size": 253236,
+  "sha256": "2a8312ffc060911376d074d1f9312aa9de73e9d1a587d6e66c62979fec1707b0",
+  "route": "sdk",
+  "id": "galaxy_physics",
+  "version": "0.1.0"
+ },
+ {
+  "file": "ambientsounds.hmod",
+  "source": "ambientsounds.hmod",
+  "size": 2082364,
+  "sha256": "0e9b878c64ab353c07291286fb78929f01352d01dd09f070a168c05bd3e14213",
+  "route": "sdk",
+  "id": "ambientsounds",
+  "version": "0.2.1"
+ },
+ {
+  "file": "baritone-1.1.52.hnmod",
+  "source": "baritone-1.1.52.hnmod",
+  "size": 1305025,
+  "sha256": "d46c541d1e673a95f343960b6fb1646a0669ec07df11958af97f1a76b3b14ffa",
+  "route": "bundle",
+  "id": "baritone",
+  "version": "1.1.52"
+ },
+ {
+  "file": "bodymotion.hmod",
+  "source": "bodymotion.hmod",
+  "size": 178147,
+  "sha256": "b5ec2ffb9aa81494f2d091ddbd20303156d13c6baa949e3fe9f727d15e2db08c",
+  "route": "port-required",
+  "id": "bodymotion",
+  "version": "0.3.2"
+ },
+ {
+  "file": "coords_hud-0.1.0.hmod",
+  "source": "crates/horizon-mod-package/tests/index/coords_hud-0.1.0.hmod",
+  "size": 448,
+  "sha256": "f891bde88f4b841fd35c4f3305bc8904b671ebe9d5ad28d5aecc57e8b23fc3ce",
+  "route": "internal"
+ },
+ {
+  "file": "effortless.hmod",
+  "source": "effortless.hmod",
+  "size": 101218,
+  "sha256": "5bafa5c0bf74e6759b00cc4436ffbaadf7942628be95c3450677e7abc17f37e7",
+  "route": "sdk",
+  "id": "effortless",
+  "version": "0.2.1"
+ },
+ {
+  "file": "fast_trading-1.0.0.hnmod",
+  "source": "fast_trading-1.0.0.hnmod",
+  "size": 12648,
+  "sha256": "0e215cd7eab59d37d235d8a97dd26608aa8a77c087df703143f0ef3c0bc40938",
+  "route": "bundle",
+  "id": "fast_trading",
+  "version": "1.0.0"
+ },
+ {
+  "file": "gyro-1.9.0.hmod",
+  "source": "gyro-1.9.0.hmod",
+  "size": 8914,
+  "sha256": "b97476f41427c0883c9e2651bad13a02d758456c8a236313c0ad3b8c3bf07d5c",
+  "route": "port-required",
+  "id": "gyro",
+  "version": "1.9.0"
+ },
+ {
+  "file": "musica-1.14.4.hmod",
+  "source": "musica-1.14.4.hmod",
+  "size": 4292651,
+  "sha256": "e78f4454c5d993d79f2536a1ef7669fbe4bd7da4db46b40a1a5b978af709d14f",
+  "route": "wasm",
+  "id": "musica",
+  "version": "1.14.4"
+ },
+ {
+  "file": "orbital-content.hmod",
+  "source": "native-mods/orbital/mixins/orbital/data/orbital-content.hmod",
+  "size": 2817131,
+  "sha256": "f5c360c9220798c3c5deb817bf5acd1acdeed4e74d2e7c8b34a7cac6373fcec7",
+  "route": "internal"
+ },
+ {
+  "file": "navis_camera-0.1.0.hmod",
+  "source": "navis_camera-0.1.0.hmod",
+  "size": 31939,
+  "sha256": "5b9d30a0186d4512ba4018173cee865e46b744d147ca76d368e9d42950572ada",
+  "route": "sdk",
+  "id": "navis_camera",
+  "version": "0.1.0"
+ },
+ {
+  "file": "accurate_block_placement-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/accurate_block_placement-1.0.0.hnmod",
+  "size": 7579,
+  "sha256": "175b8255baaf53dffbcb03807e7c578130630ac500b762c746fcbebe2a99794b",
+  "route": "existing"
+ },
+ {
+  "file": "actions_stuff_pe-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/actions_stuff_pe-1.0.0.hnmod",
+  "size": 9716,
+  "sha256": "a8d41888593caf5ebef06597de1c29be506c4491afd21d6858ef375ec75be7c9",
+  "route": "existing"
+ },
+ {
+  "file": "actions_stuff_pe-1.0.1.hnmod",
+  "source": "packaging/ios/older-bundles/actions_stuff_pe-1.0.1.hnmod",
+  "size": 10068,
+  "sha256": "eb4d0b78f7b66f11e98be04e15226eabc2859f194fc0d21e9b643baa61fe9c59",
+  "route": "existing"
+ },
+ {
+  "file": "appleskin-0.1.3.hnmod",
+  "source": "packaging/ios/older-bundles/appleskin-0.1.3.hnmod",
+  "size": 9867,
+  "sha256": "e01b59442cce5ae87b74c0587fe090e1f71256afe2b11b89f4fcfda0163c7d2c",
+  "route": "existing"
+ },
+ {
+  "file": "armor_status-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/armor_status-1.0.0.hnmod",
+  "size": 8045,
+  "sha256": "e322c972d0283df0138cc5b7d19aea3fc49bdcb58dd20a783ce7504510ddf216",
+  "route": "existing"
+ },
+ {
+  "file": "biomecompass-0.2.2.hnmod",
+  "source": "packaging/ios/older-bundles/biomecompass-0.2.2.hnmod",
+  "size": 45745,
+  "sha256": "bee36fd1bbf11c1f1f2236e6812db9079f5ba679daa0e6fba9f3eca2bd8752ed",
+  "route": "existing"
+ },
+ {
+  "file": "block_counter-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/block_counter-1.0.0.hnmod",
+  "size": 6591,
+  "sha256": "823ba72f4d26fe899905d2cdf81a2f44944d10bf3904302fdb098246b5b984b3",
+  "route": "existing"
+ },
+ {
+  "file": "block_debris-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/block_debris-1.0.0.hnmod",
+  "size": 8448,
+  "sha256": "104f644cbc37e520845b4615f691794fcf63805c1220d7b42ee9a0e81ea8893d",
+  "route": "existing"
+ },
+ {
+  "file": "block_debris-1.0.1.hnmod",
+  "source": "packaging/ios/older-bundles/block_debris-1.0.1.hnmod",
+  "size": 8554,
+  "sha256": "551395d5ee90c9a9d29ad346cad97b0c5b93114abd1b6bc3788fdcde5f64714b",
+  "route": "existing"
+ },
+ {
+  "file": "bridgingmod_pe-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/bridgingmod_pe-1.0.0.hnmod",
+  "size": 8132,
+  "sha256": "e9c24ce684f0e780496ab428f516574cc7206bf6e3ab066e9c728cc2c258dbc9",
+  "route": "existing"
+ },
+ {
+  "file": "connected_textures-0.1.7.hnmod",
+  "source": "packaging/ios/older-bundles/connected_textures-0.1.7.hnmod",
+  "size": 14880,
+  "sha256": "dcddccce9587ac27c679f76d87f0b3e7d290d146967db24fbe62f5d8167b8a2a",
+  "route": "existing"
+ },
+ {
+  "file": "coords_hud-2.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/coords_hud-2.0.0.hnmod",
+  "size": 7286,
+  "sha256": "413f7c05b3f38e50a9c46c7c9380f89e361f19c21e91f1a10fb27ab2187702b7",
+  "route": "existing"
+ },
+ {
+  "file": "day_clock-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/day_clock-1.0.0.hnmod",
+  "size": 5621,
+  "sha256": "61994917afb594c56b48c6bd9164f08e4192eadf1d2571483d3669009dcb2a23",
+  "route": "existing"
+ },
+ {
+  "file": "death_coords-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/death_coords-1.0.0.hnmod",
+  "size": 7175,
+  "sha256": "7eac9b5d2ee0484fe577bb9b96c24b99d924e87f397e64996c8ee54c5aebc446",
+  "route": "existing"
+ },
+ {
+  "file": "durability_notifier-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/durability_notifier-1.0.0.hnmod",
+  "size": 5963,
+  "sha256": "2a44e000d6f18fa4bd448d71b9eda985fa78001fddfb6ab1dba2f99993a324eb",
+  "route": "existing"
+ },
+ {
+  "file": "dynamiclights-1.0.3.hnmod",
+  "source": "packaging/ios/older-bundles/dynamiclights-1.0.3.hnmod",
+  "size": 26911,
+  "sha256": "8554dbd29ef8cf8ab0d3a95e7dbcffe5dab2f589b0b54a04e46be377921e4d16",
+  "route": "existing"
+ },
+ {
+  "file": "enchantmenthints-0.1.0.hnmod",
+  "source": "packaging/ios/older-bundles/enchantmenthints-0.1.0.hnmod",
+  "size": 18666,
+  "sha256": "a3ef61527d3062d6f7cd24bd9f1da0632abc636b7d1ab7c698adfa985673475c",
+  "route": "existing"
+ },
+ {
+  "file": "footsteps-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/footsteps-1.0.0.hnmod",
+  "size": 8331,
+  "sha256": "7524d08231ad12b7c1146eab37be290ac3d237ed08833b2e3283321ce776b462",
+  "route": "existing"
+ },
+ {
+  "file": "fps_hud-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/fps_hud-1.0.0.hnmod",
+  "size": 5285,
+  "sha256": "bf35e056ea5d3eb0719578269eaf315f809be735973ca8e9d90a3f51b67113e0",
+  "route": "existing"
+ },
+ {
+  "file": "freecam-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/freecam-1.0.0.hnmod",
+  "size": 8784,
+  "sha256": "4c465449a22d66fbcc24009baf393249a9a9040ea5bfc987999b438a436e3cd6",
+  "route": "existing"
+ },
+ {
+  "file": "freecam-1.0.1.hnmod",
+  "source": "packaging/ios/older-bundles/freecam-1.0.1.hnmod",
+  "size": 9802,
+  "sha256": "b5195b5ce2980900c70c454a70a988a02bc2fcd08a7476c4b2a6ab9545ae700e",
+  "route": "existing"
+ },
+ {
+  "file": "freelook-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/freelook-1.0.0.hnmod",
+  "size": 7243,
+  "sha256": "9925e8c1f60d4e31f77355685912cd519b5f9e3d41fc814469cc4b876588890e",
+  "route": "existing"
+ },
+ {
+  "file": "horizon_physics-0.20.10.hnmod",
+  "source": "packaging/ios/older-bundles/horizon_physics-0.20.10.hnmod",
+  "size": 151938,
+  "sha256": "f0ce981e930f96891e08ce636e8d37d4d6c4c53451da9112bfd40bde2d13eaa3",
+  "route": "existing"
+ },
+ {
+  "file": "horizon_physics-0.20.11.hnmod",
+  "source": "packaging/ios/older-bundles/horizon_physics-0.20.11.hnmod",
+  "size": 153803,
+  "sha256": "e18c6c1b8fc1ae976ba282ac4b02daf778cc095e92ad5d698c1ac5088253fc4a",
+  "route": "existing"
+ },
+ {
+  "file": "horizon_physics-0.20.8.hnmod",
+  "source": "packaging/ios/older-bundles/horizon_physics-0.20.8.hnmod",
+  "size": 148162,
+  "sha256": "866db82d5ded60fa0ccd8164306f01f81ac93ec97b7d3084bc3df795f88b7b1f",
+  "route": "existing"
+ },
+ {
+  "file": "horizon_physics-0.20.9.hnmod",
+  "source": "packaging/ios/older-bundles/horizon_physics-0.20.9.hnmod",
+  "size": 151818,
+  "sha256": "58dde3deac540446eebfbc5884fdd3e56fa46a3ee596529fc14b83559b633fe8",
+  "route": "existing"
+ },
+ {
+  "file": "jade-26.3.8.hnmod",
+  "source": "packaging/ios/older-bundles/jade-26.3.8.hnmod",
+  "size": 223687,
+  "sha256": "f589b8391f9060cee4f2bc93dae757f3d58f77dcf047f3814c463532657a1d96",
+  "route": "existing"
+ },
+ {
+  "file": "light_overlay-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/light_overlay-1.0.0.hnmod",
+  "size": 5173,
+  "sha256": "6b309d8fc6f417eac59301ad691c7b35261b805c70237bd1fff6de23d3c4a420",
+  "route": "existing"
+ },
+ {
+  "file": "liteminer-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/liteminer-1.0.0.hnmod",
+  "size": 30637,
+  "sha256": "18a884dec31d28ba9890324eea9373fec1a1c3e1c416072015ea62d9e7d017ec",
+  "route": "existing"
+ },
+ {
+  "file": "lively_hands-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/lively_hands-1.0.0.hnmod",
+  "size": 7783,
+  "sha256": "8f8205be9a4426662df6d3de73cbbe5ee9ca45028424c89449fc2838eb719e02",
+  "route": "existing"
+ },
+ {
+  "file": "lively_hands-1.0.1.hnmod",
+  "source": "packaging/ios/older-bundles/lively_hands-1.0.1.hnmod",
+  "size": 8120,
+  "sha256": "d9258941211a307d06e726fff8d224c7bdd2e2196eb9e4918ca3d63edd54d95c",
+  "route": "existing"
+ },
+ {
+  "file": "low_health_alert-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/low_health_alert-1.0.0.hnmod",
+  "size": 6588,
+  "sha256": "01c3829fe0b1e485daaf307fd028077e890bc623b447433ca5dd4b602b2f348a",
+  "route": "existing"
+ },
+ {
+  "file": "physics-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/physics-1.0.0.hnmod",
+  "size": 11346,
+  "sha256": "e8c1ee323d7aa792258bd9f4fc2535742dad28eaf6d6b6a194402dd2dd567820",
+  "route": "existing"
+ },
+ {
+  "file": "physics-1.1.0.hnmod",
+  "source": "packaging/ios/older-bundles/physics-1.1.0.hnmod",
+  "size": 12390,
+  "sha256": "bb80de64ff4adeabb0184367c203e0fb23eadb1adaf3b368d48586e8af40d8e9",
+  "route": "existing"
+ },
+ {
+  "file": "physics-1.1.1.hnmod",
+  "source": "packaging/ios/older-bundles/physics-1.1.1.hnmod",
+  "size": 12594,
+  "sha256": "80d3ee5fa974b0d16516293d3862b080084e6f8978546446c4e024c81eefbd3f",
+  "route": "existing"
+ },
+ {
+  "file": "punchy_pe-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/punchy_pe-1.0.0.hnmod",
+  "size": 10443,
+  "sha256": "c3e33c0f6d589c8966568705ab968dfe1f57adc13ece31266d0d0e8a9d7299d7",
+  "route": "existing"
+ },
+ {
+  "file": "punchy_pe-1.0.1.hnmod",
+  "source": "packaging/ios/older-bundles/punchy_pe-1.0.1.hnmod",
+  "size": 10868,
+  "sha256": "36233f378ee4aa62beb78bcc7296f93acc87bbe4fd1c24b4ce42fa3fb073a97e",
+  "route": "existing"
+ },
+ {
+  "file": "rightharvest-0.1.1.hnmod",
+  "source": "packaging/ios/older-bundles/rightharvest-0.1.1.hnmod",
+  "size": 3861,
+  "sha256": "d933c3f2ba02b8b68747b18373e2e43eeadbad14e264122d045ee562f6510c31",
+  "route": "existing"
+ },
+ {
+  "file": "shulker_peek-0.1.0.hnmod",
+  "source": "packaging/ios/older-bundles/shulker_peek-0.1.0.hnmod",
+  "size": 13766,
+  "sha256": "39fb87a01527430154d6899c7c482ddfbfacc1805adaffb479c7234ac1fbbee6",
+  "route": "existing"
+ },
+ {
+  "file": "smartf3-0.1.0.hnmod",
+  "source": "packaging/ios/older-bundles/smartf3-0.1.0.hnmod",
+  "size": 24559,
+  "sha256": "9da4e8d85f93a11f49e39d00271aa95c114f6df968598efab40c7c7ed46c0823",
+  "route": "existing"
+ },
+ {
+  "file": "sound_physics-1.1.0.hnmod",
+  "source": "packaging/ios/older-bundles/sound_physics-1.1.0.hnmod",
+  "size": 18989,
+  "sha256": "39a1076f9516b545d61dc06e69dc893fe7c901df21934b2432ad301cd0b6544e",
+  "route": "existing"
+ },
+ {
+  "file": "status_effect_hud-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/status_effect_hud-1.0.0.hnmod",
+  "size": 6776,
+  "sha256": "803d3840d1b272747cb6e133c8164a6bbc2d2a4ec6890d56da680ce40bbf7f99",
+  "route": "existing"
+ },
+ {
+  "file": "toggle_sprint-1.0.1.hnmod",
+  "source": "packaging/ios/older-bundles/toggle_sprint-1.0.1.hnmod",
+  "size": 8696,
+  "sha256": "ddba48998ca6833f5b3d64d0e02474f4e562587079d6ab1a3994a300fe0b7504",
+  "route": "existing"
+ },
+ {
+  "file": "treefall-0.3.0.hnmod",
+  "source": "packaging/ios/older-bundles/treefall-0.3.0.hnmod",
+  "size": 31390,
+  "sha256": "0439cad71be4d38cca3c8e506030bd2ff2d8c99ef792e1828b007691d4a56ce2",
+  "route": "existing"
+ },
+ {
+  "file": "treefall-0.3.1.hnmod",
+  "source": "packaging/ios/older-bundles/treefall-0.3.1.hnmod",
+  "size": 33975,
+  "sha256": "6641b9a38a1469c7a4f41e8793ef4759a7be3bfdc2578e7d219980548ceae54b",
+  "route": "existing"
+ },
+ {
+  "file": "vein_miner-1.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/vein_miner-1.0.0.hnmod",
+  "size": 7673,
+  "sha256": "c011fc5e4f63aea2e95720afd3db2f1b981c392a531497af0434266d2d701b24",
+  "route": "existing"
+ },
+ {
+  "file": "waymap-0.2.1.hnmod",
+  "source": "packaging/ios/older-bundles/waymap-0.2.1.hnmod",
+  "size": 37266,
+  "sha256": "f3c457ef689f2c562e8fd8089716744b30c9a88082835abba054c3cc25458457",
+  "route": "existing"
+ },
+ {
+  "file": "zoom-2.0.0.hnmod",
+  "source": "packaging/ios/older-bundles/zoom-2.0.0.hnmod",
+  "size": 5959,
+  "sha256": "6739a0e6ac599b3c69fe3071f78cf02f14d1fbae787af18d1414db4c7b4b7967",
+  "route": "existing"
+ },
+ {
+  "file": "punchy-code.hnmod",
+  "source": "punchy-code.hnmod",
+  "size": 365679,
+  "sha256": "9f9914e9da4917d9d1c1ba2858d74297f692ccf8354898c42f0859ec9084b9ee",
+  "route": "source",
+  "id": "punchy",
+  "version": "0.1.5",
+  "build_version": "0.1.9"
+ },
+ {
+  "file": "spatial_gui.hmod",
+  "source": "spatial_gui.hmod",
+  "size": 181682,
+  "sha256": "b6a23d19175d4b14c90c9e3f5aa7434efedb38b825eff5ee29b1a21f6ad0082f",
+  "route": "port-required",
+  "id": "spatial_gui",
+  "version": "0.1.1"
+ },
+ {
+  "file": "spotify_hud-1.0.0.hnmod",
+  "source": "spotify_hud-1.0.0.hnmod",
+  "size": 41749,
+  "sha256": "db7e370554c60fb26fea5048d31bc4b633a1c37d70174789117aa3144e5a3cf3",
+  "route": "bundle",
+  "id": "spotify_hud",
+  "version": "1.0.0"
+ },
+ {
+  "file": "zoomify-1.1.1.hnmod",
+  "source": "zoomify-1.1.1.hnmod",
+  "size": 417450,
+  "sha256": "d21267c718dca9bc649f7ae47406f9b70b13ad1aaf211654844b56d8da10a7e6",
+  "route": "bundle",
+  "id": "zoomify",
+  "version": "1.1.1"
+ }
+]

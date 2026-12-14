@@ -196,6 +196,16 @@ fn add(
                 source.id().label()
             )
         })?;
+        // The iOS renderer reads EMF models and ETF textures without Java.
+        if cfg!(target_os = "ios")
+            && project.kind == Kind::ResourcePack
+            && needed.kind == Kind::Mod
+            && needed.source == SourceId::Modrinth
+            && (matches!(needed.id.as_str(), "4I1XuqiY" | "BVzZfTc1")
+                || matches!(needed.slug.as_str(), "entity-model-features" | "entitytexturefeatures"))
+        {
+            continue;
+        }
         if needed.kind.folder().is_none() {
             return Err(format!("{} needs {}.", project.title, needed.title));
         }

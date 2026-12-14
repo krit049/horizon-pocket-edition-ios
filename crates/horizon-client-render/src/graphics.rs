@@ -1053,6 +1053,8 @@ pub struct Graphics {
     /// and no preset sets it.
     pub parallel_tick: ParallelTickMode,
     pub overlay: Overlay,
+    /// Optional Full Stats rows. FPS and frame time always remain visible.
+    pub stats_mask: u8,
     /// World resolution as a percentage of the window's (50..=200).
     pub resolution_scale: u32,
     /// Dynamic Resolution: below 100%, `resolution_scale` is the floor, and the scale rises
@@ -1232,6 +1234,7 @@ impl Graphics {
             workers: 0,
             parallel_tick: ParallelTickMode::Off,
             overlay: Overlay::Off,
+            stats_mask: 63,
             resolution_scale: 100,
             dynamic_resolution: false,
             target_fps: 60,
@@ -1507,6 +1510,7 @@ impl Graphics {
                     g.shader_pack = value.to_owned()
                 }
                 "shadersProfile" => g.shader_profile = value.to_owned(),
+                "statsMask" => g.stats_mask = value.parse::<u8>().unwrap_or(g.stats_mask) & 63,
                 "overlay" => {
                     g.overlay = match value {
                         "fps" => Overlay::Fps,
@@ -1531,7 +1535,7 @@ impl Graphics {
     }
     pub fn serialize(&self) -> String {
         let mut text = format!(
-            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\noverlay:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nunlockFps:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCulling:{}\nparallelTick:{}\nrayTracing:{}\nperfMode:{}\nramBudget:{}\njetsamGuard:{}\n",
+            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\nstatsMask:{}\noverlay:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nunlockFps:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCulling:{}\nparallelTick:{}\nrayTracing:{}\nperfMode:{}\nramBudget:{}\njetsamGuard:{}\n",
             self.preset.name(),
             self.lod_distance,
             self.far_detail.name(),
@@ -1562,6 +1566,7 @@ impl Graphics {
                 Pacing::Precise => "precise",
             },
             self.workers,
+            self.stats_mask,
             match self.overlay {
                 Overlay::Off => "off",
                 Overlay::Fps => "fps",
@@ -2093,6 +2098,7 @@ mod tests {
             workers: 6,
             parallel_tick: ParallelTickMode::Auto,
             overlay: Overlay::Graph,
+            stats_mask: 21,
             resolution_scale: 75,
             dynamic_resolution: false,
             target_fps: 60,

@@ -167,6 +167,9 @@ def fetch(index, out, ids):
     ids = sorted(set(ids))
     if len(ids) > MAX_MODS:
         raise SystemExit(f"{len(ids)} mods: at most {MAX_MODS} go in one build")
+    local = REPO / "mods/horizon"
+    pinned = {m["id"]: m for m in json.loads((local / "catalog.json").read_text())
+              if m["route"] == "bundle"}
     for mod in ids:
         try:
             if not ID.match(mod):
@@ -177,20 +180,29 @@ def fetch(index, out, ids):
                 shutil.copytree(own, dest, symlinks=False)
                 report["fetched"].append({"id": mod, "version": version_of(dest), "from": "native-mods/"})
                 continue
-            if mod not in registry:
-                raise Refused(
-                    f"not in native-mods/, and no older-format native mod of the registry for {GAME}"
-                    " (a catalog mod goes in ios.yml's catalog_mods instead)"
-                )
-            project, version = registry[mod]
-            file = version["file"]
-            data = download(file["url"], int(file["size"]), file["sha256"])
-            archive = out / f".{mod}.hnmod"
-            archive.write_bytes(data)
-            try:
+            if mod in pinned:
+                file = pinned[mod]
+                archive = local / file["file"]
+                version = file
+                project = {}
+                if archive.stat().st_size != file["size"] or hashlib.sha256(archive.read_bytes()).hexdigest() != file["sha256"]:
+                    raise Refused("local bundle differs from mods/horizon/catalog.json")
                 entries = read_bundle(archive, mod)
-            finally:
-                archive.unlink()
+            else:
+                if mod not in registry:
+                    raise Refused(
+                        f"not in native-mods/, and no older-format native mod of the registry for {GAME}"
+                        " (a catalog mod goes in ios.yml's catalog_mods instead)"
+                    )
+                project, version = registry[mod]
+                file = version["file"]
+                data = download(file["url"], int(file["size"]), file["sha256"])
+                archive = out / f".{mod}.hnmod"
+                archive.write_bytes(data)
+                try:
+                    entries = read_bundle(archive, mod)
+                finally:
+                    archive.unlink()
             for rest, content in entries.items():
                 target = dest / rest
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -199,7 +211,7 @@ def fetch(index, out, ids):
                 "id": mod,
                 "version": version["version"],
                 "name": project.get("name", mod),
-                "from": "registry",
+                "from": "mods/horizon" if mod in pinned else "registry",
                 "sha256": file["sha256"],
             })
         except Refused as e:

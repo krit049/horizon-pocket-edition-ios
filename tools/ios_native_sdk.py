@@ -547,6 +547,21 @@ def content(index: Path, report: Path) -> None:
     print(f"{runs} of {len(rows)} content mods are content alone")
 
 
+def package_bytes(index: Path, mod_id: str, version: str) -> bytes:
+    # Only the committed catalog can name a local file, never the remote index.
+    local = ROOT / "mods/horizon"
+    for entry in json.loads((local / "catalog.json").read_text()):
+        if entry["route"] != "sdk" or (entry["id"], entry["version"]) != (mod_id, version):
+            continue
+        if (mod_id, version) in projects(index)[1] or (mod_id, version) in projects(BUNDLED_INDEX)[1]:
+            raise Refused(f"{mod_id} {version}: revoked")
+        data = (local / entry["file"]).read_bytes()
+        if len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise Refused(f"{mod_id}: local package checksum mismatch")
+        return data
+    return fetch(find(index, mod_id, version))
+
+
 def add(index: Path, out: Path, wanted: list[str]) -> None:
     asked = []
     for item in wanted:
@@ -566,7 +581,7 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
     plans = []
     for mod_id, version in sorted(asked):
         try:
-            raw_files = rebase_manifest_root(members(fetch(find(index, mod_id, version))))
+            raw_files = rebase_manifest_root(members(package_bytes(index, mod_id, version)))
             build_files = adapt_for_ios(raw_files)
             p = plan(build_files)
             if (p["id"], p["version"]) != (mod_id, version):

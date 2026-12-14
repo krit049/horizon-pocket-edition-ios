@@ -48,6 +48,9 @@ targets:
     productName: HorizonPE
     entitlements:
       path: HorizonPE.entitlements
+      properties:
+        com.apple.developer.kernel.increased-memory-limit: true
+        com.apple.developer.kernel.extended-virtual-addressing: true
     sources:
       - path: GameShell
       - path: Assets.xcassets

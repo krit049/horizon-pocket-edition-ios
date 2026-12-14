@@ -53,10 +53,13 @@ impl FrameGraph {
         let n = self.frames.len() as f32;
         let avg = |f: fn(&(f32, f32, f32)) -> f32| self.frames.iter().map(f).sum::<f32>() / n;
         let frame_ms = avg(|f| f.0);
-        let mut sorted: Vec<f32> = self.window.iter().copied().collect();
-        sorted.sort_by(f32::total_cmp);
-        let slowest = sorted.len().div_ceil(100);
-        let slow = sorted[sorted.len() - slowest..].iter().sum::<f32>() / slowest as f32;
+        // Only the slowest percentile matters; partition instead of sorting
+        // all 1,200 values. Keep the history itself in chronological order.
+        let mut samples: Vec<f32> = self.window.iter().copied().collect();
+        let slowest = samples.len().div_ceil(100);
+        let split = samples.len() - slowest;
+        samples.select_nth_unstable_by(split, f32::total_cmp);
+        let slow = samples[split..].iter().sum::<f32>() / slowest as f32;
         Some(FrameSummary {
             fps: 1000.0 / frame_ms.max(0.001),
             frame_ms,
@@ -184,6 +187,19 @@ impl FrameGraph {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slow_percentile_uses_long_window_and_preserves_order() {
+        let mut graph = FrameGraph::default();
+        graph.record(30.0, 1.0, None);
+        graph.record(50.0, 1.0, None);
+        for _ in 0..198 {
+            graph.record(10.0, 1.0, None);
+        }
+        let history = graph.window.clone();
+        assert_eq!(graph.summary().unwrap().low_1pct_fps, 25.0);
+        assert_eq!(history, graph.window);
+    }
 
     /// Starling: over a menu the overlay is one short line, not the times and the graph.
     #[test]

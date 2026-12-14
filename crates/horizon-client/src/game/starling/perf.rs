@@ -19,6 +19,8 @@ const GPU_MEMORY_EVERY: Duration = Duration::from_secs(1);
 #[derive(Default)]
 pub(super) struct Perf {
     system: Sampler,
+    panel: Vec<(String, u32)>,
+    sampled: Option<(Instant, u8)>,
     /// The GPU allocator's (allocated, reserved) bytes, and when they were taken.
     gpu_memory: Option<(Option<u64>, Option<u64>, Instant)>,
 }
@@ -79,9 +81,18 @@ impl Game<'_> {
         if self.settings.horizon.overlay != Overlay::Stats {
             return;
         }
-        let view = self.stats_view();
+        // Avoid sorting 1,200 frame samples and formatting the HUD every frame.
+        let mask = self.settings.horizon.stats_mask;
+        let now = Instant::now();
+        if self.stats_overlay.sampled.is_none_or(|(at, previous)| {
+            previous != mask || now.duration_since(at) >= Duration::from_millis(250)
+        }) {
+            let lines = self.stats_view().selected_lines(mask);
+            self.stats_overlay.panel = lines;
+            self.stats_overlay.sampled = Some((now, mask));
+        }
         let mut ui = Ui::new(&self.gui.atlas, batch, (-1.0, -1.0));
-        view.draw(&mut ui);
+        StatsView::draw_lines(&mut ui, &self.stats_overlay.panel);
         ui.finish();
     }
 

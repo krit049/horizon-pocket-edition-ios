@@ -485,6 +485,32 @@ jobs:
           retention-days: ${{ inputs.retention || 30 }}
           if-no-files-found: error
 
+      # Keep the unsigned IPA byte-for-byte for regular sideloading and mod builds.
+      - name: Prepare a separate memory-entitled IPA for TrollStore and jailbreak installs
+        if: ${{ inputs.deliver && !inputs.artifact }}
+        run: |
+          set -euo pipefail
+          app=game/Payload/HorizonPE.app
+          codesign --force --sign - --timestamp=none --entitlements packaging/ios/HorizonPE.entitlements "$app"
+          codesign --verify --strict "$app"
+          codesign -d --entitlements :- "$app" > "$RUNNER_TEMP/memory.plist"
+          python3 - "$RUNNER_TEMP/memory.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], 'rb') as f:
+              signed = plistlib.load(f)
+          for key in ('increased-memory-limit', 'extended-virtual-addressing'):
+              if signed.get('com.apple.developer.kernel.' + key) is not True:
+                  raise SystemExit('Missing memory entitlement: ' + key)
+          PY
+          (cd game && zip -qry ../HorizonPE-iOS-TrollStore.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.deliver && !inputs.artifact }}
+        with:
+          name: horizon-pe-trollstore-${{ github.run_number }}
+          path: HorizonPE-iOS-TrollStore.ipa
+          retention-days: ${{ inputs.retention || 30 }}
+          if-no-files-found: error
+
   # This port's code and Starling's must be warning-free on iOS; the vendored UIKit backend and
   # registry crates are shown, not failed on. On a Mac of its own beside the build: clippy compiles
   # in its own (check) mode and reuses none of the build's, so the .ipa waited 18 minutes for it

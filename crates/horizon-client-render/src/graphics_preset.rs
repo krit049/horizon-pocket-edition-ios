@@ -179,6 +179,9 @@ pub fn apply_preset(preset: Preset, s: &mut Settings) {
 pub fn apply_perf_mode(mode: PerfMode, s: &mut Settings) {
     let g = &mut s.horizon;
     g.perf_mode = mode;
+    if cfg!(target_os = "ios") {
+        g.unlock_fps = mode == PerfMode::Performance;
+    }
     match mode {
         PerfMode::BatterySaver => {
             s.max_fps = 60;
@@ -241,6 +244,21 @@ pub fn apply_perf_mode(mode: PerfMode, s: &mut Settings) {
             g.target_fps = 120;
             g.dynamic_resolution = false;
         }
+    }
+    // iOS high-throughput preset: avoid trading a removed frame cap for
+    // extra simulation, overdraw and UI blur on older phones.
+    if cfg!(target_os = "ios") && mode == PerfMode::Performance {
+        let small = crate::system_stats::device_ram().is_some_and(|n| n <= 4 << 30);
+        s.menu_blur = 0;
+        s.render_distance = if small { 8 } else { 12 };
+        s.simulation_distance = if small { 5 } else { 6 };
+        s.entity_shadows = false;
+        s.particles = 1;
+        s.biome_blend = 0;
+        s.clouds = "false".into();
+        g.resolution_scale = if small { 85 } else { 100 };
+        g.dynamic_resolution = true;
+        g.target_fps = if small { 60 } else { 120 };
     }
     s.graphics_preset = "custom".into();
     g.dither_cutout_mips = false;

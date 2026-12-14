@@ -128,7 +128,8 @@ jobs:
           main = json.load(open(main_path, encoding="utf-8"))
           fb = json.load(open(fb_path, encoding="utf-8"))
           by_id = {p["id"]: p for p in main.get("projects", []) if "id" in p}
-          for p in fb.get("projects", []):
+          pinned = json.load(open("packaging/ios/registry/local-sdk.json", encoding="utf-8"))
+          for p in fb.get("projects", []) + pinned["projects"]:
               pid = p.get("id")
               if pid and pid not in by_id:
                   main.setdefault("projects", []).append(p)
