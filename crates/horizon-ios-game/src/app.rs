@@ -243,6 +243,7 @@ impl App {
 
     /// Starling's start, as the desktop binary's `main` makes it, up to the game it hands over.
     fn start_game(&mut self, event_loop: &ActiveEventLoop) {
+        horizon_gamecontroller::pocket::ui(10, Some(&self.private));
         let (home, folder, private) = (
             self.home.clone(),
             self.folder.clone(),
@@ -322,6 +323,7 @@ impl App {
         // Do not start the performance recorder or register engine hooks twice.
         horizon_client::ha_launcher::RETURNED.store(true, std::sync::atomic::Ordering::Release);
         self.phase = Phase::Game;
+        horizon_gamecontroller::pocket::ui(10, Some(&self.private));
         self.handler = self.parked.take();
         horizon_gamecontroller::pocket::ui(8, Some(&self.private));
         if let Some(game) = self.handler.as_mut() {
@@ -562,7 +564,6 @@ impl App {
     fn resumed_inner(&mut self, event_loop: &ActiveEventLoop) {
         if !self.started {
             self.started = true;
-            horizon_gamecontroller::pocket::ui(9, Some(&self.private));
             // A 120 Hz screen runs an app at 60 unless the app asks for more.
             if let Some(rate) = horizon_gamecontroller::request_high_frame_rate() {
                 log::info!("Horizon: asked iOS for {rate} frames a second");

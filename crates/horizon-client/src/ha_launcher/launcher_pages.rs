@@ -4953,10 +4953,10 @@ impl Launcher {
                     ("Thư viện con trỏ", "Xem trước và chọn lại PNG/GIF đã lưu",
                         SettingControl::Button("Xem ›", Action::PocketUi(5), true)),
                     #[cfg(target_os = "ios")]
-                    ("Âm thanh giao diện", "Chạm, vuốt, cuộn và nhấn giữ",
+                    ("Âm thanh Launcher", "Chạm, vuốt, cuộn và nhấn giữ",
                         SettingControl::Button(["Mộc", "Pha lê", "Trầm", "Chuông", "Mềm", "Tắt"][(horizon_gamecontroller::pocket::ui(1,None) as usize).min(5)], Action::PocketUi(3), false)),
                     #[cfg(target_os = "ios")]
-                    ("Hiệu ứng chuyển trang", "Tốc độ đóng và mở giao diện",
+                    ("Chuyển trang Launcher", "Tốc độ đóng và mở giao diện",
                         SettingControl::Button(["Vừa", "Nhanh", "Chậm", "Tắt"][(horizon_gamecontroller::pocket::ui(2,None) as usize).min(3)], Action::PocketUi(4), false)),
                     #[cfg(target_os = "ios")]
                     (

@@ -52,11 +52,44 @@ pub fn open_uri(uri: &str) {
     }
 }
 
+// Sparse checkpoints survive forced quit. Never record account information or full paths.
+#[cfg(target_os = "ios")]
+static PATRIX: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+#[cfg(target_os = "ios")]
+pub(super) fn patrix_stage(stage: &str) {
+    use std::io::Write;
+    let state = PATRIX.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(start) = *state else { return };
+    let dir = Game::game_dir().join("logs");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("patrix.log");
+    if path.metadata().is_ok_and(|m| m.len() >= 512 * 1024) {
+        let _ = std::fs::rename(&path, dir.join("patrix-previous.log"));
+    }
+    if let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let mib = |bytes: Option<u64>| bytes.map_or_else(|| "?".into(), |n| (n >> 20).to_string());
+        let _ = writeln!(out, "+{}ms {stage} heapMiB={} headroomMiB={}", start.elapsed().as_millis(),
+            mib(horizon_client::system_stats::heap_now()), mib(horizon_client::system_stats::available_now()));
+    }
+}
+
+#[cfg(target_os = "ios")]
+pub(super) fn finish_trace(stage: &str) {
+    patrix_stage(stage);
+    *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 // An iOS jetsam kill or a force quit cannot reach selection_reload_failed.
 // Preserve the exact interrupted list, never delete the user's archives.
 #[cfg(target_os = "ios")]
 pub(super) fn mark_loading(selected: &[String]) {
     let path = Game::options_path().with_file_name(".pack-loading.json");
+    if !selected.is_empty() {
+        let active = selected.iter().any(|id| id.to_ascii_lowercase().contains("patrix"));
+        *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) = active.then(std::time::Instant::now);
+        patrix_stage(&format!("BEGIN selected={}",selected.len()));
+    }
     if selected.is_empty() {
         let _ = std::fs::remove_file(path);
     } else if let Ok(bytes) = serde_json::to_vec(selected) {
@@ -73,7 +106,10 @@ pub(super) fn recover_loading(selected: &mut Vec<String>) -> bool {
     let _ = std::fs::rename(&path, path.with_file_name("interrupted-packs.json"));
     let count = selected.len();
     selected.retain(|id| !id.to_ascii_lowercase().contains("patrix"));
-    if selected.len() == count { selected.clear(); }
+    if selected.len() == count { selected.clear(); } else {
+        *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
+        finish_trace("RECOVERY previous load interrupted; Patrix disabled");
+    }
     log::warn!("Interrupted resource load: disabled {} pack entries; see interrupted-packs.json", count-selected.len());
     true
 }
@@ -89,6 +125,8 @@ pub fn startup_root(
     server: &[Pack],
     mod_sources: &super::mods::ModsState,
 ) -> horizon_client::Result<horizon_assets::resource_source::ResourceRoot> {
+    #[cfg(target_os = "ios")]
+    patrix_stage("discover archives");
     let mut all = packs::discover(vanilla, &packs_dir());
     all.extend(super::pack_finders::discover(
         mod_api::PackType::ClientResources,
@@ -97,6 +135,8 @@ pub fn startup_root(
     let mut enabled = packs::enabled(&all, selected);
     enabled.extend_from_slice(server);
     let base = super::mods::content_root(vanilla, mod_sources)?;
+    #[cfg(target_os = "ios")]
+    patrix_stage("merge sources");
     let source = packs::resources(base.source().clone(), &enabled)?;
     Ok(horizon_assets::resource_source::ResourceRoot::new(
         base.prepared().to_path_buf(),
@@ -358,6 +398,8 @@ impl Game<'_> {
     /// again, with the load-failure toast; with none left to drop, the pack
     /// screen again, with the error.
     fn selection_reload_failed(&mut self, error: &str) {
+        #[cfg(target_os = "ios")]
+        finish_trace("SELECTION_ROLLBACK");
         log::warn!("Horizon: resource reload failed: {error}");
         let mut all = packs::discover(&self.vanilla_root(), &packs_dir());
         all.extend(self.discover_mod_packs(mod_api::PackType::ClientResources));
@@ -488,7 +530,10 @@ impl Game<'_> {
         match kind {
             ReloadKind::Selection => {
                 #[cfg(target_os = "ios")]
-                mark_loading(&[]);
+                {
+                    finish_trace(if result.is_ok() {"RELOAD_OK"} else {"RELOAD_ERROR"});
+                    mark_loading(&[]);
+                }
                 self.mods_reloaded(result.is_ok());
                 if let Err(e) = result {
                     self.selection_reload_failed(&e);
@@ -505,6 +550,8 @@ impl Game<'_> {
     /// The render-thread half: the renderer on the new pack's textures, then
     /// the swap (`ReloadInstance`'s application listeners).
     pub(super) fn apply_staged_pack(&mut self, staged: StagedPack) -> horizon_client::Result<()> {
+        #[cfg(target_os = "ios")]
+        patrix_stage("apply renderer resources");
         let StagedPack {
             root,
             client_applies,
@@ -764,6 +811,8 @@ pub(super) fn stage_pack(
     let mod_image = horizon_client_render::render_slots::world_drawn_hooked();
     // The sound events, the GUI sprites' metadata and the language are read here too, not in
     // the frame that applies the reload (about 20 ms of it).
+    #[cfg(target_os = "ios")]
+    patrix_stage("reload models / sprites / HUD");
     let (render, atlas, panorama, (sounds, ui_metadata, language)) = std::thread::scope(|s| {
         let atlas = super::resource_load::named_scope(s, "pack-assets", || {
             HudAtlas::build_over_with_image(&source, &source, mod_image).map_err(|e| e.to_string())
@@ -799,6 +848,8 @@ pub(super) fn stage_pack(
         splashes: Arc::from(""),
     };
     progress.set(2);
+    #[cfg(target_os = "ios")]
+    patrix_stage("reload pack tables");
     let mut pack = PackResources::load(
         &resource_root,
         assets.clone(),
@@ -809,7 +860,11 @@ pub(super) fn stage_pack(
         &res.core.item_data,
     )?;
     pack.additional_data = super::pack_finders::data_packs(mod_sources).into();
+    #[cfg(target_os = "ios")]
+    patrix_stage("prepare textures / mipmaps");
     let textures = prepare_renderer_textures(&pack);
+    #[cfg(target_os = "ios")]
+    patrix_stage("load entity models");
     let cem = Arc::new(horizon_client::mobs::cem::CemModels::load_with_player(
         &source,
         res.mob_types(),

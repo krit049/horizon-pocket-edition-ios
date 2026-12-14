@@ -556,9 +556,7 @@ impl Game<'_> {
                 }
                 self.mobile.hid_sample = Some((now,mouse,keyboard));
             }
-            let menu = self.pad_in_menu();
-            horizon_gamecontroller::pocket::ui(if menu {9} else {10}, None);
-            if !self.mobile.ui.virtual_mouse || self.ui.hide_gui || !self.has_touch() {
+            if !self.pad_in_menu() || !self.mobile.ui.virtual_mouse || self.ui.hide_gui || !self.has_touch() {
                 horizon_gamecontroller::pocket::cursor(0.,0.,0.,[0;2]);
             }
         }

@@ -15,12 +15,10 @@ static NSString *home;
 static UIImageView *pointer;
 static __weak UIWindow *gameWindow;
 static BOOL menus;
+static __weak UIWindow *launcherWindow;
 static NSString *active(void) { return [home stringByAppendingPathComponent:@"custom-cursor.png"]; }
 static NSString *library(void) { return [home stringByAppendingPathComponent:@"cursors"]; }
 static NSInteger preference(NSString *key) { return [NSUserDefaults.standardUserDefaults integerForKey:key]; }
-static double duration(void) {
-    return UIAccessibilityIsReduceMotionEnabled() ? 0 : (double[]){.24,.14,.40,0}[preference(@"hpMotion") & 3];
-}
 // Decode only when the image changes. Core Animation advances GIF frames without a game draw.
 static BOOL loadImage(UIImageView *view, NSString *file) {
     [view.layer removeAllAnimations];
@@ -82,6 +80,7 @@ int hp_cursor(float x,float y,float size,float hx,float hy) {
 // Five synthesized timbres. Reuse the players rather than allocate audio on each drag.
 static AVAudioPlayer *sound[4];
 static void tone(int kind) {
+    if (!menus || !launcherWindow.isKeyWindow) return;
     NSInteger bank=preference(@"hpBank"); if (bank<0 || bank>4) return;
     if (!sound[kind]) {
         double f=(double[]){520,790,330,1120,245}[bank]*(double[]){1,.74,1.32,.58}[kind];
@@ -176,7 +175,15 @@ int hp_ui(int action,const char *path) {
     if (path) home=[NSString stringWithUTF8String:path];
     if (action==1) return (int)preference(@"hpBank");
     if (action==2) return UIAccessibilityIsReduceMotionEnabled() ? 3 : (int)preference(@"hpMotion");
-    if (action==10) { menus=NO; pointer.hidden=YES; return 1; }
+    if (action==10) {
+        menus=NO;
+        for (UIGestureRecognizer *g in launcherWindow.gestureRecognizers.copy)
+            if ([g isKindOfClass:HPObserver.class]) [launcherWindow removeGestureRecognizer:g];
+        launcherWindow=nil;
+        for (int i=0;i<4;i++) [sound[i] stop];
+        pointer.hidden=YES;
+        return 1;
+    }
     UIWindow *w=window();
     switch(action) {
         case 3: {
@@ -200,14 +207,7 @@ int hp_ui(int action,const char *path) {
         case 6: invalidate(); break;
         case 7: gameWindow=w; invalidate(); break;
         case 8: invalidate(); [gameWindow makeKeyAndVisible]; gameWindow=nil; break;
-        case 9: menus=YES; installObserver(w); break;
-        case 11: case 12: {
-            if (duration()==0) break;
-            CATransition *t=[CATransition animation]; t.type=kCATransitionPush;
-            t.subtype=action==11?kCATransitionFromRight:kCATransitionFromLeft;
-            t.duration=duration(); t.timingFunction=[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
-            [w.layer addAnimation:t forKey:@"hpPage"]; break;
-        }
+        case 9: launcherWindow=w; menus=YES; installObserver(w); break;
     }
     return 1;
 }

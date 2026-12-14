@@ -692,7 +692,10 @@ impl Loading {
                     Ok(LoaderMsg::Ui(gui, root)) => self.set_ui(gui, root),
                     Ok(LoaderMsg::Done(result)) => {
                         #[cfg(target_os = "ios")]
-                        if result.is_ok() { packs::mark_loading(&[]); }
+                        {
+                            packs::finish_trace(if result.is_ok() { "STARTUP_OK" } else { "STARTUP_ERROR" });
+                            if result.is_ok() { packs::mark_loading(&[]); }
+                        }
                         self.loaded = Some(result);
                         self.delivered = true;
                         break;
