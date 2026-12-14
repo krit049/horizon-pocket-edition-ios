@@ -737,6 +737,7 @@ impl Loading {
         if let Some(renderer) = &mut self.renderer {
             renderer.gamma = self.settings.gamma;
             let (vsync, mode) = self.settings.horizon.presentation(self.settings.vsync);
+            renderer.unlock_render = self.settings.horizon.unlock_fps;
             renderer.set_present_mode(vsync, mode);
         }
 

@@ -1352,12 +1352,17 @@ mod tests {
 pub mod pocket {
     use std::ffi::{CString, c_char};
     unsafe extern "C" {
+        fn hp_track(token: u64, gain: f32);
         fn hp_cursor(x: f32, y: f32, size: f32, hx: f32, hy: f32) -> i32;
         fn hp_process_time() -> f64;
         fn hp_cores() -> i32;
         fn hp_machine(out: *mut c_char, len: usize);
         fn hp_stats(data: *mut u8, poll: i32) -> i32;
         fn hp_ui(action: i32, path: *const c_char) -> i32;
+    }
+    pub fn track(token: u64, gain: f32) {
+        // SAFETY: numeric identity only, never used as a pointer.
+        unsafe { hp_track(token, gain) }
     }
     pub fn cursor(x: f32, y: f32, size: f32, hotspot: [u8; 2]) -> bool {
         let [a,b] = hotspot.map(|v| f32::from(v.min(100))/100.0);

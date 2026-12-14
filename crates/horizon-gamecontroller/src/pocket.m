@@ -53,9 +53,56 @@ static BOOL loadImage(UIImageView *view, NSString *file) {
     }
     return YES;
 }
+// Passive preview only. Rust owns hit testing, clicks, and the final position.
+// winit iOS uses the UITouch address as its id; compare tokens, never dereference them.
+static uint64_t dragToken;
+static CGFloat dragGain;
+static CGPoint dragOffset;
+static BOOL previewing;
+@interface HPTrackpad : UIGestureRecognizer
+@end
+@implementation HPTrackpad
+- (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
+- (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
+- (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {}
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    if (!dragToken || pointer.hidden || pointer.window != self.view || !pointer.window.isKeyWindow) return;
+    for (UITouch *t in touches) {
+        if ((uintptr_t)(__bridge void *)t != dragToken) continue;
+        CGPoint a=[t previousLocationInView:self.view], b=[t locationInView:self.view];
+        CGSize size=self.view.bounds.size;
+        CGPoint p=pointer.center;
+        p.x=dragOffset.x+fmin(size.width,fmax(0,p.x-dragOffset.x+(b.x-a.x)*dragGain));
+        p.y=dragOffset.y+fmin(size.height,fmax(0,p.y-dragOffset.y+(b.y-a.y)*dragGain));
+        pointer.center=p;
+        previewing=YES;
+    }
+}
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    for (UITouch *t in touches) if ((uintptr_t)(__bridge void *)t == dragToken) {
+        dragToken=0; previewing=NO;
+    }
+    if (touches.count >= self.numberOfTouches) self.state=UIGestureRecognizerStateFailed;
+}
+- (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event {
+    dragToken=0; previewing=NO; self.state=UIGestureRecognizerStateFailed;
+}
+@end
+void hp_track(uint64_t token,float gain) {
+    if (!NSThread.isMainThread) return;
+    if (dragToken!=token) previewing=NO;
+    dragToken=token;
+    dragGain=isfinite(gain)?fmin(4,fmax(.1,gain)):1;
+}
+static void installTrackpad(UIWindow *w) {
+    for (UIGestureRecognizer *g in w.gestureRecognizers) if ([g isKindOfClass:HPTrackpad.class]) return;
+    HPTrackpad *g=[[HPTrackpad alloc] initWithTarget:nil action:NULL];
+    g.cancelsTouchesInView=NO; g.delaysTouchesBegan=NO; g.delaysTouchesEnded=NO;
+    [w addGestureRecognizer:g];
+}
 int hp_cursor(float x,float y,float size,float hx,float hy) {
     if (!NSThread.isMainThread) return 0;
-    if (size<=0) { if (pointer && !pointer.hidden) pointer.hidden=YES; return 1; }
+    if (size<=0) { hp_track(0,1); if (pointer && !pointer.hidden) pointer.hidden=YES; return 1; }
     UIWindow *w=pointer.window;
     if (!w.isKeyWindow) w=window();
     if (!w) return 0;
@@ -70,10 +117,12 @@ int hp_cursor(float x,float y,float size,float hx,float hy) {
         pointer.layer.zPosition=1000;
     }
     if (!pointer.image || !isfinite(x) || !isfinite(y) || !isfinite(size)) return 0;
-    if (pointer.superview!=w) [w addSubview:pointer];
+    if (pointer.superview!=w) { installTrackpad(w); [w addSubview:pointer]; }
+    if (previewing && dragToken) return 1;
     CGSize s=pointer.image.size;
     CGFloat scale=size*w.bounds.size.height/MAX(s.width,s.height);
     CGFloat a=s.width*scale,b=s.height*scale;
+    dragOffset=CGPointMake((.5-hx)*a,(.5-hy)*b);
     CGRect bounds=CGRectMake(0,0,a,b);
     CGPoint center=CGPointMake(x*w.bounds.size.width+(.5-hx)*a,y*w.bounds.size.height+(.5-hy)*b);
     if (pointer.hidden) pointer.hidden=NO;
@@ -131,7 +180,7 @@ static void tone(int kind) {
 - (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event { self.state=UIGestureRecognizerStateFailed; }
 - (void)reset { self.serial++; [super reset]; }
 @end
-static void invalidate(void) { [pointer removeFromSuperview]; pointer=nil; }
+static void invalidate(void) { hp_track(0,1); [pointer removeFromSuperview]; pointer=nil; }
 @interface HPGallery : UIViewController
 @property(nonatomic, strong) NSArray<NSString *> *files;
 @property(nonatomic, strong) UIImageView *preview;

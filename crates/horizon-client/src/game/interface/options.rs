@@ -1098,6 +1098,7 @@ impl Game<'_> {
             r.gamma = s.gamma;
             r.improved_transparency = s.improved_transparency;
             let (vsync, mode) = s.horizon.presentation(s.vsync);
+            r.unlock_render = s.horizon.unlock_fps;
             r.set_present_mode(vsync, mode);
             r.animated_textures = s.horizon.animated_textures;
             r.screenshot_quality = s.horizon.screenshot_quality;

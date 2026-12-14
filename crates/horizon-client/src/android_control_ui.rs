@@ -964,6 +964,10 @@ impl TouchUi {
             }
         }
     }
+    #[cfg(target_os = "ios")]
+    pub fn preview_finger(&self) -> u64 {
+        self.relative.as_ref().filter(|_| self.relative_second.is_none()).map_or(0, |t| t.id)
+    }
     pub fn owns_relative(&self, id: u64) -> bool {
         self.relative.as_ref().is_some_and(|t| t.id == id)
     }

@@ -2810,6 +2810,8 @@ impl Game<'_> {
         // Its steps are the direct touch's: 18 GUI pixels a wheel step.
         let at = [t.location.x as f32 / b.scale, t.location.y as f32 / b.scale];
         if let Some(moved) = self.mobile.ui.relative_scroll(t.id, at, t.phase) {
+            #[cfg(target_os = "ios")]
+            horizon_gamecontroller::pocket::track(0, 1.0);
             let steps = moved / 18.0;
             if steps == 0.0 {
                 return;
@@ -2845,6 +2847,11 @@ impl Game<'_> {
             [b.width, b.height],
             self.mobile.controls.settings.virtual_mouse_sensitivity,
             !self.mobile.ui.mouse_held() && !self.mobile.controls.settings.pointer_pri_only,
+        );
+        #[cfg(target_os = "ios")]
+        horizon_gamecontroller::pocket::track(
+            self.mobile.ui.preview_finger(),
+            self.mobile.controls.settings.virtual_mouse_sensitivity,
         );
         // Do not run menu hover/layout again for stationary events. Release still
         // delivers the click below, even if the finger never moved.

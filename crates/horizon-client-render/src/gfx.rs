@@ -1823,6 +1823,10 @@ pub struct Renderer {
     /// Advance animated block textures (Horizon setting; vanilla always does).
     pub animated_textures: bool,
     present_modes: Vec<wgpu::PresentMode>,
+    pub unlock_render: bool,
+    render_scratch: Option<wgpu::Texture>,
+    next_present: Option<Instant>,
+    refresh_interval: std::time::Duration,
     /// CPU copies of the section and far tile meshes uploaded while `render-capture` is on
     /// (`keep_capture_copies`, or `HORIZON_RENDER_CAPTURE` at creation); `None` otherwise.
     capture_copies: Option<capture::Copies>,
@@ -5735,6 +5739,10 @@ impl Renderer {
             fullbright: false,
             animated_textures: true,
             present_modes,
+            unlock_render: settings.unlock_fps,
+            render_scratch: None,
+            next_present: None,
+            refresh_interval: std::time::Duration::ZERO,
             capture_copies: std::env::var_os("HORIZON_RENDER_CAPTURE")
                 .is_some()
                 .then(capture::Copies::default),
@@ -6035,6 +6043,39 @@ impl Renderer {
             })
             .create_view(&Default::default())
     }
+    /// A FIFO drawable may block until the next refresh. Between display slots,
+    /// render the complete scene into one reusable texture, not a duplicate FPS tick.
+    fn intermediate_frame(&mut self, eligible: bool) -> Option<wgpu::Texture> {
+        if !cfg!(target_os = "ios") || !self.unlock_render || self.surface.is_none()
+            || self.config.present_mode != wgpu::PresentMode::Fifo || !eligible
+        {
+            self.next_present = None;
+            self.render_scratch = None;
+            return None;
+        }
+        let now = Instant::now();
+        if self.next_present.is_none() {
+            let mhz = self.window.current_monitor().and_then(|m| m.refresh_rate_millihertz())
+                .unwrap_or(60000).clamp(30000, 240000);
+            self.refresh_interval = std::time::Duration::from_nanos(1_000_000_000_000 / u64::from(mhz));
+        }
+        let deadline = self.next_present.unwrap_or(now);
+        if now >= deadline {
+            // Preserve phase on small overruns; never catch up after a pause.
+            self.next_present = Some(if now - deadline >= self.refresh_interval {
+                now + self.refresh_interval
+            } else { deadline + self.refresh_interval });
+            return None;
+        }
+        let config = &self.config;
+        if self.render_scratch.as_ref().is_none_or(|t| t.width() != config.width
+            || t.height() != config.height || t.format() != config.format || t.usage() != config.usage)
+        {
+            self.render_scratch = Some(Self::offscreen_target(&self.device, config));
+        }
+        self.render_scratch.clone()
+    }
+
     #[cfg(target_os = "ios")]
     pub fn supports_non_fifo(&self) -> bool {
         self.present_modes.iter().any(|mode| matches!(mode,
@@ -8751,7 +8792,12 @@ impl Renderer {
         // The present thread failed: this frame acquires as without frame generation.
         let fg = fg_frames.is_some();
         let mut fg_made = false;
-        let acquired = if fg {
+        let eligible = !fg && !self.frame_gen.on && self.hdr.is_none()
+            && self.screenshot.is_none() && checks.is_none() && frame.menu_blur.is_none()
+            && self.first_frame == FirstFrame::Drawn && self.start_marker.is_none()
+            && self.output.frame.format == self.config.format.remove_srgb_suffix();
+        let intermediate = self.intermediate_frame(eligible);
+        let acquired = if fg || intermediate.is_some() {
             None
         } else {
             self.surface.as_ref().map(|s| s.get_current_texture())
@@ -8806,7 +8852,7 @@ impl Renderer {
             (f, None) => {
                 let image = match f {
                     Some(f) => f.texture.clone(),
-                    None => self.offscreen.clone().ok_or("no offscreen target")?,
+                    None => intermediate.clone().or_else(|| self.offscreen.clone()).ok_or("no offscreen target")?,
                 };
                 self.readback
                     .target(
@@ -12840,7 +12886,7 @@ impl Renderer {
         let finished = (self.output.frame.overlay_format != self.output.frame.format)
             .then(|| {
                 let image = surface_frame.as_ref().map(|f| &f.texture);
-                image.or(self.offscreen.as_ref())
+                image.or(intermediate.as_ref()).or(self.offscreen.as_ref())
             })
             .flatten()
             .and_then(|image| {
@@ -12907,7 +12953,7 @@ impl Renderer {
         if let Some(image) = surface_frame
             .as_ref()
             .map(|f| &f.texture)
-            .or(self.offscreen.as_ref())
+            .or(intermediate.as_ref()).or(self.offscreen.as_ref())
         {
             self.readback.present(&self.device, &mut encoder, image);
         }
@@ -13096,7 +13142,7 @@ impl Renderer {
         } else if let Some((real, generated)) = fg_frames {
             self.frame_gen.present(real, generated, fg_made);
         }
-        if self.surface.is_none() {
+        if self.surface.is_none() || intermediate.is_some() {
             // No swapchain paces offscreen frames: keep two on the GPU at most.
             self.in_flight.push_back(submission);
             if !self.paced_elsewhere {
