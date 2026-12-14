@@ -2,7 +2,7 @@
 
 > **This page is about one edition.** Download it from the [README](../README.md#download). It is
 > Horizon PE: Shared Worlds ([shared worlds and voice chat](shared-worlds.md)) with 26 native
-> mods compiled in, buttons for them, and defaults chosen for a phone. Punchy PE, Actions & Stuff PE
+> mods compiled in, buttons for them, and defaults chosen for a phone. Punchy PE
 > and Lively Hands are optional Catalog entries, not built into the default app.
 
 **Contents:** [The mods](#the-mods-their-authors-and-licences) · [The buttons](#the-buttons) ·
@@ -14,7 +14,7 @@
 ## The mods, their authors and licences
 
 All 26 built-in mods are in the app from the first start. **Options > Mods** lists them: turn one off
-there, or open it to change its settings and keys. The three optional animation mods are listed in
+there, or open it to change its settings and keys. The two optional animation mods are listed in
 the Catalog section below. Their sources, as built, are in the edition's branch:
 [`native-mods/`](https://github.com/shopifygav222/horizon-pocket-edition-ios/tree/shared-worlds-mods/native-mods).
 
@@ -59,7 +59,6 @@ this edition, with LiteMiner; Install one, then Build, and the build service com
 | Accurate Block Placement Reborn | 1.0.0 | Hold Use with a block: every new spot you look at gets its block at once, none pile up while you look still (after Accurate Block Placement: Reborn) | this fork | MIT | [`native-mods/accurate_block_placement`](../native-mods/accurate_block_placement) |
 | Bridging Mod | 1.0.0 | Bedrock-style bridging: look past a block's edge and Use places against its side, with a preview outline (after squeeglii's Bridging Mod) | this fork | MIT | [`native-mods/bridgingmod_pe`](../native-mods/bridgingmod_pe) |
 | Punchy PE | 1.0.1 | First-person clips after Punchy!: sword combo, critical hit, mining by tool, chewing, placing reach, switch dip, lantern swing, idle inspect | this fork | MIT | [`native-mods/punchy_pe`](../native-mods/punchy_pe) |
-| Actions & Stuff PE | 1.0.1 | First-person actions after the Actions & Stuff add-on: climbing, swimming, crawling, gliding, falling, hurt flinch, cold, fire, riding | this fork | MIT | [`native-mods/actions_stuff_pe`](../native-mods/actions_stuff_pe) |
 | Lively Hands | 1.0.1 | First-person hands that sway, bob, lean and punch as you move; stable spring steps at low mobile frame rates | this fork | MIT | [`native-mods/lively_hands`](../native-mods/lively_hands) |
 
 Nine of them differ from their authors' releases here, each marked "Horizon PE" in its source:

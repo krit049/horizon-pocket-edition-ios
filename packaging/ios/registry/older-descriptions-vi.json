@@ -175,9 +175,8 @@
   "description": "Mod Menu như trên Java: danh sách mọi mod bạn có, kèm tìm kiếm và bộ lọc, và cài đặt của từng mod chỉ cách một lần chạm.\n\n- Nút **Mods** trên màn hình chính, trong hàng biểu tượng sau nút Trợ năng.\n- Phiên bản, loại (native hay nội dung), mô tả và lỗi của từng mod, với nút **Bật/Tắt** và **Cài đặt**.\n- **Mở thư mục Mod** và **Xong** ở dưới cùng.\n\n## Trên điện thoại\n\nChạm nút ba gạch trên màn hình chính. Tùy chọn > Mod vẫn chạy như cũ; đây là một lối khác tới cùng các cài đặt đó.\n\n## Nên biết\n\nCần biên dịch lại toàn bộ trò chơi: một bản build có mod này mất 30 đến 60 phút, không phải khoảng 5 phút."
  },
  "physics": {
-  "name": "Physics (Vật lý)",
-  "summary": "Khối vỡ thành mảnh, vật phẩm lăn, công trình sụp đổ",
-  "description": "Bản chuyển thế giới có thể phá hủy, chuyển động của Physics Mod.\n\n- **Khối bị phá** vỡ thành những mảnh rơi xuống và chất đống.\n- **Nước** nâng và đẩy các mảnh bằng lực nổi và dòng chảy.\n- **Vật phẩm rơi** lăn và nảy khi chạm đất.\n- **Công trình** sụp đổ khi phần đỡ bị lấy đi: cầu mất trụ, cây bị chặt thân. Các khối rơi bị lấy khỏi thế giới như khi bị phá (ở chế độ sinh tồn thì rơi đồ); nền tự nhiên (đá, đất, cát) giữ những gì đứng trên nó.\n\n## Trên điện thoại\n\nTùy chọn > Mod > Physics bật tắt từng phần và chỉnh số mảnh tối đa: ít hơn thì nhẹ hơn cho điện thoại cũ.\n\n## Nên biết\n\nSụp đổ chạy trong thế giới của bạn và thế giới LAN hoặc thế giới chung do bạn làm chủ. Khi bản build có Horizon Physics và mod đó đang bật, mod này nhường phần khối vỡ, sụp đổ và vật phẩm cho nó, nên không có gì xảy ra hai lần.\n\nLàm riêng cho bản này (Horizon PE), giấy phép MIT."
+  "summary": "Mảnh vỡ khối, công trình đổ và vật phẩm lăn.",
+  "description": "Mảnh vỡ khối, công trình đổ và vật phẩm lăn.\n\n## Trên điện thoại\n\nNếu đã tích hợp, bật trong Mods. Nếu chưa có, cài gói, chọn Build rồi cài IPA mới."
  },
  "rarity_borders": {
   "summary": "Viền ô vật phẩm theo màu độ hiếm",
@@ -267,11 +266,22 @@
  "punchy_pe": {
   "name": "Punchy PE (Hoạt ảnh tay kiểu Punchy!)",
   "summary": "Combo kiếm, động tác đào theo dụng cụ, nhai khi ăn, lồng đèn đung đưa và ngắm đồ khi đứng yên",
-  "description": "Hoạt ảnh góc nhìn thứ nhất kiểu Punchy!, viết mới cho bản này.\n\n- **Combo kiếm**: kiếm, rìu, chùy hoặc đinh ba chém ba nhát khác nhau liên tiếp (chém từ phải, chém ngược lại, bổ từ trên xuống); đánh khi đang rơi có động tác chí mạng riêng.\n- **Động tác đào**: có bắt đầu, lặp và kết thúc theo dụng cụ: cuốc chim bổ tới trước, rìu chặt ngang, xẻng xúc, cuốc đất cào, tay không thì đấm.\n- **Ăn và uống** có động tác nhai; **đặt khối** thì với tay ra; **đổi đồ** thì tay hạ xuống rồi đưa đồ mới lên.\n- **Lồng đèn và đuốc** đung đưa khi bạn quay và bước đi.\n- **Ngắm đồ**: đứng yên cầm dụng cụ hay vũ khí một lúc, tay sẽ xoay nó lên ngắm.\n\n## Trên điện thoại\n\nKhông cần bấm gì: chơi là thấy. Tùy chọn > Mod > Punchy PE có công tắc cho từng phần và Mức độ (Nhẹ, Vừa, Mạnh).\n\n## Nên biết\n\nChỉ có tay ở góc nhìn thứ nhất chuyển động: camera, thế giới và mục tiêu bạn đánh không đổi, nên chạy được cả chơi đơn, LAN và mọi server. Dùng chung tốt với Lively Hands (đung đưa) và Actions & Stuff PE (leo, bơi...). Punchy! (Punchy Guys Studios) giữ bản quyền (ARR), nên không dùng mã hay tệp hoạt ảnh nào của nó: đây là bản làm lại từ đầu theo những gì nó làm, giấy phép MIT."
+  "description": "Hoạt ảnh góc nhìn thứ nhất kiểu Punchy!, viết mới cho bản này.\n\n- **Combo kiếm**: kiếm, rìu, chùy hoặc đinh ba chém ba nhát khác nhau liên tiếp (chém từ phải, chém ngược lại, bổ từ trên xuống); đánh khi đang rơi có động tác chí mạng riêng.\n- **Động tác đào**: có bắt đầu, lặp và kết thúc theo dụng cụ: cuốc chim bổ tới trước, rìu chặt ngang, xẻng xúc, cuốc đất cào, tay không thì đấm.\n- **Ăn và uống** có động tác nhai; **đặt khối** thì với tay ra; **đổi đồ** thì tay hạ xuống rồi đưa đồ mới lên.\n- **Lồng đèn và đuốc** đung đưa khi bạn quay và bước đi.\n- **Ngắm đồ**: đứng yên cầm dụng cụ hay vũ khí một lúc, tay sẽ xoay nó lên ngắm.\n\n## Trên điện thoại\n\nKhông cần bấm gì: chơi là thấy. Tùy chọn > Mod > Punchy PE có công tắc cho từng phần và Mức độ (Nhẹ, Vừa, Mạnh).\n\n## Nên biết\n\nChỉ có tay ở góc nhìn thứ nhất chuyển động: camera, thế giới và mục tiêu bạn đánh không đổi, nên chạy được cả chơi đơn, LAN và mọi server. Dùng chung tốt với Lively Hands (đung đưa). Punchy! (Punchy Guys Studios) giữ bản quyền (ARR), nên không dùng mã hay tệp hoạt ảnh nào của nó: đây là bản làm lại từ đầu theo những gì nó làm, giấy phép MIT."
  },
- "actions_stuff_pe": {
-  "name": "Actions & Stuff PE (Hành động kiểu Actions & Stuff)",
-  "summary": "Tay leo, bơi, bò, bay cánh, chới với khi rơi, giật mình khi bị đánh, run khi lạnh và cưỡi ngựa",
-  "description": "Các hoạt ảnh hành động ở góc nhìn thứ nhất của add-on Actions & Stuff (Bedrock), viết mới cho bản này.\n\n- **Leo**: trên thang, dây leo hay giàn giáo, hai tay lần lượt với lên.\n- **Bơi và bò**: sải tay khi bơi, kéo tay tới trước khi bò qua khe một khối, nhấp nhô chậm khi đạp nước.\n- **Cánh (Elytra)**: tay kéo ra sau và nghiêng theo hướng rẽ.\n- **Rơi và tiếp đất**: rơi cao thì tay chới với; tiếp đất thì tay nhún xuống và rung theo độ cao.\n- **Bị đánh**: tay giật lại, tránh về phía ngược với hướng đòn.\n- **Lạnh, cháy, sắp chết**: run khi ở trong tuyết bột, rụt tay khi bị cháy, run rẩy khi máu thấp.\n- **Cưỡi**: tay cầm cương và nhấp nhô theo nhịp chạy, hoặc chèo khi đi thuyền.\n\n## Trên điện thoại\n\nKhông cần bấm gì: di chuyển là thấy. Tùy chọn > Mod > Actions & Stuff PE có công tắc cho từng phần và Mức độ (Nhẹ, Vừa, Mạnh).\n\n## Nên biết\n\nChỉ có tay ở góc nhìn thứ nhất chuyển động, nên chạy được cả chơi đơn, LAN và mọi server. Dùng chung tốt với Punchy PE (động tác vũ khí, dụng cụ) và Lively Hands. Actions & Stuff (Oreville Studios) là gói trả phí trên Marketplace, nên không dùng tệp nào của nó: đây là bản làm lại từ đầu theo các chuyển động của nó, giấy phép MIT."
+ "auto_tool": {
+  "summary": "Tự chọn công cụ phù hợp trên thanh nhanh.",
+  "description": "Tự chọn công cụ phù hợp trên thanh nhanh.\n\n## Trên điện thoại\n\nNếu đã tích hợp, bật trong Mods. Nếu chưa có, cài gói, chọn Build rồi cài IPA mới."
+ },
+ "orbital": {
+  "summary": "Mod Orbital Laser cho Minecraft 26.3. Có sẵn trong bản Mods.",
+  "description": "Mod Orbital Laser cho Minecraft 26.3. Có sẵn trong bản Mods.\n\n## Trên điện thoại\n\nNếu đã tích hợp, bật trong Mods. Nếu chưa có, cài gói, chọn Build rồi cài IPA mới."
+ },
+ "punchy": {
+  "summary": "Chuyển động tay và góc nhìn thứ nhất.",
+  "description": "Chuyển động tay và góc nhìn thứ nhất.\n\n## Trên điện thoại\n\nNếu đã tích hợp, bật trong Mods. Nếu chưa có, cài gói, chọn Build rồi cài IPA mới."
+ },
+ "wrench": {
+  "summary": "Dùng gậy xoay các khối được hỗ trợ.",
+  "description": "Dùng gậy xoay các khối được hỗ trợ.\n\n## Trên điện thoại\n\nNếu đã tích hợp, bật trong Mods. Nếu chưa có, cài gói, chọn Build rồi cài IPA mới."
  }
 }

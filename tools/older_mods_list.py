@@ -31,7 +31,7 @@ LEFT_OUT = {
 # Horizon PE (2026-12-05): the Catalog's HNMod channel, the .hnmod mods made or ported for this
 # edition (`"channel": "hnmod"`, the app's HNMod filter: mod_builds::Older::hnmod).
 HNMOD = {'liteminer', 'block_counter', 'low_health_alert', 'fps_hud', 'accurate_block_placement', 'bridgingmod_pe',
-         'punchy_pe', 'actions_stuff_pe', 'lively_hands'}
+         'punchy_pe', 'lively_hands'}
 
 
 def results(paths):

@@ -265,7 +265,8 @@ fn folder_mods_on(off: &BTreeSet<String>) -> (BTreeMap<String, String>, Vec<Stri
         match &found {
             Any::Flat(_)
                 if mod_builds::names_a_mod(found.id(), found.version())
-                    && mod_builds::buildable_known().contains(found.id()) =>
+                    && mod_builds::buildable_known().contains(found.id())
+                    && mod_builds::sdk_version(found.id()) == Some(found.version()) =>
             {
                 on.insert(found.id().to_owned(), found.version().to_owned());
             }
@@ -275,6 +276,10 @@ fn folder_mods_on(off: &BTreeSet<String>) -> (BTreeMap<String, String>, Vec<Stri
                     .is_some_and(|older| older.version == found.version()) =>
             {
                 on.insert(found.id().to_owned(), found.version().to_owned());
+            }
+            Any::Flat(_) if mod_builds::sdk_version(found.id()).is_some() => {
+                let pin = mod_builds::sdk_version(found.id()).unwrap_or_default();
+                untaken.push(format!("{}@{} (Catalog: {pin})", found.id(), found.version()));
             }
             _ => untaken.push(found.id().to_owned()),
         }
@@ -711,12 +716,21 @@ impl Game<'_> {
     /// mods in the folder no build takes.
     fn wanted_mods(&self) -> (BTreeSet<String>, Vec<String>, Vec<String>) {
         let off = &self.settings.mods.disabled;
-        let (folder, untaken) = folder_mods_on(off);
+        let (folder, mut untaken) = folder_mods_on(off);
         let wanted: BTreeSet<String> = folder.keys().cloned().collect();
         // The folder's version of a mod is the one asked for: it is the newer.
         let mut build = built_catalog_mods();
         build.retain(|id, _| !off.contains(id));
         build.extend(folder);
+        build.retain(|id, version| {
+            if let Some(pin) = mod_builds::sdk_version(id) {
+                if version.as_str() != pin {
+                    untaken.push(format!("{id}@{version} (Catalog: {pin})"));
+                    return false;
+                }
+            }
+            true
+        });
         let build = build
             .iter()
             .map(|(id, version)| mod_builds::named(id, version))

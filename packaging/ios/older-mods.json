@@ -8,12 +8,6 @@
    "sha256": "native-mods",
    "version": "1.0.0"
   },
-  "actions_stuff_pe": {
-   "channel": "hnmod",
-   "route": "full",
-   "sha256": "native-mods",
-   "version": "1.0.1"
-  },
   "appleskin": {
    "route": "fast",
    "sha256": "native-mods",
@@ -339,6 +333,31 @@
    "route": "full",
    "version": "1.1.1",
    "sha256": "d21267c718dca9bc649f7ae47406f9b70b13ad1aaf211654844b56d8da10a7e6"
+  },
+  "auto_tool": {
+   "route": "full",
+   "version": "1.0.0",
+   "sha256": "native-mods"
+  },
+  "orbital": {
+   "route": "full",
+   "version": "0.5.20",
+   "sha256": "native-mods"
+  },
+  "physics": {
+   "route": "full",
+   "version": "1.1.1",
+   "sha256": "native-mods"
+  },
+  "punchy": {
+   "route": "full",
+   "version": "0.1.9",
+   "sha256": "native-mods"
+  },
+  "wrench": {
+   "route": "full",
+   "version": "0.1.0",
+   "sha256": "native-mods"
   }
  }
 }

@@ -7,7 +7,7 @@
 bartekchomik26-dotcom's LiteMiner 1.0.0 for Horizon
 (https://github.com/bartekchomik26-dotcom/Liteminer-rust, a port of iamkaf's Liteminer), ported to
 this fork (below). `block_counter`, `low_health_alert`, `fps_hud`, `accurate_block_placement`,
-`bridgingmod_pe`, `punchy_pe`, `actions_stuff_pe` and `lively_hands` are this fork's mods of the
+`bridgingmod_pe`, `punchy_pe` and `lively_hands` are this fork's mods of the
 Catalog's HNMod channel (below): not in every build, a player installs them and presses Build.
 The other fifteen are the mods Horizon PE: Shared Worlds + Mods
 is built with (`docs/shared-worlds-mods.md`): each folder is its author's bundle for Minecraft 26.3
@@ -58,11 +58,10 @@ edition is built from exactly these sources.
 | `accurate_block_placement` | Accurate Block Placement Reborn 1.0.0 | HNMod channel. A held Use with a block places at once on every new spot the view comes to and adds nothing while the view stays (before `remote_handle_input`, the held Use's timer); building backwards a block a step; only in the player's own worlds unless asked. After Accurate Block Placement: Reborn (Clayborn, Flourick, schwar, KadTheHunter; MIT); written anew | MIT |
 | `bridgingmod_pe` | Bridging Mod 1.0.0 | HNMod channel. Bedrock-style reach-around bridging: with the crosshair out past a block's edge, Use places against that block's side in the gap looked into (`remote_use` HEAD, the hit given to the game's own use), with a see-through outline; on the client, so on any server. After squeeglii's Bridging Mod (MIT); written anew. Replaces the registry's server-side `bridgingmod` 0.2.2, which waited for an air click this edition never sends with a block in hand | MIT |
 | `punchy_pe` | Punchy PE 1.0.1 | HNMod channel. First-person clips after Punchy!: a three-hit sword combo and a critical clip, mining start/loop/end by tool, chewing, a placing reach, an item-switch dip, swinging lanterns and torches and an idle inspect (the pose put on `HandSway::to_world`'s return, as Lively Hands does); each part has a switch and there is a Strength, with spring integration stable after slow mobile frames | MIT |
-| `actions_stuff_pe` | Actions & Stuff PE 1.0.1 | HNMod channel. First-person actions after the Actions & Stuff add-on: climbing, swimming, crawling, treading water, elytra lean, falling flail and landing brace, a hurt flinch from the hit's side, shivering, burning, low-health tremble, reins and rowing; each part has a switch and there is a Strength | MIT |
 
 ### Animation compatibility
 
-Punchy PE, Actions & Stuff PE and Lively Hands add view-space transforms to Horizon's existing hand/item draw; they do not change the camera, hit tests or world physics. Their spring simulations now clamp invalid frame deltas and substep up to 120 Hz, so a shader or physics frame that stalls will not launch the hand pose. The normal renderer still submits the items, so shader packs remain on the regular rendering path; individual third-party shader combinations have not all been certified. When two animation mods affect the same action, use **Options > Mods** to turn off the overlapping section or reduce its Strength. Resource packs stay as resource-pack data and are not compiled as Rust mods.
+Punchy PE and Lively Hands add view-space transforms to Horizon's existing hand/item draw; they do not change the camera, hit tests or world physics. Their spring simulations now clamp invalid frame deltas and substep up to 120 Hz, so a shader or physics frame that stalls will not launch the hand pose. The normal renderer still submits the items, so shader packs remain on the regular rendering path; individual third-party shader combinations have not all been certified. When two animation mods affect the same action, use **Options > Mods** to turn off the overlapping section or reduce its Strength. Resource packs stay as resource-pack data and are not compiled as Rust mods.
 
 ## Other authors' older-format mods, fixed here
 
@@ -105,7 +104,7 @@ marked "Horizon PE" in its source, so a build takes them from these folders:
 The Catalog's Mods shelf has a filter of its own, **HNMod** (beside All, Native, Older and
 Content), for the `.hnmod` mods made or ported for this edition: `liteminer` (also in every build),
 `block_counter`, `low_health_alert`, `fps_hud`, `accurate_block_placement`, `bridgingmod_pe`,
-`punchy_pe` and `actions_stuff_pe`. Each is an older-format entry
+`punchy_pe` and `lively_hands`. Each is an older-format entry
 (`packaging/ios/older-mods.json`, `"channel": "hnmod"`) whose bundle is kept in
 `packaging/ios/older-bundles/` and listed in `packaging/ios/registry/older-catalog.json` (tag
 `hnmod`, written by `tools/older_catalog.py`): Install it there, then Build at the top of the Mods

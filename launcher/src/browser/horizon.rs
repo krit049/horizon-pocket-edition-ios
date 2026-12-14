@@ -81,6 +81,20 @@ fn with_extra(text: String) -> String {
         .iter()
         .filter_map(|p| p["id"].as_str().map(str::to_owned))
         .collect();
+    // Keep the release's SDK version, not the registry's newest. Never restore
+    // a missing or revoked remote package from an older index.
+    if let Some(pins) = EXTRA.get().and_then(|extra| extra["sdk_versions"].as_object()) {
+        projects.retain_mut(|project| {
+            let Some(pin) = project["id"].as_str().and_then(|id| pins.get(id)) else {
+                return true;
+            };
+            let Some(versions) = project["versions"].as_array_mut() else {
+                return false;
+            };
+            versions.retain(|v| &v["version"] == pin);
+            !versions.is_empty()
+        });
+    }
     projects.extend(
         add.iter()
             .filter(|p| p["id"].as_str().is_some_and(|id| !have.contains(id)))

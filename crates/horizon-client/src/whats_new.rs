@@ -178,7 +178,7 @@ const EARLIER_1_1_6: Earlier = Earlier {
         "New mods: Death Coordinates, Durability Notifier and Day Clock.",
         "Orbital Laser: 15 orbital strikes, the Uplink wheel and touch controls.",
         "Voice Chat in LAN, Shared Worlds, Earshot and Horizon Voice Chat.",
-        "LiteMiner, Punchy PE, Actions & Stuff PE, Bridging and Physics.",
+        "LiteMiner, Punchy PE, Bridging and Physics.",
         "Full 298-project Horizon Catalog, Resource Packs and Vietnamese UI.",
     ],
     fixed: &[
@@ -237,7 +237,7 @@ const NOTES: &[Notes] = &[
             "New mods: Death Coordinates, Durability Notifier and Day Clock.",
             "Orbital Laser: 15 orbital strikes, the Uplink wheel and touch controls.",
             "Voice Chat in LAN, Shared Worlds, Earshot and Horizon Voice Chat.",
-            "LiteMiner, Punchy PE, Actions & Stuff PE, Bridging and Physics.",
+            "LiteMiner, Punchy PE, Bridging and Physics.",
             "Full 298-project Horizon Catalog, Resource Packs and Vietnamese UI.",
         ],
         fixed: &[

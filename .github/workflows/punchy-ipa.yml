@@ -17,7 +17,7 @@ jobs:
       deliver: false
       simulator: false
       # The edition recipe plus the player's older-format Catalog additions and Punchy itself.
-      # Punchy PE, Actions & Stuff PE and Lively Hands are Catalog-only, not compiled by default.
+      # Punchy PE and Lively Hands are Catalog-only, not compiled by default.
       mods: "appleskin armor_status biomecompass connected_textures coords_hud dynamiclights enchantmenthints jade rightharvest shulker_peek smartf3 status_effect_hud treefall waymap zoom block_debris sound_physics freecam freelook vein_miner footsteps death_coords durability_notifier day_clock physics liteminer orbital chat_animation horizon_physics mod_menu fence_perch toggle_sprint eatinganimation block_counter low_health_alert fps_hud accurate_block_placement bridgingmod_pe classic_zoom fair_freecam rarity_borders waypoints rmotd punchy"
       older_mods: "chat_animation horizon_physics mod_menu fence_perch toggle_sprint eatinganimation block_counter low_health_alert fps_hud accurate_block_placement bridgingmod_pe classic_zoom fair_freecam rarity_borders waypoints rmotd"
       catalog_mods: "earshot@2.1.3,universal_viewer@0.2.1,voice_chat@1.0.3,carryon@0.3.0,dynamicfps@0.2.1"

@@ -114,6 +114,20 @@ pub fn buildable_known() -> &'static std::collections::BTreeSet<String> {
         .unwrap_or_else(|| OWN.get_or_init(|| buildable_in(BUILDABLE, None).unwrap_or_default().1))
 }
 
+/// A newer registry entry is not proof the release can compile that version.
+pub fn sdk_version(id: &str) -> Option<&'static str> {
+    static PINS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    let list = PINS.get_or_init(|| serde_json::from_str(BUILDABLE).unwrap_or_default());
+    list["mods"].get(id)?.as_str()
+}
+
+#[cfg(test)]
+#[test]
+fn release_sdk_versions_are_exact() {
+    assert_eq!(sdk_version("appleskin_hzn"), Some("0.2.0"));
+    assert_eq!(sdk_version("missing_mod"), None);
+}
+
 /// The older-format mods a build of this release may take (packaging/ios/older-mods.json: the
 /// release's own list, which the game its builds start from was prepared for), and how each is
 /// built.
@@ -179,6 +193,8 @@ pub fn phone_catalog() -> String {
     if let Some(projects) = index["projects"].as_array_mut() {
         projects.extend(local_sdk());
     }
+    let pins: serde_json::Value = serde_json::from_str(BUILDABLE).unwrap_or_default();
+    index["sdk_versions"] = pins["mods"].clone();
     resolve_catalog(&index.to_string(), vietnamese())
 }
 
@@ -272,14 +288,13 @@ fn needs_full_in(list: &std::collections::BTreeMap<String, Older>, mods: &[Strin
 /// The most mods a build takes (the service's own limit is its to change; this is the app's).
 pub const MOST_MODS: usize = 24;
 
-/// This fork's own mod builds service (packaging/mod-builds-worker/HUONG-DAN.md), used when
-/// the build did not configure its own `HORIZON_MOD_BUILDS_URL`: the address its
+/// This fork's own mod builds service (packaging/mod-builds-worker/HUONG-DAN.md): the address its
 /// Cloudflare Worker answers at, with no slash at its end.
 const FORK_SERVICE: &str = "https://horizon-pe-mod-builds.vetcuongje.workers.dev";
 
 /// The service's address, without a slash at its end; None when this build has none.
 pub fn service() -> Option<&'static str> {
-    address(BUILT_WITH).or_else(|| address(Some(FORK_SERVICE)))
+    address(Some(FORK_SERVICE)).or_else(|| address(BUILT_WITH))
 }
 
 fn address(built_with: Option<&'static str>) -> Option<&'static str> {
@@ -1078,8 +1093,6 @@ mod tests {
             .filter(|(_, m)| m.hnmod)
             .map(|(id, _)| id.as_str())
             .collect();
-        // physics, Punchy PE and Actions & Stuff PE were dropped from the Catalog's list
-        // (758b57bd7c; their files stay in older-bundles/): the channel is what the list has.
         let expected = [
             "accurate_block_placement",
             "block_counter",
@@ -1087,6 +1100,8 @@ mod tests {
             "fps_hud",
             "liteminer",
             "low_health_alert",
+            "lively_hands",
+            "punchy_pe",
             "baritone",
             "fast_trading",
             "spotify_hud",

@@ -133,9 +133,14 @@ IN_REPO = {
     # add-on, written anew (both originals are ARR or paid: none of their files are used).
     'punchy_pe': ('Punchy PE', 'Sword combos, mining clips by tool, chewing, lantern swing and idle inspect',
                   ['Horizon PE'], 'MIT', 'https://github.com/vetcuongje-boop/horizon-pocket-edition-ios'),
-    'actions_stuff_pe': ('Actions & Stuff PE',
-                         'Hands that climb, swim, crawl, glide, flail, flinch, shiver and ride',
-                         ['Horizon PE'], 'MIT', 'https://github.com/vetcuongje-boop/horizon-pocket-edition-ios'),
+    'auto_tool': ('Auto Tool', 'Select the most suitable tool from the hotbar.',
+                  ['Horizon PE'], 'See source', 'https://github.com/vetcuongje-boop/horizon-pocket-edition-ios'),
+    'orbital': ('Orbital', 'Orbital Laser mod for Minecraft 26.3. Already included in the Mods edition.',
+                  ['Horizon PE'], 'See source', 'https://github.com/vetcuongje-boop/horizon-pocket-edition-ios'),
+    'punchy': ('Punchy', 'First-person hand movements and camera animation.',
+                  ['Horizon PE'], 'See source', 'https://github.com/vetcuongje-boop/horizon-pocket-edition-ios'),
+    'wrench': ('Wrench', 'Rotate supported blocks with a stick.',
+                  ['Horizon PE'], 'See source', 'https://github.com/vetcuongje-boop/horizon-pocket-edition-ios'),
 }
 
 # Horizon PE: a mod the registry names by its repository, by the name its README gives it.
@@ -203,15 +208,32 @@ def main():
     vietnamese = json.loads(VIETNAMESE.read_text(encoding='utf-8')) if VIETNAMESE.is_file() else {}
     projects = []
     BUNDLES.mkdir(parents=True, exist_ok=True)
+    local = {m['id']: m for m in json.loads(Path('mods/horizon/catalog.json').read_text())
+             if m['route'] == 'bundle'}
     for mod, want in sorted(listed.items()):
         version = want['version']
-        if (Path('native-mods') / mod).is_dir():
+        if mod in local:
+            entry = local[mod]
+            path = Path('mods/horizon') / entry['file']
+            data = path.read_bytes()
+            if entry['version'] != version or hashlib.sha256(data).hexdigest() != entry['sha256']:
+                raise SystemExit(f'older_catalog: wrong local archive for {mod}')
+            with zipfile.ZipFile(path) as archive:
+                api = native_api(json.loads(archive.read('horizon-native.json')))
+            name, summary = mod.replace('_', ' ').title(), described[mod].splitlines()[0]
+            authors, licence, source = ['See source'], 'See source', 'https://github.com/vetcuongje-boop/horizon-pocket-edition-ios'
+            file = dict(name=path.name, url=f'https://raw.githubusercontent.com/{REPOSITORY}/{{ref}}/{path}',
+                        size=len(data), sha256=entry['sha256'])
+        elif (Path('native-mods') / mod).is_dir():
             if mod not in IN_REPO:
                 raise SystemExit(f'older_catalog: native-mods/{mod} has no entry in IN_REPO')
             name, summary, authors, licence, source = IN_REPO[mod]
             manifest = json.loads((Path('native-mods') / mod / 'horizon-native.json').read_text(encoding='utf-8'))
             if manifest['id'] != mod or manifest['version'] != version or manifest['game'] != GAME:
                 raise SystemExit(f'older_catalog: native-mods/{mod} is not {mod} {version} for {GAME}')
+            if mod == 'wrench' and 'horizon' not in manifest:
+                with zipfile.ZipFile(BUNDLES / f'{mod}-{version}.hnmod') as archive:
+                    manifest = json.loads(archive.read('horizon-native.json'))
             api = native_api(manifest)
             file_name = f'{mod}-{version}.hnmod'
             # Horizon PE: a version packaged before stays the bytes it was: an app already

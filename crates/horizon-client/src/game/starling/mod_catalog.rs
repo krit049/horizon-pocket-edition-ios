@@ -2044,6 +2044,7 @@ impl Game<'_> {
                     starling_catalog::only_native_mods(
                         horizon_client::mod_builds::buildable()
                             .iter()
+                            .filter(|id| horizon_client::mod_builds::sdk_version(id).is_some())
                             .chain(horizon_client::mod_builds::older().keys())
                             .cloned(),
                     );
