@@ -387,6 +387,8 @@ pub(super) enum Action {
     ToggleGameAnimations,
     #[cfg(target_os = "ios")]
     HandMotion,
+    #[cfg(target_os = "ios")]
+    CameraDamping,
     CloseDiagnosticsSummary,
     OpenReportsFolder,
     // Experimental settings actions
@@ -5641,6 +5643,10 @@ impl Launcher {
                         if vi { "Thêm độ nghiêng khi vung tay và đổi vật phẩm. Ưu tiên tư thế của mod." }
                         else { "Swing and item swap arcs. Native mod poses take priority." },
                         SettingControl::Toggle(c.hand_motion, Action::HandMotion)));
+                    rows.push((if vi { "Độ lắc camera khi đi" } else { "Walking camera motion" },
+                        if vi { "Cần bật Lắc góc nhìn. Không đổi hướng ngắm hoặc rung do mod." }
+                        else { "Requires View Bobbing. Leaves aiming and mod camera effects unchanged." },
+                        SettingControl::Button(["100% ›", "65% ›", "35% ›", "0% ›"][usize::from(c.camera_damping.min(3))], Action::CameraDamping, false)));
                     rows.push((if vi { "Tắt riêng hoạt ảnh texture" } else { "Freeze textures only" }, if vi { "Giữ nguyên chuyển động camera và menu" } else { "Keep camera and menu motion" }, SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
                     let particles = match (vi, opts.particles) {
                         (true, 0) => "Tất cả ›", (true, 1) => "Giảm ›", (true, _) => "Tối thiểu ›",
@@ -6953,6 +6959,12 @@ impl Launcher {
                     "Launcher animations enabled."
                 }
                 .into();
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::CameraDamping) => {
+                let c = &mut self.catalog.config;
+                c.camera_damping = (c.camera_damping.min(3) + 1) % 4;
+                c.save(&self.home)?;
             }
             #[cfg(target_os = "ios")]
             Some(Action::HandMotion) => {

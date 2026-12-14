@@ -218,6 +218,14 @@ impl Game<'_> {
             return glam::Mat4::IDENTITY;
         };
         let hurt = &p.health.hurt;
+        let walk_bob = self.avatar.interpolated_bob(partial);
+        #[cfg(target_os = "ios")]
+        let walk_bob = if horizon_client::android_control_theme::motion::game_animations_disabled() {
+            0.
+        } else {
+            let damping = crate::ha_launcher::CAMERA_DAMPING.load(std::sync::atomic::Ordering::Relaxed);
+            walk_bob * [1., 0.65, 0.35, 0.][usize::from(damping.min(3))]
+        };
         let state = BobState {
             living: Some(HurtBob {
                 hurt_time: p.health.hurt_animation_time as f32 - partial,
@@ -227,7 +235,7 @@ impl Game<'_> {
             }),
             player: Some((
                 self.avatar.backwards_interpolated_walk_distance(partial),
-                self.avatar.interpolated_bob(partial),
+                walk_bob,
             )),
         };
         let tilt = self.settings.file.double("damageTiltStrength");

@@ -306,6 +306,12 @@ impl Game<'_> {
             {
                 let left = self.settings.main_hand_left != (hand == Hand::Off);
                 (render.translation, render.rotation) = hand_arc(attack, inverse_height, left);
+                // Four-second breathing cycle on simulation time, fading out during actions.
+                let phase = ((self.ticks % 80) as f32 + a) * (std::f32::consts::TAU / 80.);
+                let idle = (1. - inverse_height.clamp(0., 1.)) * (1. - 4. * attack * (1. - attack));
+                let (rise, drift) = phase.sin_cos();
+                render.translation[1] += 0.004 * rise * idle;
+                render.rotation[2] += (if left { -0.32 } else { 0.32 }) * drift * idle;
             }
             // At rest skip the extra matrix.
             let [x, y, z] = render.translation;
