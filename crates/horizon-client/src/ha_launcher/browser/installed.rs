@@ -148,6 +148,17 @@ fn add(
                 source.id().label()
             )
         })?;
+        // Horizon reads emf/cem and ETF textures natively. Never download Java
+        // code into resourcepacks or waive unrelated dependencies.
+        if project.kind == Kind::ResourcePack
+            && needed.kind == Kind::Mod
+            && needed.source == SourceId::Modrinth
+            && (matches!(needed.id.as_str(), "4I1XuqiY" | "BVzZfTc1")
+                || matches!(needed.slug.as_str(), "entity-model-features" | "entitytexturefeatures"))
+        {
+            log::info!("{}: using native pack support instead of {}", project.title, needed.title);
+            continue;
+        }
         if needed.kind.folder().is_none() {
             return Err(format!("{} needs {}.", project.title, needed.title));
         }

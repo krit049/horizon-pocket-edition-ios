@@ -982,8 +982,35 @@ fn fitted_lines(
         .collect()
 }
 
+fn catalog_text(text: &str) -> &str {
+    if horizon_client::lang::code() != "vi_vn" {
+        return text;
+    }
+    match text {
+        "Mods" => "Mod",
+        "Resource packs" => "Gói tài nguyên",
+        "Shader packs" => "Gói shader",
+        "Back" => "Quay lại",
+        "Installing" => "Đang cài",
+        "Installed" => "Đã cài",
+        "Remove" => "Gỡ",
+        "Cancel" => "Hủy",
+        "Install" => "Cài đặt",
+        "Clear" => "Xóa",
+        "Close" => "Đóng",
+        "Catalog" => "Kho nội dung",
+        "That's all of them." => "Đã hiện tất cả.",
+        "Search what's installed..." => "Tìm trong mục đã cài...",
+        "Search..." => "Tìm kiếm...",
+        "Other game versions: On" => "Bản khác: Bật",
+        "Other game versions: Off" => "Bản khác: Tắt",
+        _ => text,
+    }
+}
+
 /// `text` in the middle of `rect`.
 fn label(ui: &mut Ui<'_>, rect: [f32; 4], ink: u32, text: &str) {
+    let text = catalog_text(text);
     let width = ui.measure(Face::Semibold, BUTTON_TEXT, text);
     ui.text_line(
         Face::Semibold,
@@ -1299,7 +1326,7 @@ fn draw_list(
         Tail::Loading => (loading_line(card.shelf, none), color::MUTED),
         Tail::More => (loading_line(card.shelf, false), color::MUTED),
         Tail::End if none => ("Nothing found.".to_owned(), color::MUTED),
-        Tail::End => ("That's all of them.".to_owned(), color::MUTED),
+        Tail::End => (catalog_text("That's all of them.").to_owned(), color::MUTED),
         Tail::Failed(why) => (why.clone(), color::text()),
     };
     let lines = fitted_lines(
@@ -1455,7 +1482,7 @@ fn draw_head(ui: &mut Ui<'_>, card: &Catalog, edge: f32, drawn: &mut Vec<([f32; 
         MARGIN,
         8.0,
         color::text(),
-        "Catalog",
+        catalog_text("Catalog"),
     );
     button(
         ui,
@@ -1479,6 +1506,7 @@ fn draw_head(ui: &mut Ui<'_>, card: &Catalog, edge: f32, drawn: &mut Vec<([f32; 
     const SHELF_H: f32 = 72.0;
     let mut x = MARGIN;
     for (shelf, name) in SHELVES {
+        let name = catalog_text(name);
         let width = ui.measure(Face::Semibold, BUTTON_TEXT, name) + 44.0;
         button(
             ui,
@@ -1510,9 +1538,9 @@ fn draw_head(ui: &mut Ui<'_>, card: &Catalog, edge: f32, drawn: &mut Vec<([f32; 
         );
     }
     let hint = if card.view_installed {
-        "Search what's installed..."
+        catalog_text("Search what's installed...")
     } else {
-        "Search..."
+        catalog_text("Search...")
     };
     let (typed, ink) = if card.query.is_empty() && !card.typing {
         (hint, color::MUTED)
@@ -1576,9 +1604,9 @@ fn draw_foot(
     }
     if card.shelf == Shelf::ResourcePacks && !card.view_installed && card.page.is_none() {
         let name = if card.everything {
-            "Other game versions: On"
+            catalog_text("Other game versions: On")
         } else {
-            "Other game versions: Off"
+            catalog_text("Other game versions: Off")
         };
         let width = ui.measure(Face::Semibold, BUTTON_TEXT, name) + 44.0;
         right -= width;

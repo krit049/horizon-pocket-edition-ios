@@ -90,6 +90,10 @@ pub(super) fn load_world_rest(
         Ok(renderer)
     };
     let load_animate = || resource_tables::load_animate_tables(root, registry, draws, biomes);
+    let load_player = || match entity_models {
+        Some(document) => perspective::player_type_with_document(root, document),
+        None => perspective::player_type(root),
+    };
     let load_mobs = || -> Result<_> {
         let _step = startup::step("rest.mobs");
         let catalog = &resources.motion().attributes;
@@ -151,7 +155,11 @@ pub(super) fn load_world_rest(
             mob_data.register_mod_spawn(&declaration.id, &declaration.rule);
         }
         mob_data.cem = std::sync::RwLock::new(Arc::new(if draws {
-            horizon_client::mobs::cem::CemModels::load(resource_root.source(), &mob_types)
+            horizon_client::mobs::cem::CemModels::load_with_player(
+                resource_root.source(),
+                &mob_types,
+                load_player().as_deref(),
+            )
         } else {
             horizon_client::mobs::cem::CemModels::default()
         }));
@@ -161,12 +169,9 @@ pub(super) fn load_world_rest(
     let load_transformers = || -> Result<_> {
         let _step = startup::step("rest.transformers_models");
         let transformers = horizon_client::block_transform::Transformers::load(root, registry)?;
-        let player_type = match entity_models {
-            Some(document) => perspective::player_type_with_document(root, document),
-            None => perspective::player_type(root),
-        };
+
         let models = (
-            player_type,
+            load_player(),
             player_arms(root, "minecraft:player#main", entity_models),
             player_arms(root, "minecraft:player_slim#main", entity_models),
             match entity_models {

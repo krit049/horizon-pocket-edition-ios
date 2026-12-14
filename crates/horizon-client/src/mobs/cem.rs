@@ -89,8 +89,25 @@ impl CemModels {
     /// The `.jem` files under `root` applied to the layers of `types`, and the layers the
     /// packs' pre-1.21.5 mob textures paint ([`LEGACY`]).
     pub fn load(root: &ResourceSource, types: &HashMap<String, Arc<MobType>>) -> Self {
+        Self::load_with_player(root, types, None)
+    }
+
+    /// The avatar is built separately from spawnable mobs. Include both skin
+    /// shapes even when the mannequin supplies only the wide player layer.
+    pub fn load_with_player(
+        root: &ResourceSource,
+        types: &HashMap<String, Arc<MobType>>,
+        player: Option<&MobType>,
+    ) -> Self {
         let files = jem_files(root);
-        let (models, standing) = Self::from_files(root, &files, &vanilla_layers(types));
+        let mut layers = vanilla_layers(types);
+        if let Some(player) = player {
+            layers.insert("player#main", (&player.model, player.id.as_str()));
+            for (key, model) in &player.layers {
+                layers.insert(key.as_str(), (model, player.id.as_str()));
+            }
+        }
+        let (models, standing) = Self::from_files(root, &files, &layers);
         if !models.layers.is_empty() {
             let mut keys: Vec<&str> = models.layers.keys().map(String::as_str).collect();
             keys.sort();
@@ -521,6 +538,9 @@ fn layer_key(name: &str) -> String {
         let adult = layer_key(&format!("{base}{rest}"));
         let (model, layer) = adult.split_once('#').unwrap_or((&adult, "main"));
         return format!("{model}_baby#{layer}");
+    }
+    if name == "player_cape" {
+        return "player#cape".to_owned();
     }
     match LAYERS.iter().find(|(n, _)| *n == name) {
         Some((_, key)) => (*key).to_owned(),
@@ -1053,6 +1073,8 @@ mod tests {
 
     #[test]
     fn layer_names() {
+        assert_eq!(layer_key("player_cape"), "player#cape");
+        assert_eq!(layer_key("player_slim"), "player_slim#main");
         for (name, key) in [
             ("zombie", "zombie#main"),
             ("zombie_baby", "zombie_baby#main"),

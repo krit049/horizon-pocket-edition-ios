@@ -1097,7 +1097,8 @@ impl Game<'_> {
         if let Some(r) = self.renderer.as_mut() {
             r.gamma = s.gamma;
             r.improved_transparency = s.improved_transparency;
-            r.set_present_mode(s.vsync, s.horizon.present_mode);
+            let (vsync, mode) = s.horizon.presentation(s.vsync);
+            r.set_present_mode(vsync, mode);
             r.animated_textures = s.horizon.animated_textures;
             r.screenshot_quality = s.horizon.screenshot_quality;
             r.set_mipmap_levels(s.mipmap_levels.max(0) as u32);

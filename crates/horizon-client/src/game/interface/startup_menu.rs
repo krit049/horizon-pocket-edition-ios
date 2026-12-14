@@ -729,7 +729,8 @@ impl Loading {
     pub(super) fn apply_menu_settings(&mut self) {
         if let Some(renderer) = &mut self.renderer {
             renderer.gamma = self.settings.gamma;
-            renderer.set_present_mode(self.settings.vsync, self.settings.horizon.present_mode);
+            let (vsync, mode) = self.settings.horizon.presentation(self.settings.vsync);
+            renderer.set_present_mode(vsync, mode);
         }
 
         super::narrator::sync(&self.settings);

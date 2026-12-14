@@ -27,7 +27,13 @@ pub enum Compat {
 /// they go in the game's folder in its shared storage (`datapacks` for data packs).
 fn drop_info(data: bool) -> Text {
     if cfg!(target_os = "ios") {
-        // The Files app shows the game folder as "Horizon PE" (On My iPhone).
+        if crate::lang::code() == "vi_vn" {
+            return Text::literal(if data {
+                "Trong Tệp: gói dữ liệu vào datapacks, mod vào horizon-mods"
+            } else {
+                "Trong Tệp: chép gói vào thư mục resourcepacks"
+            });
+        }
         Text::literal(if data {
             "Put data packs in Horizon PE/datapacks, mods in Horizon PE/horizon-mods (Files app)"
         } else {

@@ -73,7 +73,7 @@ pub(super) fn build_renderer(
         pack,
         gui,
         filtering,
-        (vsync, settings.present_mode),
+        settings.presentation(vsync),
     )?;
     Ok(renderer)
 }

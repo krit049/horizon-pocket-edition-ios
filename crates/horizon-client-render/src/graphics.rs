@@ -933,6 +933,15 @@ pub fn lod_distance_capped(distance: u32, info: &wgpu::AdapterInfo, far_detail: 
     }
 }
 impl Graphics {
+    /// Keep the saved VSync preference intact when uncapping the renderer.
+    pub fn presentation(&self, vsync: bool) -> (bool, PresentMode) {
+        if self.unlock_fps {
+            (false, PresentMode::Auto)
+        } else {
+            (vsync, self.present_mode)
+        }
+    }
+
     /// `lod_distance` as far terrain uses it on this adapter.
     pub fn lod_distance_on(&self, info: &wgpu::AdapterInfo) -> u32 {
         lod_distance_capped(self.lod_distance, info, self.far_detail)
@@ -2031,6 +2040,18 @@ mod tests {
         assert!(g.settle_failed_start("Vulkan 10de:2684 GPU; NVIDIA; 582.02"));
         assert_eq!((g.hdr, g.hdr_failed_start), (HdrMode::On, None));
         assert!(!Graphics::default().hdr_held(held));
+    }
+
+    #[test]
+    fn unlock_preserves_the_selected_present_mode() {
+        let mut graphics = Graphics {
+            unlock_fps: true,
+            present_mode: PresentMode::Fifo,
+            ..Graphics::default()
+        };
+        assert_eq!(graphics.presentation(true), (false, PresentMode::Auto));
+        graphics.unlock_fps = false;
+        assert_eq!(graphics.presentation(true), (true, PresentMode::Fifo));
     }
 
     #[test]

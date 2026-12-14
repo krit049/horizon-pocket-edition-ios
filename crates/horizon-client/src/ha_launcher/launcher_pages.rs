@@ -331,6 +331,8 @@ pub(super) enum Action {
     CycleMaxFps,
     CycleGraphicsPreset,
     ToggleVsync,
+    ToggleUnlockFps,
+    ToggleVietnamese,
     ToggleSmoothLighting,
     CycleClouds,
     ToggleMenuBlur,
@@ -3793,52 +3795,64 @@ impl Launcher {
         slide_y: f32,
         ime_top_dp: Option<f32>,
     ) {
+        let game_home = self.catalog.config.game_home(&self.home);
+        let opts =
+            crate::ha_launcher::client::settings::Settings::load(&game_home.join("options.txt"));
+        let vi = opts.language == "vi_vn";
         let cat = self.catalog.settings_category;
         if cat == SettingsCategory::Overview {
+            button(
+                ui,
+                &mut self.targets,
+                [content_x + content_w - 126.0, 58.0 + slide_y, 126.0, 32.0],
+                if vi { "English" } else { "Tiếng Việt" },
+                Action::ToggleVietnamese,
+                false,
+            );
             ui.text(
                 Face::SemiBold,
                 20.0,
                 content_x,
                 62.0 + slide_y,
                 my3_text(),
-                "Settings",
+                if vi { "Cài đặt" } else { "Settings" },
             );
 
             let cards: [(Icon, &str, &str, Action); 6] = [
                 (
                     Icon::Monitor,
-                    "Video Settings",
-                    "Rendering, resolution and performance",
+                    if vi { "Hình ảnh" } else { "Video Settings" },
+                    if vi { "Đồ họa, độ phân giải và hiệu năng" } else { "Rendering, resolution and performance" },
                     Action::SettingsCat(SettingsCategory::Video),
                 ),
                 (
                     Icon::Gear,
-                    "Launcher Settings",
-                    "Theme customization, profiles, DPI scale & preferences",
+                    if vi { "Trình khởi chạy" } else { "Launcher Settings" },
+                    if vi { "Giao diện, hồ sơ và tỉ lệ hiển thị" } else { "Theme customization, profiles, DPI scale & preferences" },
                     Action::SettingsCat(SettingsCategory::Launcher),
                 ),
                 (
                     Icon::Gamepad,
-                    "Controls",
-                    "HUD touch layout, buttons, sensitivity and profiles",
+                    if vi { "Điều khiển" } else { "Controls" },
+                    if vi { "Chuột, nút cảm ứng và độ nhạy" } else { "HUD touch layout, buttons, sensitivity and profiles" },
                     Action::SettingsCat(SettingsCategory::Controls),
                 ),
                 (
                     Icon::Flask,
-                    "Experimental Stuff",
-                    "Unstable features. We put the weird shit here.",
+                    if vi { "Thử nghiệm" } else { "Experimental Stuff" },
+                    if vi { "Các tính năng chưa ổn định" } else { "Unstable features. We put the weird shit here." },
                     Action::SettingsCat(SettingsCategory::Experimental),
                 ),
                 (
                     Icon::Terminal,
-                    "Diagnostics",
-                    "Logs, device info and troubleshooting",
+                    if vi { "Chẩn đoán" } else { "Diagnostics" },
+                    if vi { "Nhật ký và thông tin thiết bị" } else { "Logs, device info and troubleshooting" },
                     Action::SettingsCat(SettingsCategory::Diagnostics),
                 ),
                 (
                     Icon::MicrosoftGrid,
-                    "Account",
-                    "Microsoft and Xbox sign-in",
+                    if vi { "Tài khoản" } else { "Account" },
+                    if vi { "Đăng nhập Microsoft và Xbox" } else { "Microsoft and Xbox sign-in" },
                     Action::Account,
                 ),
             ];
@@ -3921,7 +3935,7 @@ impl Launcher {
             ui,
             &mut self.targets,
             [content_x, header_y, 88.0, 32.0],
-            "← Back",
+            if vi { "← Về" } else { "← Back" },
             Action::SettingsCat(back_cat),
             false,
         );
@@ -3945,9 +3959,6 @@ impl Launcher {
         let card_h = 58.0;
         let step_y = 66.0;
 
-        let game_home = self.catalog.config.game_home(&self.home);
-        let opts =
-            crate::ha_launcher::client::settings::Settings::load(&game_home.join("options.txt"));
         let touch_cfg = crate::ha_launcher::client::touch::Settings::load_from(
             &game_home.join("horizon-touch.json"),
         );
@@ -3989,6 +4000,11 @@ impl Launcher {
                         "DISPLAY, RESOLUTION & RENDERER PIPELINE",
                         "Hardware GPU backend, 3D resolution scale, refresh rate & display geometry",
                         SettingControl::SectionHeader(c.renderer.label(), Icon::Monitor),
+                    ),
+                    (
+                        if vi { "Mở khóa FPS" } else { "Unlock FPS" },
+                        if vi { "Bỏ giới hạn FPS và VSync nếu thiết bị hỗ trợ" } else { "Remove the frame cap and request VSync off where supported" },
+                        SettingControl::Toggle(opts.horizon.unlock_fps, Action::ToggleUnlockFps),
                     ),
                     (
                         "Rendering backend (Vulkan / GLES)",
@@ -4087,7 +4103,7 @@ impl Launcher {
                     ),
                 ];
                 let values = display_settings::values(&opts);
-                rows.splice(5..5, display_settings::rows(&opts, &values));
+                rows.splice(6..6, display_settings::rows(&opts, &values));
                 let max_scroll =
                     (rows.len() as f32 * step_y + extra_ime - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
@@ -4885,7 +4901,42 @@ impl Launcher {
                 let invert_y_active = opts.invert_y || touch_cfg.invert_y;
                 let sprint_latch_active = opts.toggle_sprint || touch_cfg.sprint_toggle;
 
-                let rows: [(&str, &str, SettingControl<'_>); 27] = [
+                let speed = touch_cfg.virtual_mouse_sensitivity;
+                let speed_label = format!("{:.0}%", speed * 100.0);
+                let rows: [(&str, &str, SettingControl<'_>); 29] = [
+                    (
+                        if vi { "TÙY CHỈNH CHUỘT" } else { "CUSTOM MOUSE" },
+                        if vi { "Con trỏ trong menu" } else { "Menu pointer" },
+                        SettingControl::SectionHeader(if vi { "CHUỘT" } else { "MOUSE" }, Icon::Gamepad),
+                    ),
+                    (
+                        if vi { "Tốc độ chuột ảo" } else { "Virtual Mouse Speed" },
+                        if vi { "Điều chỉnh tốc độ di chuyển con trỏ" } else { "Adjust pointer speed" },
+                        SettingControl::Slider {
+                            value_label: &speed_label,
+                            fraction: (speed - 0.25) / 2.75,
+                            minus_action: Action::VirtualMouseSpeedDelta(-0.05),
+                            plus_action: Action::VirtualMouseSpeedDelta(0.05),
+                        },
+                    ),
+                    (
+                        if vi { "Bật chuột ảo" } else { "Virtual Mouse" },
+                        if vi { "Hiện con trỏ trong menu" } else { "Enable virtual mouse pointer in menus" },
+                        SettingControl::Toggle(
+                            touch_cfg.virtual_mouse_enabled,
+                            Action::ToggleVirtualMouseEnabled,
+                        ),
+                    ),
+                    (
+                        if vi { "Kích thước con trỏ" } else { "Virtual Cursor Scale" },
+                        if vi { "Phóng to hoặc thu nhỏ con trỏ" } else { "Adjust pointer size in menus" },
+                        SettingControl::Slider {
+                            value_label: &ptr_size,
+                            fraction: ptr_size_frac,
+                            minus_action: Action::PointerSizeDelta(-0.10),
+                            plus_action: Action::PointerSizeDelta(0.10),
+                        },
+                    ),
                     (
                         "LAYOUT EDITOR & PRESET PROFILES",
                         "Visual HUD canvas editor, multi-profile switcher, duplication & JSON export",
@@ -5049,24 +5100,6 @@ impl Launcher {
                         "VIRTUAL MOUSE & GYROSCOPE MOTION",
                         "Windows 11 menu cursor scaling and motion-assisted gyroscope aiming",
                         SettingControl::SectionHeader("POINTER & GYRO", Icon::Play),
-                    ),
-                    (
-                        "Authoritative Virtual Mouse",
-                        "Enable virtual mouse pointer in menus and on-demand in GoyControl",
-                        SettingControl::Toggle(
-                            touch_cfg.virtual_mouse_enabled,
-                            Action::ToggleVirtualMouseEnabled,
-                        ),
-                    ),
-                    (
-                        "Virtual Cursor Scale",
-                        "Adjust size of the Windows 11 virtual mouse arrow in menus",
-                        SettingControl::Slider {
-                            value_label: &ptr_size,
-                            fraction: ptr_size_frac,
-                            minus_action: Action::PointerSizeDelta(-0.10),
-                            plus_action: Action::PointerSizeDelta(0.10),
-                        },
                     ),
                     (
                         "Gyroscope Aiming",
@@ -5607,6 +5640,17 @@ impl Launcher {
                         _ => "fast".into(),
                     };
                 });
+            }
+            Some(Action::ToggleVietnamese) => {
+                self.modify_game_settings(|s| {
+                    s.language = if s.language == "vi_vn" { "en_us" } else { "vi_vn" }.into();
+                });
+            }
+            Some(Action::ToggleUnlockFps) => {
+                let home = self.catalog.config.game_home(&self.home);
+                let mut graphics = crate::ha_launcher::client::graphics::Graphics::load(&home);
+                graphics.unlock_fps = !graphics.unlock_fps;
+                graphics.save(&home);
             }
             Some(Action::ToggleVsync) => {
                 self.modify_game_settings(|s| s.vsync = !s.vsync);
@@ -6974,6 +7018,11 @@ impl Launcher {
             Action::ButtonScaleDelta(_) => {
                 let v = ((0.60 + t * 1.00) * 100.0).round() / 100.0;
                 self.modify_touch_settings(|ts| ts.button_scale = v.clamp(0.60, 1.60));
+            }
+            Action::VirtualMouseSpeedDelta(_) => {
+                self.modify_touch_settings(|ts| {
+                    ts.virtual_mouse_sensitivity = (0.25 + t * 2.75).clamp(0.25, 3.0);
+                });
             }
             Action::PointerSizeDelta(_) => {
                 let v = ((0.50 + t * 1.50) * 100.0).round() / 100.0;

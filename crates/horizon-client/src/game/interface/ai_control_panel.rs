@@ -154,6 +154,7 @@ impl Game<'_> {
         }
 
         self.sync_ai_panel_runtime();
+        let vi = horizon_client::lang::code() == "vi_vn";
 
         let (px, py, pw, ph) = Self::ai_panel_rect(batch);
         let panel_h = if self.ai_panel.collapsed { 44.0 } else { ph };
@@ -163,7 +164,7 @@ impl Game<'_> {
         // Title row
         batch.text(
             &self.gui.atlas,
-            "AI Control",
+            if vi { "Điều khiển AI" } else { "AI Control" },
             px + PAD,
             py + 6.0,
             0xFFFFFFFF,
@@ -220,7 +221,7 @@ impl Game<'_> {
 
         // Goal input label + box
         let gy = py + 40.0;
-        batch.text(&self.gui.atlas, "Goal:", px + PAD, gy, 0xFFA0A0A0, true);
+        batch.text(&self.gui.atlas, if vi { "Mục tiêu:" } else { "Goal:" }, px + PAD, gy, 0xFFA0A0A0, true);
         let gx = px + PAD + 34.0;
         let gw = pw - PAD * 2.0 - 34.0;
         let goal_bg = if self.ai_panel.focus_goal {
@@ -230,7 +231,7 @@ impl Game<'_> {
         };
         batch.fill(&self.gui.atlas, gx, gy - 2.0, gw, 16.0, goal_bg);
         let goal_text = if self.ai_panel.goal.is_empty() && !self.ai_panel.focus_goal {
-            "Tell the AI what to do..."
+            if vi { "Yêu cầu AI làm gì..." } else { "Tell the AI what to do..." }
         } else {
             &self.ai_panel.goal
         };
@@ -288,7 +289,7 @@ impl Game<'_> {
             by2,
             bw2,
             BTN_H,
-            "Start",
+            if vi { "Bắt đầu" } else { "Start" },
             rgba(50, 100, 50, 230),
         );
         draw_panel_button(
@@ -298,7 +299,7 @@ impl Game<'_> {
             by2,
             bw2,
             BTN_H,
-            "STOP",
+            if vi { "DỪNG" } else { "STOP" },
             rgba(160, 40, 40, 240),
         );
         draw_panel_button(
@@ -308,7 +309,7 @@ impl Game<'_> {
             by2,
             70.0,
             BTN_H,
-            "Run JSON",
+            if vi { "Chạy JSON" } else { "Run JSON" },
             rgba(70, 70, 110, 230),
         );
         draw_panel_button(
@@ -318,13 +319,13 @@ impl Game<'_> {
             by2,
             64.0,
             BTN_H,
-            "Settings",
+            if vi { "Cài đặt" } else { "Settings" },
             rgba(70, 70, 70, 230),
         );
 
         // Log
         let ly = by2 + 30.0;
-        batch.text(&self.gui.atlas, "Log:", px + PAD, ly, 0xFFA0A0A0, true);
+        batch.text(&self.gui.atlas, if vi { "Nhật ký:" } else { "Log:" }, px + PAD, ly, 0xFFA0A0A0, true);
         let log_y = ly + 12.0;
         let max_lines = ((panel_h - (log_y - py) - 6.0) / 10.0).floor().max(1.0) as usize;
         let lines: Vec<&str> = self.ai_panel.log.lines().rev().take(max_lines).collect();

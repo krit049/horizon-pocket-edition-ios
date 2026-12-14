@@ -327,20 +327,11 @@ impl Game<'_> {
         self.jetsam.level = want;
         self.jetsam.last_step = Some(now);
         self.apply_settings();
-        let said = match shed.as_deref() {
-            Some(what) => horizon_client::lang::tr(
-                "Low memory: shed %s. Raise it back in Video Settings when the device is calm.",
-                &[&what],
-            ),
-            None => horizon_client::lang::get(
-                "Low memory: nothing left to shed. Lower the view distance yourself.",
-            ),
-        };
         log::warn!(
             "Horizon: shed for memory: {}",
             shed.as_deref().unwrap_or("nothing left")
         );
-        self.system_message(horizon_client::text::Text::literal(said));
+
     }
 
     /// The system warned that memory runs short (the app already gave the free pages back):
@@ -364,11 +355,7 @@ impl Game<'_> {
             self.jetsam.level = self.jetsam.level.max(1);
             self.jetsam.last_step = Some(std::time::Instant::now());
             self.apply_settings();
-            let said = horizon_client::lang::tr(
-                "Low memory: shed %s. Raise it back in Video Settings when the device is calm.",
-                &[&what.as_str()],
-            );
-            self.system_message(horizon_client::text::Text::literal(said));
+            log::warn!("Horizon: shed for memory: {what}");
         }
     }
 }

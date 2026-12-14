@@ -1,4 +1,6 @@
 {
+  "Catalog": "Catalog",
+  "Open Folder": "Open Folder",
   "horizon.no_resources.title": "No prepared game files",
   "horizon.no_resources.prepare": "Prepare them with horizon-prepare --prepare, or pass --resources <folder>.",
   "horizon.no_resources.looked_in": "No prepared game files in %s",
