@@ -6632,6 +6632,18 @@ impl Game<'_> {
         }
         (skin, slim)
     }
+    /// Horizon PE: the skin a player's face shows on the locator bar: theirs once it is drawn,
+    /// else the default skin for their UUID.
+    pub(in crate::game) fn locator_face(&self, uuid: u128) -> String {
+        match self.remote.as_ref().and_then(|r| r.skins.get(&uuid)) {
+            Some(skin)
+                if self.skin_slots.contains(skin) && self.gui.atlas.sprites.contains_key(skin) =>
+            {
+                skin.clone()
+            }
+            _ => horizon_client::tab_list::default_skin(uuid).to_owned(),
+        }
+    }
     /// `drawn_skin` for a face in the player list or spectator menu.
     pub(super) fn face_skin(&mut self, uuid: u128, skin: &str) -> String {
         self.drawn_skin(uuid, (skin.to_owned(), false)).0
