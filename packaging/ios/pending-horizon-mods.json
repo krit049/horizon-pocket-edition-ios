@@ -1,0 +1,2637 @@
+{
+ "upstream": "horizon-rust/horizon-mods",
+ "revision": "49d28dee0623f5c4fe88ff994ae90bc5d9b48c67",
+ "pending_archive_inspection": [
+  {
+   "id": "allthearcanistgear",
+   "kind": "native-mod",
+   "name": "All The Arcanist Gear",
+   "summary": "A Horizon port of allthearcanistgear.",
+   "description": "A port of [allthearcanistgear](https://github.com/Jarva/All-The-Arcanist-Gear) by Jarva.\n\nA first port of All The Arcanist Gear for Horizon 26.3. The jar declared required Curios and Ars Nouveau parents, so the artefact corrected the ledger's `core` label to add-on; only the armour-protection family binds to surfaces the pin actually stamps. Proved in game by a ten-block fall hurting bare feet but leaving health full with the worn boots, the robes cancelling fire, higher tiers cancelling dragon breath and wither, and levitation cleared by the unobtainium set, with controls and an inverted self-test ending exit one. Perks, spell books, the enchanting apparatus and client renderers are blocked at this pin with grep evidence; the LGPL text and Jarva credit travel with the package.\n",
+   "authors": [
+    "Jarva, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "LGPL-3.0-or-later",
+   "source": "https://github.com/AdLf0208/allthearcanistgear",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.3",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "allthearcanistgear.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/allthearcanistgear-0.1.3/allthearcanistgear.hmod",
+      "size": 52772,
+      "sha256": "bf8150a556908904c0291248fce189645d25b130e8c00d15839783a1f914fd49"
+     },
+     "changelog": "AllTheArcanistGear 0.1.3 air refill wired and proven in game: probe found the write surface at pin (entity_is_under_water, entity_air_supply, entity_max_air_supply, entity_set_air_supply in host/entities.rs; ctl state has no air field and no ctl air command exists, but /data get entity @s Air via ctl command is a working parsed oracle). Red first: in-game on unwired 0.1.2 bare submerged air 210, hat 148, FAIL EXIT:1; unit 8xE0425 exit 101. Wiring glue only (air_refill_target + player_tick_post in lib.rs) feeding unchanged runtime breathe_decision; runtime.rs byte-identical to 0.1.2; deviations 1 and 4 closed. Ladder scoped slot steps: 13 unit passed, fmt/clippy clean, package built twice byte-identical, check/fits/verify 1/1 green, launcher native-11cd443 green. Proved in game parsed air via /data get: LEG=air bare 210 to hat 300 PASS EXIT:0; MODE=kineticoff bare 211 to hat 155 PASS EXIT:0; SELFTEST=air FAIL EXIT:1 (expected 299 got 300); default/kineticoff/defence PASS EXIT:0, selftest legs FAIL EXIT:1. No vision claim (headless). Gates: check-slice exit 0, e2e logs 13/13 exit 0, skills PASS.\n"
+    }
+   ],
+   "downloads": 15,
+   "screenshots": []
+  },
+  {
+   "id": "appleskin_plus",
+   "kind": "mod",
+   "name": "AppleSkin +",
+   "summary": "The full AppleSkin HUD: saturation, exhaustion, held-food preview, estimated health, tooltips, F3.",
+   "description": "AppleSkin + is the complete AppleSkin experience for Horizon: the food numbers vanilla keeps hidden, drawn on the HUD and in tooltips.\n\nVanilla shows twenty hunger points and says nothing about saturation, exhaustion, the food in your hand or what it will do for your health. This port follows AppleSkin's own logic for all of it. The registry already lists `appleskin_hzn`, which draws the saturation overlay and the food values in tooltips; this port goes further: the exhaustion underlay, the held-food preview with its estimated health, the F3 entry, the original's ten settings with their tooltips and translated labels, and an optional channel that carries the server's own numbers.\n\n- Saturation over the hunger bar, half an icon per point, filling right to left as the hunger icons do.\n- Exhaustion as the original's dithered underlay behind the hunger bar.\n- What the food in your hand (the off hand when the main hand holds nothing edible) would restore: hunger, saturation and the estimated health, flashing as in the original and shaking with vanilla's animation.\n- Food tooltips: hunger, saturation and the effect, with the atlas icons, always or with SHIFT held.\n- An F3 entry with hunger, saturation and exhaustion.\n- Estimated health follows the world's rules and the difficulty when the server sends them.\n- Ten settings with the original's names and defaults: food values in tooltips, the same always, saturation overlay, hunger restored from held food, the same for the off hand, exhaustion underlay, estimated health, vanilla animations, F3 info, and the flashing icons' maximum alpha. Each one has its tooltip and its translated label.\n- Twenty-two languages ship in the package.\n\nMultiplayer: an optional payload channel (`appleskin:food_sync`) brings the server's exhaustion, saturation and the two rules the estimate needs. Without it, exhaustion shows only where the client knows the value, and food a server has customised shows the default values. Some servers may disallow HUD mods, and this mod may trigger their anticheat: check the server's rules before you play in multiplayer.\n\nThe package is WebAssembly: drop the `.hmod` into the mods folder, with no native-code approval and no recompilation.\n\nAn unofficial port, not affiliated with squeek502. Original: https://github.com/squeek502/AppleSkin (The Unlicense). The port is released under The Unlicense too, keeps the original's `icons.png` artwork, and credits the original in `NOTICE.md`.\n",
+   "authors": [
+    "squeek502",
+    "Xileon-exe"
+   ],
+   "owners": [
+    "Xileon-exe"
+   ],
+   "license": "Unlicense",
+   "source": "https://github.com/Xileon-exe/appleskin_horizon",
+   "icon": null,
+   "categories": [
+    "food",
+    "utility"
+   ],
+   "tags": [
+    "hud",
+    "food",
+    "saturation",
+    "exhaustion",
+    "hunger",
+    "tooltip",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "1.1.0",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "appleskin_plus.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/appleskin_plus-1.1.0/appleskin_plus.hmod",
+      "size": 2977073,
+      "sha256": "e7b1b28da5f2fe8f09960ae85cbbc22593550fc5e75dc0f97531c7cc1f727705"
+     },
+     "changelog": "First published Horizon version: saturation and exhaustion on the hunger bar, the held-food preview with estimated health, food values in tooltips, the F3 screen, server synchronisation and the original's ten settings."
+    }
+   ],
+   "downloads": 1451,
+   "screenshots": []
+  },
+  {
+   "id": "ars_nouveau",
+   "kind": "native-mod",
+   "name": "Ars Nouveau",
+   "summary": "A Horizon port of ars_nouveau.",
+   "description": "A port of [ars_nouveau](https://github.com/baileyholl/Ars-Nouveau).\n\nArs Nouveau 0.2.0 migration slice (first native .hmod publication): licence dispatch-gate exit 0 assets-ARR only code LGPL-3.0-only (2026-11-21 split supersedes old rank-4 wording recorded in notes + LICENSE-NOTICE). Every asset regenerated by tools/gen_assets.py: jar-derived asset bytes 0 (49 files / 8416 B hash-matched against all 10289 jar entries: 0 matches provenance.log), --check green reproducible. Migration retired .hnmod @1d63e0a to flat native .hmod @11cd443 v0.2.0 from template-native-v2; retired surface removed (mixins/ content/ .hnmod rust-toolchain.toml compatibility.json old tools/horizon.py package.py assemble_content.py tools/audit/ PLAN.md). src/runtime.rs carried unchanged (sha 8a0f6a17 packed==tree); slice-1 rules intact (crop 20 sphere 15 push 100t Manhattan5 link20000 jar10000 fill cap11 cost25 jars Manhattan10 harm5.0 reach8). New glue lib.rs: 3 BE Parts crop scan jar enumeration via block_entities cross-BE data/merge_data set_block_property fill entities_in+living health hurt cast. Gate first logged all core surfaces FOUND at 11cd443 no blocked symbol for loop. Defect found+fixed in game: slice-1 recipes used dead 1.21.1 item-object dialect (26 invalid-ingredient errors) generator now emits 26.3 string ingredients. Ladder forwarded first BUILD_LOCAL unset per step: test forwarded 18 passed lint/clippy forwarded fixed 1 error rerun 0 warnings fmt forwarded diffs applied forwarded re-check clean; build first forwarded failed remote SDK 404 exact step logged scoped-local then, after SDK sync forwarded builds succeed final bytes forwarded x2 identical; check forwarded PASS fits forwarded FAILED exact step logged scoped-local channel env Made for 11cd443 exit0; verify-package 1/1 launcher built. Proved in game final bytes: default PASS EXIT:0 incl CONTROL=1 unmodded leg — A 81 crops to jar source4860 fill5 exact (3x1620 cycles); B 20 blocks away inert 0/0/fill0; C jar exactly25 casts1 spent25 jar to0 golem health100.0 to95.0; D empty jar inert pig untouched; E crop-fed loop casts11x pig killed; F all 3 recipes craft real table controls empty zero rejected ingredients. SELFTEST FAIL EXIT:1. Gates check-slice exit0 e2e logs5/5 exit0 skills PASS.\n",
+   "authors": [
+    "AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "LGPL-3.0-only",
+   "source": "https://github.com/AdLf0208/ars_nouveau",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.2.3",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "ars_nouveau.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/ars_nouveau-0.2.3/ars_nouveau.hmod",
+      "size": 80962,
+      "sha256": "beea55f0c824e96b34c0dd68e3473bbbbcdc96e8028e524c46778da9a7387128"
+     },
+     "changelog": "ArsNouveau 0.2.3 alchemical sourcelink + potion jar (slice 4): gate verdict first logged gate-alchemical.log upstream AlchemicalSourcelinkTile.java:22-55 @d2d1401c - brief premise corrected from artefact (slices 2-4 pattern): NO dropped-item intake, super push 100t first then every 20 ticks drain 100 from first PotionJarTile within Manhattan1 of below-cell holding >=100, value 75 + per-effect duration/50 + amplifier*250 + 150, distinct>1 multiplies by 2.1^distinct (int cast). PotionJarTile.java:81-110,151-157 capacity10000 canAccept (not water/mundane; empty or matching contents fitting), add +100/bottle, remove clears at 0. PotionJar.java:82-90 fill branch. Pin surfaces FOUND: BE scan below + cross-BE data/merge, BlockPart use_item_on with PlayerHand transaction (creative branch via has_infinite_materials), custom_effects read as raw Tag from minecraft:potion_contents patch or item default. blocked(Host::potion_effects) for registered-potion expansion (no such symbol in pin surface; brewed potions drain for 75 base only this slice, recorded gap no invented table). blocked(ars_nouveau:arcane_pedestal) unchanged (not applicable upstream here); blazing_log blocked unchanged. Empty-by-bottle/tipped-arrow/wand-lock not ported (gaps). TDD red first forwarded exit101 missing-symbol errors (sdk-test-red-alchemical.log) green forwarded 39 passed (was29) clippy forwarded 0 warnings fmt FMT-CLEAN after exact hunks applied + forwarded recheck exit0. Licence assets-ARR every new asset regenerated gen_assets.py 103 files 18454 B SHA256 every generated file vs all 10289 jar entries jar-derived asset bytes0 (provenance-alchemical.log) --check exit0. Package 80962 B beea55f0 112 entries built forwarded x2 byte-identical port root verify-package 1/1 check forwarded PASS fits forwarded 11cd443 made-for exit0 (sdk-check-alchemical.log) no scoped-local check/fits launcher game exit0 native-11cd443-a1494766bc60 mod0.2.3. Routing BUILD_LOCAL unset forwarded FIRST test/lint/fmt/build/check/fits all forwarded-pass; step e2e forwarded failed exact step EXIT:127 (remote runner missing tools/e2e.sh, forwarded-attempt-alchemical.log) scoped-local leased e2e step e2e only. Proved in game e2e-alchemical PASS EXIT:0 same run all prior legs A-L+F green (mycelial H exactly91, volcanic J exactly133, K/L inert, recipes 7/7 no rejected ingredient): M one custom strength potion (duration1200 amp0) bottle fills jar fill_amount100 effects1 (creative keeps bottle) drains to 0 linked jar 0->249 exactly (75+1200/50+150) parsed; N water potion refused fill0 jar0; O filled jar 2 blocks from below-cell fill stays100 jar0. SELFTEST=1 FAIL EXIT:1. Debugging honesty: first M run died at ctl interact rc1 (link occludes every jar face from raycast when jar in floor, kept as failing e2e-alchemical.log overwritten by final - probes kept probe-alchemical1.log/probe-alchemical2.log: raised station jar at feet level west face reachable, fill100 drain249 per 100) then push-target capture by mycelial jar within Manhattan5 sorting first (station moved z=-8) then select grabbing N water bottle (helper clears potions); leg A gained state/info pair retry for push-cycle race (assertion unchanged). Gates check-slice exit0 e2e logs strict exit0 skills PASS pin named notes Skills line. Not published by this agent (0.2.2 just published PR #2065; publisher resolves the retained PR)."
+    }
+   ],
+   "downloads": 19,
+   "screenshots": []
+  },
+  {
+   "id": "betteradvancedtooltips",
+   "kind": "native-mod",
+   "name": "Better Advanced Tooltips",
+   "summary": "A Horizon port of betteradvancedtooltips.",
+   "description": "A port of [betteradvancedtooltips](https://github.com/latvian-dev/better-advanced-tooltips) by latvian-dev.\n\nA port of Better Advanced Tooltips for Horizon 26.3. The client gate passed with a readable oracle — tooltip lines, exact modifier keys, burn time and a parsed command reply — so the fuel and component families are proved in game: coal reports sixteen hundred ticks, eighty seconds and eight items, a diamond sword reports its custom-name component, and a non-fuel or unknown id emits nothing. Since 0.1.1 the item-tag family is also ported: the Shift tooltip and the /bat tags probe list sorted, deduplicated tags via Tags::item_tags, proved with oak_log/oak_planks per-item differentials and unknown-id silence. The font glyphs are render-only and not carried.\n",
+   "authors": [
+    "latvian-dev, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/betteradvancedtooltips",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.4",
+     "published": "2026-12-11",
+     "game": "26.3",
+     "file": {
+      "name": "betteradvancedtooltips.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/betteradvancedtooltips-0.1.4/betteradvancedtooltips.hmod",
+      "size": 18087,
+      "sha256": "3df2eb1b1852cff27a619eb25887c046d5fbb0010093341d8c5c8102605933a8"
+     },
+     "changelog": "Adds the prototype-component branch (upstream Shift+Alt semantics: every default component of the item the patch does not carry). Gate measured first at Horizon 11cd443: one-by-id item_default_component is present; direct per-item enumeration is absent as a live read; but the component-type registry listing is present via KeysHost::registry_entries(\"minecraft:data_component_type\") (122 entries in prepared 26.3), so the branch enumerates the listing and probes each id, with None staying silent — no hard-coded component probe list, per the standing rule. Patch filter follows upstream: patch keys with negation stripped plus minecraft:damage normalized out of the patch and read via damage_component. Expected rows were derived from prepared 26.3 items.json before playing: minecraft:stone carries 13 prototype components including max_stack_size=64 and rarity=common, and no max_damage. Proved in game on the exact bytes: /bat prototype minecraft:stone prints minecraft:max_stack_size=64 and minecraft:rarity=common with no max_damage row; /bat prototypepatch drops the =64 row while other defaults still print; entity-absence legs stay green; fuel, components and item/block/fluid tag legs green in the same run; unmodded control refuses /bat prototype; SELFTEST ends FAIL/EXIT:1. Ladder: 20 unit tests pass (red-first), clippy/fmt clean, check + fits green, package built twice byte-identical, VALIDATION.md section added. Note: with --locked the forwarded remote test run exits 101 (no synced lockfile); without it passes, as logged."
+    }
+   ],
+   "downloads": 38,
+   "screenshots": []
+  },
+  {
+   "id": "bobby_horizon",
+   "kind": "native-mod",
+   "name": "Bobby Horizon",
+   "summary": "Keeps the chunks you have seen on a server and shows them as real chunks past the server's view distance.",
+   "description": "Many servers send only a few chunks around you. **Bobby Horizon** saves the chunks a server sends on your computer, and shows the saved copy when you come near again, until the server sends the real one. Far terrain stays visible as real blocks, even on servers with a short view distance.\n\n- **Real chunks**: blocks, biomes, light, and block entities (chests, signs, beds, banners).\n- **Per server and world**: the cache is kept by server address, dimension and world seed, so the worlds behind one proxy never mix.\n- **The server always wins**: a saved chunk is replaced as soon as the server sends the real one.\n- **Light**: a few chunks load per frame, closest first; about 7 KiB per chunk on disk, in zlib-compressed region files.\n- **Settings** (Options > Mods > Bobby Horizon): turn it on (it starts **off**), the distance (2 to 64 chunks, 32 by default, never past your render distance), and deleting chunks not seen for a number of days.\n\nWorks next to Horizon's own Far terrain: Bobby Horizon shows real chunks within your render distance; Far terrain draws its simplified terrain beyond it.\n\n**Multiplayer.** It only shows what a server already sent you, but some servers forbid mods that keep or extend the terrain you see, and an anticheat may flag them. Check the server's rules before you play with it.\n\n**What it does and doesn't do.** It runs on the client only and sends nothing to any server or anywhere else. It reads the chunks your client already received, and writes them only under `horizon-mod-data/bobby_horizon/` in your game folder (delete that folder to clear the cache). It opens no network connections, starts no programs and reads no other files. It doesn't show anything the server hasn't sent you before.\n\nNative source mod: install it, then build it from the launcher's Mods page and confirm the native-code warning. Each version is pinned to one Horizon Nightly, named in its changelog.\n\nInspired by [Bobby](https://github.com/Johni0702/bobby) by Johni0702; a clean Rust reimplementation that shares no code with it. LGPL-3.0-or-later, like Bobby.",
+   "authors": [
+    "zClut"
+   ],
+   "owners": [
+    "zclut"
+   ],
+   "license": "LGPL-3.0-or-later",
+   "source": "https://github.com/zclut/bobby-horizon",
+   "icon": null,
+   "categories": [
+    "optimization",
+    "utility"
+   ],
+   "tags": [
+    "chunks",
+    "cache",
+    "client-side",
+    "view-distance",
+    "bobby"
+   ],
+   "versions": [
+    {
+     "version": "0.1.1",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "bobby_horizon-0.1.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/bobby_horizon-0.1.1/bobby_horizon-0.1.1.hmod",
+      "size": 39503,
+      "sha256": "3555539b4f4beb80ef941c573449464dce73520c237f9898868ecfd7436810f3"
+     },
+     "changelog": "First release, off by default: turn it on in Options > Mods > Bobby Horizon after checking the server's rules. Pinned to Nightly 2026-11-22 (f1bb66f) and Horizon Mixins e59da90; native build proof in docs/VALIDATION.md."
+    }
+   ],
+   "downloads": 130,
+   "screenshots": []
+  },
+  {
+   "id": "calc_is_short_for_calculator",
+   "kind": "native-mod",
+   "name": "Calc Is Short For Calculator",
+   "summary": "Chat calculator with Minecraft shortcuts, crafting plans, a material tracker on the HUD and a memory of your containers.",
+   "description": "A calculator in the chat with Minecraft shortcuts: `/calc 2*sb+5`, or just `=2*sb+5`, which is answered on your side and never sent (off by default; turn it on in the mod's settings).\n\n- Math with `stack`, `sb`, `dub`, `ans`, your own variables and functions; green results copy on click.\n- Stacks and shulker boxes, portal coordinates, distances, farm rates, item sorters, comparator signals, redstone timing, piglin bartering.\n- Crafting plans with the crafting table, furnace and stonecutter, counting what you carry (shulker boxes and bundles included).\n- A tracker on the HUD for several goals, with saved projects.\n- Remembers what you saw in containers you opened (on your computer only): `/calc find <item>`.\n- Optional, unbound keys to plan or track the item under the cursor.\n\n**Multiplayer:** client side only. The HUD, the container memory and the `=` shortcut send nothing to the server; `/calc share` sends your last result to chat when you run it. Some servers may disallow helper mods, so check a server's rules first. The `=` shortcut (off by default), the HUD and the container memory each have a switch in the mod's settings.\n\nThe features and command names follow [CalcMod](https://modrinth.com/plugin/calcmod) by js802025 (MIT); none of its code is used. No game data is part of the package: recipes and the barter loot table are read from your own game while you play. The icon is Ionicons' `calculator-outline` (MIT).\n\n**Pinned to `f1bb66f`**, a Horizon build with a published signed SDK (`sdk-f1bb66f`).\n",
+   "authors": [
+    "ZiQu-dev"
+   ],
+   "owners": [
+    "ZiQu-dev"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/ZiQu-dev/horizon-calculator",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "calculator",
+    "crafting",
+    "hud",
+    "quality-of-life"
+   ],
+   "versions": [
+    {
+     "version": "0.3.5",
+     "published": "2026-12-11",
+     "game": "26.3",
+     "file": {
+      "name": "calc_is_short_for_calculator-0.3.5.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/calc_is_short_for_calculator-0.3.5/calc_is_short_for_calculator-0.3.5.hmod",
+      "size": 132062,
+      "sha256": "93c40511654c27fa2c2199433f720b994b6802718754298dfa2b37e9ddc9c3af"
+     },
+     "changelog": "First registry version, also known as Calculator in earlier drafts. Pinned to f1bb66f353cf67f2aa4665293fc75c8d91186fc7, which has a published signed SDK."
+    }
+   ],
+   "downloads": 31,
+   "screenshots": []
+  },
+  {
+   "id": "chunkmap",
+   "kind": "mod",
+   "name": "Chunk Map",
+   "summary": "Minimap, full-screen world map with cave mode, waypoints with teleport, structure finder, and chunk claiming / force-loading.",
+   "description": "A map and chunk-management mod for Horizon.\n\n- Minimap (square or round, optionally rotating) with coordinates, biome, entity dots and a compass. Ctrl+M toggles it.\n- Full-screen map (M): drag to pan, wheel to zoom, chunk grid (G); explored areas are saved per world and dimension.\n- Every dimension, modded ones included. Xaero-style cave mode (V: off / auto / on); Page Up / Page Down pick the cave\n  height, Home follows you again. The Nether shows its floor, not the roof; the End's void is black.\n- Waypoints: create, rename, recolour, hide, beam on/off, delete; death points; in-world beams and labels.\n  With cheats on (or as an operator) teleport to any waypoint, across dimensions.\n- Explore area: loads and generates the area around the map view (up to 33 × 33 chunks, one at a time per player with a\n  cooldown) and marks structures (villages, temples, trial chambers…) with the game's own locate search. Generated\n  chunks stay in the save, as if you had walked there.\n- Claim chunks (C on the map) and force-load them (Shift+click). Quotas are per player: 500 claimed / 25 force-loaded\n  chunks each by default. Players change only their own claims; operators can manage everyone's. Force-loaded chunks\n  keep ticking while you are elsewhere and are kept after quitting and rejoining; an admin's /forceload is never removed.\n- Settings in `config/chunkmap-common.toml`. English and Simplified Chinese.\n\nInspired by FTB Chunks; an independent reimplementation for Horizon, sharing no code or assets with it, and not affiliated with FTB.\n",
+   "authors": [
+    "HerculeWu"
+   ],
+   "owners": [
+    "HerculeWu"
+   ],
+   "license": "CC-BY-NC-SA-4.0",
+   "source": "https://github.com/GearBox-MC/chunkmap",
+   "icon": null,
+   "categories": [
+    "utility",
+    "management"
+   ],
+   "tags": [
+    "minimap",
+    "worldmap",
+    "waypoints",
+    "chunk-loading",
+    "claims"
+   ],
+   "key": "RWRapkqQEYDU3Qu5u/gQXFBsuwySma44Vdip3KBIRhpd1ne9+VLbDEmO",
+   "versions": [
+    {
+     "version": "0.2.1",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "chunkmap-0.2.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/chunkmap-0.2.1/chunkmap-0.2.1.hmod",
+      "size": 3363084,
+      "sha256": "8669fce9856fbd98164b9adca622d4bf95fba82d5f50d975a74e2d48e16c74f8",
+      "signature": "untrusted comment: signature from rsign secret key\nRURapkqQEYDU3UNgmhK8J68ffwTReadx8RmajGM6mGtSktYPYPWfWUPrYmzD+g7BQEGin6T8xq7hFY+kcVvvkbZ7nHCiwsVRnA0=\ntrusted comment: timestamp:1797163004\tfile:chunkmap-0.2.1.hmod\tprehashed\n9uSX9F1RJLiYajRgWcnB2MsoOlyhdymBt96G9iA5nh8YxHLc4iyiNn5AwuFn7KWu/iBGyVZZK4qqHtbE7QhNCg==\n"
+     },
+     "changelog": "Rebuilt for Nightly 2026-12-06 · 11cd443: 0.2.0 no longer loads there (Backend::level_datapack_read changed). No change in behaviour."
+    }
+   ],
+   "downloads": 120,
+   "screenshots": []
+  },
+  {
+   "id": "cobblemon",
+   "kind": "native-mod",
+   "name": "Cobblemon",
+   "summary": "Pokémon in Minecraft: catch, battle, evolve and trade them. A native Rust port of Cobblemon 1.8.4.",
+   "description": "**Cobblemon 1.8.4, ported to Horizon as a native Rust mod.** Pokémon spawn in the world; you catch them with Poké Balls, keep a party and a PC, battle wild Pokémon, trainers and other players, and watch them evolve.\n\n- **Catch** with the full set of Poké Balls, crafted from Apricorns.\n- **Battle** with turn-based battles and the real move set.\n- **Grow** your Pokémon: levels, evolutions, natures, EVs and IVs, shinies.\n- **Build** with berries, Apricorn trees, fossils and revival machines, healing machines, PCs, cooking pots and more.\n\nNative source mod: install it on the launcher's Mods page, press Build there, and confirm the native-code warning. The launcher compiles it against the Horizon build it is pinned to, named in each version's changelog. It runs with your account's permissions.\n\n**Network:** the pause menu has a *Report bug* button. Only when the player presses *Send* does it upload the game log to mclo.gs (the launcher's own share-log path), and it opens this mod's GitHub issues page. Nothing is sent otherwise.\n\nPort of [Cobblemon](https://gitlab.com/cable-mc/cobblemon) by The Cobblemon Team. Code and data are under its MPL 2.0 licence. Cobblemon's models, textures, animations and sounds come from [cobblemon-assets](https://gitlab.com/cable-mc/cobblemon-assets) under [CC BY-NC 3.0](https://creativecommons.org/licenses/by-nc/3.0/); the package ships that licence with the credits and the list of changes (sounds re-encoded smaller, textures re-saved losslessly). Unofficial and non-commercial, not made or endorsed by The Cobblemon Team. Port by Jean Vitor and MNS Tech. 24 languages.",
+   "authors": [
+    "The Cobblemon Team",
+    "Jean Vitor",
+    "MNS Tech"
+   ],
+   "owners": [
+    "mnstechbr"
+   ],
+   "license": "MPL-2.0 AND CC-BY-NC-3.0",
+   "source": "https://github.com/mnstechbr/cobblemon-horizon",
+   "icon": null,
+   "categories": [
+    "adventure",
+    "mobs"
+   ],
+   "tags": [
+    "pokemon",
+    "cobblemon",
+    "creatures",
+    "battles",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "1.8.4-horizon.3",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "cobblemon.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/cobblemon-1.8.4-horizon.3/cobblemon.hmod",
+      "size": 63172162,
+      "sha256": "f51ee8a18e57329d44fc523d47238a2296f10621005a035fa5fcf8e7ed0db472"
+     },
+     "changelog": "First release on Horizon. Code under MPL 2.0, Cobblemon art under CC BY-NC 3.0 (LICENSE-ASSETS in the package). Self-contained: Cobblemon's sounds ship inside the package, nothing else is downloaded. Battle move animations and effects, safe Pokémon placement, Pokémon light. Pinned to Nightly 2026-12-06 (11cd443)."
+    }
+   ],
+   "downloads": 122,
+   "screenshots": []
+  },
+  {
+   "id": "craftorio_idols",
+   "kind": "mod",
+   "name": "Craftorio Idols",
+   "summary": "Stone idols that carry you across the world. Find them in villages and old ruins, learn them, charge them, and step from one to the next.",
+   "description": "**A new take on Waystones for Horizon.**\n\n  Idols are old stone statues spread all over the world. Some stand in the middle of a village, some hide in forgotten ruins in a forest or a desert, and a few wait deep\n  underground, in the dark of the caves.\n\n  Every idol has a name and a place of its own, like \"Old Mill\" or \"Snail's House\". Find one, right-click it to learn it, and it joins your list. From then on you can travel\n  to it from any other idol. The more you explore, the more places you can come back to.\n\n  Travel is not free: an idol needs fuel. Its glowing heart shows how much is left, and when it goes dark, the idol needs to be charged again. Whoever charges it pays for\n  everyone who travels from it.\n\n  **Features**\n\n  - **Find idols everywhere**: in villages, in old ruins in the wild, and deep in caves.\n  - **48 different looks**: each idol looks like its land. A mossy cow in the plains, a fox in the savanna, a frog in the swamp, piglins in the Nether, a creeper hidden\n  underground, and more.\n  - **Easy travel**: open the menu, pick a place from the list, and you're there. Your favourite idols are on top, then the nearest ones.\n  - **A glowing heart**: it shows how much fuel the idol has left. Charge it with emeralds, and anyone can use it.\n  - **Your own idols**: craft them, place them, give them a name.\n  - **Totem of Teleportation**: bind it to an idol, and it takes you back there from anywhere.\n  - **Safe**: explosions can't break an idol.",
+   "authors": [],
+   "owners": [
+    "serhiicherepanov"
+   ],
+   "license": "LGPL-3.0",
+   "source": "https://github.com/craftorio/horizon-idols-wasm",
+   "icon": null,
+   "categories": [
+    "decoration",
+    "game-mechanics",
+    "transportation"
+   ],
+   "tags": [
+    "waystones"
+   ],
+   "screenshots": [],
+   "versions": [
+    {
+     "version": "0.4.0",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "craftorio_idols-0.4.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/craftorio_idols-0.4.0/craftorio_idols-0.4.0.hmod",
+      "size": 5277814,
+      "sha256": "ef51c18429742cfc2d8d8ff93707d4ebb8aa1952ce668886af87da850603c90b"
+     }
+    }
+   ],
+   "downloads": 115
+  },
+  {
+   "id": "crystal_visuals",
+   "kind": "native-mod",
+   "name": "Crystal Visuals",
+   "summary": "Clean-room Rust PvP and visual enhancement mod: hand shaders, glass armor, viewmodel, low fire/shield, fullbright, shulker peek, and PvP HUDs.",
+   "description": "Crystal Visuals is a clean-room Rust PvP and visual enhancement native mod for Horizon 26.3, combining configurable PvP HUDs, viewmodel adjustments, shulker peek tooltips, custom overlays, and 3D world visuals.\n\n- **Fullbright:** Simple on/off toggle (default `false`) enabling full lightmap brightness and camera-local light, respecting Horizon's `fullbright_held` restriction (stays off on remote servers and LAN guests).\n- **Hand Shaders & Glass Armor (Native Mixins):** First-person hand/held-item shaders (`Glass`, `Chams`, `Invert`, `Glint`) and customizable player/worn armor styles (`Glass`, `Tinted`, `Chroma`, `Force Glint`, `Hidden`).\n- **ViewModel, Low Shield & Low Fire:** Independent main-hand and off-hand translation, rotation, and scale, lowered shield offset, and lowered color-customizable first-person fire overlay.\n- **Custom Block Outline & 3D Visuals:** Adjustable `BlockRim` highlight with translucent face fill, expanding double-ring jump circles, and hit spark particles.\n- **Shulker Peek & PvP HUDs:** 3x9 shulker/bundle hover preview tooltip, 3x9 Inventory HUD, Armor Status HUD, Combat Counters HUD (Totems, Golden Apples, Ender Pearls, Arrows), and Target HUD.\n- **Settings:** Configurable under `Options > Mods > Crystal Visuals`.\n\n**Multiplayer Warning:** The master toggle (`enabled = false`) and Fullbright (`fullbright_enabled = false`) default to **off**. Visual and combat HUD features such as Fullbright, Target HUD, or Armor/Inventory overlays may be disallowed or flagged on third-party multiplayer servers. Check server rules before enabling them.\n\nThis mod uses `#![deny(unsafe_code)]`, makes no network requests, and collects no telemetry. All four `[[native.mixin]]` targets are declared in `horizon-mod.toml` (`horizon_client::game::totem::Game::item_activation_geometry`, `horizon_client::game::armor_stands::Game::stack_armor_layers`, `horizon_client::game::armor_stands::Game::worn_armor_layers`, and `horizon_client::game::bossbars::Game::publish_boss_bars`).\n\nIncludes clean-room Rust ports of MIT-licensed [View Model](https://github.com/I-No-oNe/View-Model) (I-No-oNe), [ShulkerBoxTooltip](https://github.com/MisterPeModder/ShulkerBoxTooltip) (MisterPeModder), and [uku's Armor HUD](https://github.com/uku3lig/armor-hud) (uku3lig), plus clean-room visual inspiration from Soup Visual (Padej_) with zero copied code or assets.\n",
+   "authors": [
+    "liqttt"
+   ],
+   "owners": [
+    "liqttt"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/liqttt/crystal-visuals",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "pvp",
+    "visuals",
+    "hud",
+    "viewmodel",
+    "fullbright"
+   ],
+   "versions": [
+    {
+     "version": "0.1.1",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "crystal_visuals.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/crystal_visuals-0.1.1/crystal_visuals.hmod",
+      "size": 92197,
+      "sha256": "e553e7c46add4d61ee6a7552acadf4ec85031cc491dd5be8a80cf0a5936e0b5f"
+     },
+     "changelog": "Follow-ups from #1906: toggle settings.extras.fullbright on change instead of writing renderer.fullbright every tick, fix doc comments, remove unused visual builders, default hand shader and target HUD to off, and add .gitattributes."
+    }
+   ],
+   "downloads": 250,
+   "screenshots": []
+  },
+  {
+   "id": "deeperdarker",
+   "kind": "native-mod",
+   "name": "Deeper and Darker",
+   "summary": "A Horizon port of deeperdarker.",
+   "description": "A port of [deeperdarker](https://github.com/KyaniteMods/DeeperAndDarker) by KyaniteMods.\n\nFirst publication: the portal slice of Deeper and Darker (jar 1.4.1) at Horizon 11cd443. Licence measured first from the jar and its v1.4.1 tag: GPL-3.0 (mods.toml license=GPL-3.0, root LICENSE GPL v3, mod_license=GPL-3.0; no second licence file, no ARR/NC/ND rider — the Modrinth/ledger AGPL-3.0-only labels are stale against the jar tag; correction recorded). GPL-3.0 is rank-1 copyleft: publishable with complete source under the same licence, maintainer approval still required. All art is generated by this port (gen_assets.py, --check green; 0 jar-derived asset bytes). The GeckoLib parent measured not needed at this tag (zero geckolib imports/deps; pin grep gecko=0). Shipped: the gloomslate line (block + polished/cobbled variants), the otherside portal block, the heart of the deep item, and the two shaped gloomslate recipes. Portal detection is own-code tick logic: a 2x2 reinforced-deepslate frame with a survival heart forms the portal (all 4 cells axis=x, heart consumed), a broken frame leaves the interior air and refuses formation; recipes craft their declared counts with ingredients consumed. Proved in game on the exact bytes (main PASS, unmodded control refuses the heart id, inverted SELFTEST ends FAIL/EXIT:1). Recorded blocked, not shipped: the Otherside dimension/biomes/chunk generation (blocked(dimension-otherside-code-job) — registrar handles exist but travel/generation is a code job beyond this slice), all 13 entities (blocked(no-entity-type-registration)), ancient_temple/gloomaze structures and the remaining blocks/recipes/warden gear (later slices). Ladder at Horizon 11cd443: 7 unit tests pass (red-first), clippy/fmt clean, check + fits green, package built twice byte-identical.\n",
+   "authors": [
+    "KyaniteMods, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/AdLf0208/deeperdarker",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.15",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "deeperdarker.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/deeperdarker-0.1.15/deeperdarker.hmod",
+      "size": 578415,
+      "sha256": "1a5038a2232e19460c1f436c6ffdb77af7959df3e010695501893e2c31a3bba7"
+     },
+     "changelog": "DeeperDarker 0.1.15 sculk jaw declaration piece (slice 16, gate-first rewalk): the last undeclared blockstate sculk_jaw is carried as a declaration piece (minecraft:sculk template + own biting/can_bite booleans, silk-gated loot, hoe tag, generated art; 149/149 declared). Census: blockstate biting false/true, silk-only loot, hoe-last tag, ore feature state biting=false can_bite=true, javap SculkJawBlock extends BaseEntityBlock + BE stealXP/storedXP, 0 recipes in every namespace. Behaviour pieces stay blocked per piece on derivation (exact amount/delay/conditions live in unread bytecode bodies; BE/tick/step/entity-inside/XP pin symbols exist in surface.json but amounts and conditions were not derived — machine-checked verdicts blocked(no-sculk-jaw-block-entity), -tick, -step-on, -entity-inside, -xp-steal, -on-remove, -collision-shape, blocked(no-measured-light-level); ore_sculk_jaw worldgen rides blocked(dimension-otherside-code-job)). XP-steal differential therefore not claimed. Proved in game on exact bytes: main PASS EXIT:0 (slices 1-15 green same run; readbacks biting=false can_bite=false / biting=true can_bite=true / biting=false can_bite=true parsed; break drops empty parsed count 0 cell air); control PASS EXIT:0 (unknown item deeperdarker:sculk_jaw); SELFTEST FAIL EXIT:1. No screenshot claim (no rendered output). Ladder at pin 11cd443: 25/25 unit tests (TDD red first EXIT:101), clippy/fmt clean, carry/generators green with 0 jar-derived bytes, package built twice byte-identical, check and fits green, verify-package green. Scoped BUILD_LOCAL=1 + launcher rebuild for package/e2e legs; offscreen e2e local."
+    }
+   ],
+   "downloads": 27,
+   "screenshots": []
+  },
+  {
+   "id": "durabilityviewer",
+   "kind": "mod",
+   "name": "Durability Viewer",
+   "summary": "Shows durability of your armor and tools on the HUD.",
+   "description": "A Horizon WebAssembly port of [Durability Viewer](https://github.com/gbl/DurabilityViewer) by Giselbaer & fanta (MIT License; upstream repository is archived).\n\n- Renders equipped armor, main hand, and offhand item icons with color-coded remaining durability on the HUD (`render_gui_post`).\n\nOriginal mod: https://github.com/gbl/DurabilityViewer (Giselbaer & fanta, MIT License).\n",
+   "authors": [
+    "Giselbaer",
+    "fanta",
+    "GoldenRose01"
+   ],
+   "owners": [
+    "GoldenRose01"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/GoldenRose01/DurabilityViewer/tree/horizon-port/horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "hud",
+    "durability",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "1.13.1",
+     "published": "2026-11-22",
+     "game": "26.3",
+     "file": {
+      "name": "durabilityviewer.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/durabilityviewer-1.13.1/durabilityviewer.hmod",
+      "size": 2908531,
+      "sha256": "aaa616735757b90a6f87621571c44b2bafa43264682422b5ca19662ec1181c9e"
+     },
+     "changelog": "Initial Horizon WebAssembly (.hmod) port"
+    }
+   ],
+   "downloads": 660,
+   "screenshots": []
+  },
+  {
+   "id": "elitex",
+   "kind": "native-mod",
+   "name": "Elite X Quality Guns",
+   "summary": "47 3D firearms, Bedrock animations, ADS sights, ballistics, 3D shell ejection, VFX, 571 sounds, and 3D Gun Smith Table in one package.",
+   "description": "Complete Rust port of **Elite X Quality Guns** for Horizon (Minecraft 26.3), packaged as a single all-in-one native `.hmod` with code and content together:\n\n- **47 3D firearms** with Bedrock `.geo.json` models, clean transparent inventory icons, UV textures, aligned player arms, full 3D third-person rendering, and fullbright `*_illuminated` parts\n- **Kinetic ballistics** (muzzle velocity, gravity, drag, damage falloff, piercing, headshots, armor-piercing damage split, and full-auto hit registration with cooldown bypass)\n- **Bedrock animation state machine** (draw, shoot, tactical/empty/shell-by-shell reloads, bolt action, inspect, walk/run, fire selector, smooth high-FPS iron-sight ADS)\n- **Visual effects:** 2-layer fullbright muzzle flash, 3D spinning shell casings, 3D glowing tracers, plasma rings, lightning arcs, and impact particles\n- **Interactive 3D Gun Smith Table (`elitex:elitebench`)** with 9 category tabs and 83 recipes\n- **571 synchronized `.ogg` sounds**\n\n### Installation\nInstall directly from the Horizon Launcher (**Mods → Horizon → Elite X Quality Guns → Install → Build → Play**), or via **Add from GitHub** (`https://github.com/Ghost-cpu-lab/elitex-horizon`).\n\nBuilt and tested against **Horizon Nightly 2026-11-22** (`f1bb66f353cf67f2aa4665293fc75c8d91186fc7`) and `horizon-mixins` (`e59da9094f0c2fdda6c627fe9eff22dec6a906f0`), packaged with official `cargo-horizon-mod` (`uses.json` portable across Nightlies).\n\n### Security & Permissions\n- `capabilities = [\"registries\"]` only\n- Zero `unsafe` code, zero external crate dependencies, no network/process/runtime filesystem access\n\n### Credits & Licence\n- **Rust engine, 3D renderer, animations, VFX, and Gun Smith Table (`native/`, `tools/`):** `MIT` — by **Wess2**\n- **Bundled original mod assets (*Elite X Quality Guns* — `assets/`, `data/`):** **All Rights Reserved** (`LicenseRef-All-Rights-Reserved`), owned by **Ozquerin Group / Argos Williams** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/elite-x-quality-guns) | [Modrinth](https://modrinth.com/mod/elite-x-quality-guns) | [GitHub](https://github.com/Argoswilliams57/Elite-X-Quality-Guns))\n- **Used with permission from Ozquerin Group from curseforge and modrinth.**\n- **Written permission grant:** https://github.com/Argoswilliams57/Elite-X-Quality-Guns/issues/1#issuecomment-7597109059\n",
+   "authors": [
+    "Wess2",
+    "Argos Williams",
+    "Ozquerin Group"
+   ],
+   "owners": [
+    "Ghost-cpu-lab"
+   ],
+   "license": "MIT AND LicenseRef-All-Rights-Reserved",
+   "source": "https://github.com/Ghost-cpu-lab/elitex-horizon",
+   "icon": null,
+   "categories": [
+    "equipment",
+    "game-mechanics"
+   ],
+   "tags": [
+    "guns",
+    "weapons",
+    "firearms",
+    "3d",
+    "vfx"
+   ],
+   "screenshots": [],
+   "versions": [
+    {
+     "version": "0.3.4",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "elitex-0.3.4.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/elitex-0.3.4/elitex-0.3.4.hmod",
+      "size": 31647176,
+      "sha256": "636c84925d1debdab4ab0959e799fad039ea0a86658c18a7fd0a26d9c922cd02"
+     },
+     "changelog": "Rebuild with official cargo-horizon-mod to include the portable API compatibility table (uses.json) and target the current official Horizon Nightly (nightly-2026-11-22-f1bb66f), fixing the 'left out of this build' issue on the current Horizon Launcher while carrying forward automatically across future Nightlies."
+    }
+   ],
+   "downloads": 236
+  },
+  {
+   "id": "ench_desc",
+   "kind": "mod",
+   "name": "Enchantment Descriptions",
+   "summary": "Lists what each enchantment does on an enchanted book's tooltip, in 25 languages.",
+   "description": "A client-side port of [Enchantment Descriptions](https://github.com/Darkhax-Minecraft/Enchantment-Descriptions) by Darkhax to Horizon, as a WebAssembly mod.\n\n- An enchanted book's tooltip lists each of its enchantments with a short description, in the language of the game: 25 locales ship in the package.\n- Enchantments from content mods get a description when the original has a line for them (Go Fish, Shields+, Grapple Mod, Hunter's Return, Better Archeology, Deeper Darker, Endless Biomes, Stalwart Dungeons, Dungeons Enchantments, Create Stuff Additions, Improved EXP).\n- One switch for the descriptions on the mod's page in Options > Mods. The file `config/ench_desc.json` holds `only_on_books`, `only_in_enchanting_table`, `prefix`, `suffix` and `style`, and an edited file is read while the game runs.\n\nIt reads item tooltips and draws text in them. It changes nothing in the world and sends nothing anywhere. Some servers may disallow client mods: check their rules first.\n\nAn unofficial port, not affiliated with Darkhax. Original mod: https://github.com/Darkhax-Minecraft/Enchantment-Descriptions (Darkhax, GNU Lesser General Public License 2.1 only). The port ships the original's language files and logo under that licence, keeps its copyright and licence notices in `LICENSE` and `NOTICE.md` inside the package, and is itself released under the LGPL 2.1 only.\n\nKnown limits: an enchantment the enchanting table offers shows no description (no hook gives that tooltip to a mod), and an enchantment whose name is not the conventional `enchantment.<namespace>.<path>` key gets none.\n",
+   "authors": [
+    "Xileon-exe",
+    "Darkhax"
+   ],
+   "owners": [
+    "Xileon-exe"
+   ],
+   "license": "LGPL-2.1-only",
+   "source": "https://github.com/Xileon-exe/enchantment-descriptions_horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "tooltip",
+    "enchanting",
+    "books",
+    "translations",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "1.0.2",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "enchantment_descriptions.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/ench_desc-1.0.2/enchantment_descriptions.hmod",
+      "size": 3268160,
+      "sha256": "eb9b891263a3c374324e924bac1d0e0e34bf44790a1618725d7fc43b33d3ca14"
+     },
+     "changelog": "Ships the `enchdesc.activate.message` key in every language file and builds against the game's own SDK 11cd443, so the package needs no prepared checkout. Descriptions, switch and config file unchanged."
+    }
+   ],
+   "downloads": 29,
+   "screenshots": []
+  },
+  {
+   "id": "enemy_target_lock",
+   "kind": "native-mod",
+   "name": "Enemy Target Lock",
+   "summary": "Lock onto mobs or players, adjust aim, and redirect clicks, with fail-closed multiplayer permission.",
+   "description": "**Lock onto a mob, inspired by soulslike games.**\n\n- **Middle-click** to lock onto the mob or player nearest your view; again to release.\n- **Scroll** to switch targets left or right.\n- **Automatic aim adjustment** turns your real aim toward the target while locked.\n- **Left/right clicks** are redirected to the locked target instead of the crosshair ray.\n- **Smooth camera**, with a cinematic over-the-shoulder view in third person.\n- **Bows, tridents and thrown items** aim for drop and target movement.\n- **Aim assist** optionally nudges aim toward a mob under the crosshair when not locked.\n- Adjustable in-game: Options > Mods > Enemy Target Lock > Config (the master toggle is above **Target Players**).\n\n**Multiplayer:** the integrated-world owner is always allowed; LAN guests require the host's explicit **Allow LAN Friends** opt-in, off by default. Dedicated servers require `allow_lock_on = true`, also off by default. Guests disconnect when the host denies or revokes permission; clients also disconnect if a server does not support the permission handshake. Unknown or lost host permission stays disabled. [How it works](https://github.com/GoodDay360/enemy-target-lock#multiplayer-and-fair-play).\n\n![Locked onto a pillager](https://raw.githubusercontent.com/GoodDay360/enemy-target-lock/main/screenshots/1.jpg)\n\n![Cinematic third-person lock-on](https://raw.githubusercontent.com/GoodDay360/enemy-target-lock/main/screenshots/2.jpg)\n\nNative source mod: the launcher builds it for your Horizon version; it runs with your account's permissions. No Minecraft code or assets. MIT licensed.",
+   "authors": [
+    "GoodDay360"
+   ],
+   "owners": [
+    "GoodDay360"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/GoodDay360/enemy-target-lock",
+   "icon": null,
+   "categories": [
+    "utility",
+    "game-mechanics"
+   ],
+   "tags": [
+    "lock-on",
+    "target-lock",
+    "combat",
+    "camera",
+    "third-person",
+    "aim",
+    "bow"
+   ],
+   "screenshots": [],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-11-24",
+     "game": "26.3",
+     "file": {
+      "name": "enemy_target_lock-0.1.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/enemy_target_lock-0.1.0/enemy_target_lock-0.1.0.hmod",
+      "size": 63042,
+      "sha256": "565c0a24900c80dbe224d0aaeb7023fb10481b067c8181b01e0dcf6ec651e5af"
+     },
+     "changelog": "Added an in-game Enemy Target Lock master toggle above Target Players. The integrated-world owner is always allowed; LAN guests still need fresh affirmative permission, and dedicated-server permission defaults off. Unsupported permission handshakes disconnect the client; connection changes clear grants, old protocol answers are ignored, revocation is immediate, and lost updates expire permission. Pinned to Horizon f1bb66f and Horizon Mixins e59da90."
+    }
+   ],
+   "downloads": 83
+  },
+  {
+   "id": "finteredit",
+   "kind": "mod",
+   "name": "finteredit",
+   "summary": "Two-point block selection, fill, copy/paste and undo for Horizon.",
+   "description": "finteredit is a utility mod for Horizon (Minecraft Java Edition 26.3 rewritten in Rust).\n\n- `/wand` or `//wand` gives you a marked wooden axe and starts a new selection.\n- With the axe in hand, left-click sets the first point and right-click sets the second. The clicked block is not broken.\n- `//set <block>` fills the selected cuboid. Block names come from Minecraft's registry with tab completion; legacy numeric IDs are also supported.\n- `//copy` stores the region, `//paste` pastes it relative to your current position, and `//paste -o` pastes at the original coordinates.\n- `//undo` or `/undo` reverts the last change. Failed positions stay in history for retry.\n- Block entity data is preserved on copy, paste and undo.\n- The wand works only in Creative mode. Vanilla wooden axes do not work.\n\nRequires Horizon 26.3. Source: https://github.com/sinvides/finteredit",
+   "authors": [
+    "sinvides"
+   ],
+   "owners": [
+    "sinvides"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/sinvides/finteredit",
+   "icon": null,
+   "categories": [
+    "game-mechanics",
+    "utility"
+   ],
+   "tags": [
+    "world-edit",
+    "block-selection",
+    "fill",
+    "copy",
+    "paste",
+    "undo"
+   ],
+   "versions": [
+    {
+     "version": "0.1.8",
+     "published": "2026-11-23",
+     "game": "26.3",
+     "file": {
+      "name": "finteredit-0.1.8.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/finteredit-0.1.8/finteredit-0.1.8.hmod",
+      "size": 2944523,
+      "sha256": "d3e111179ea94dc417d3799c103313ca93bf68b8907dfc524544a3e04a0d7853"
+     }
+    }
+   ],
+   "downloads": 351,
+   "screenshots": []
+  },
+  {
+   "id": "fog_control",
+   "kind": "native-mod",
+   "name": "Simple Fog Control",
+   "summary": "Per-dimension fog begin and end as a percentage of view distance, plus rain, water and far-terrain fog density. No mixins.",
+   "description": "A port of [SimpleFogControl](https://github.com/Draradech/SimpleFogControl) by Manuel Kasten (MIT), rewritten in Rust for Horizon on Minecraft 26.3. The original patches three vanilla fog classes; this port does the same work in Horizon's `render_fog` hook, so it changes no game code and needs no mixin — which also makes it buildable into Horizon Pocket Edition on iOS.\n\nEvery begin and end is a percentage of the view distance, as in the original. It is a client-side render tweak: it changes no world state, no gameplay and nothing another player sees; the fog it replaces is vanilla's own for the frame.\n\n## Multiplayer\n\n**Check the server's rules before using this on a server you do not run.** Some servers disallow client mods or visibility changes, and anticheat or moderation tooling may treat a changed view distance or cleared fog as a cheat, even though this one alters nothing but the fog drawn on your own screen: it sends no packets, changes no movement, reach or aim, and reveals nothing the game had not already sent you. On a server that forbids it, turn it off rather than argue the point.\n\n| Setting | Default | What it does |\n|---|---|---|\n| Overworld fog | on | Controls the overworld and any other dimension that isn't the Nether or the End |\n| Overworld: fog begin / end (%) | 70 / 130 | Where the terrain fog starts and ends |\n| Overworld: far fog density (%) | 0 | When above 0, the fog end is replaced by the distance that puts this much fog across the far-terrain range |\n| Rain fog | on | Vanilla's rain fog replaced by these values, eased in and out |\n| Rain: fog begin / begin indoors / end (%) | 0 / 25 / 110 | The rain values; indoors counts as under a roof |\n| Rain: far fog density (%) | 0 | As above, for the rain end |\n| Rain: fog apply speed | 1 | How fast the rain fog fades in and out, per tick |\n| Nether fog | on | The Nether's own begin and end |\n| Nether: fog begin / end (%) | 5 / 80 | Closer than the overworld, as the original has it |\n| End fog | on | The End's own begin and end |\n| End: fog begin / end (%) | 70 / 130 | |\n| Water fog | on | Fog while the camera is in water |\n| Water: fog begin / end (%) | -20 / 90 | The begin is negative, as the original's is: the fog starts behind the camera |\n| Water: fog end in swamps (%) | 60 | Used where the game's own water fog is the murky one |\n\n## Where it differs from the original\n\n- **No `waterVision` multiplier.** The original scales the water fog end by the player's water vision (0.25 at least). The mod API doesn't offer that number to a client mod, so conduit power and water breathing don't clear the water fog further here; the vanilla fog they produce is replaced.\n- **Swamps are recognised from the fog.** The original reads the world's `water_fog_end_distance` attribute (swamp: 60, elsewhere 96) and compares it with 90. A client mod can't read that attribute, so the port makes the same comparison on the water fog end the game computed for the frame: below 90 counts as a swamp.\n- **Far terrain density replaces the \"voxy\" setting.** The original's `*EndVoxy` options exist for the Voxy mod's far chunks. Horizon has far terrain of its own, so the same density formula is applied to the frame's view distance.\n- **Lava and powder snow are left alone**, as the original leaves them; blindness and darkness fog stay vanilla too.\n- **No mod menu.** The settings live in Horizon's own Options > Mods page, and are saved by the game.\n\nThe fog is applied per frame from the values the game computed, so another mod that also changes fog later in the frame wins. The rain and indoor factors ease over real time, not per frame, so the fade looks the same at any frame rate. A fog the game would reject (a NaN, or an end not past its begin) is repaired before it is returned, because a rejected request shows vanilla fog with nothing said.\n\n## Credits and licence\n\nPort by ez-ok, after [SimpleFogControl](https://github.com/Draradech/SimpleFogControl) by Manuel Kasten. MIT licensed; the upstream copyright notice is kept verbatim in `LICENSE`, and the package's `horizon-mod.toml` declares `license = \"MIT\"`.\n\nBuilt and tested against Horizon Nightly 2026-12-06 (`11cd4438`). Native code runs with the player's permissions; the source is in the linked repository, and this page's file is made from it.",
+   "authors": [
+    "ez-ok"
+   ],
+   "owners": [
+    "ez-ok"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/ez-ok/fog-control-horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "fog",
+    "render",
+    "client",
+    "port",
+    "rust"
+   ],
+   "versions": [
+    {
+     "version": "2.0.1",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "fog_control-2.0.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/fog_control-2.0.1/fog_control-2.0.1.hmod",
+      "size": 8595,
+      "sha256": "6fe335c518c1c0881cccb8db2bc093e944fb829b1636dbc7e199d1d86e3288e5"
+     },
+     "changelog": "Re-pinned to Horizon Nightly 2026-12-06 (11cd4438), the registry's current engine revision; the manifest's authors now say ez-ok. Settings, defaults and code are unchanged from 2.0.0."
+    }
+   ],
+   "downloads": 4,
+   "screenshots": []
+  },
+  {
+   "id": "fps_overlay",
+   "kind": "mod",
+   "name": "FPS Counter",
+   "summary": "Frames per second in a corner of the screen, with the minimum and the 1% low.",
+   "description": "Horizon's own FPS counter, an official Horizon Extra, formerly an extra in Options > Horizon Extras.\n\n- Frames in the last second, in a small box in the corner you pick.\n- Optionally the slowest frame and the 1% low of the last 5 seconds.\n- Settings: Options > Mods > FPS Counter > Config (corner; minimum and 1% low).\n- Gives way to the debug screen (F3), as 2.0.0 did.\n\nIt counts the game's frames and draws on the HUD: nothing else.\n\nNow a WebAssembly mod (3.0.0): install it on the launcher's Mods page, with nothing to build. Your settings carry over\nfrom earlier versions, and the first time from Options > Horizon Extras. Its source is\n[horizon-mods/native/fps-overlay](https://github.com/horizon-rust/horizon-mods/tree/main/native/fps-overlay).\n",
+   "authors": [
+    "Horizon"
+   ],
+   "owners": [
+    "horizon-rust"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/horizon-rust/horizon-mods/tree/main/native/fps-overlay",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "fps",
+    "hud",
+    "performance",
+    "frame-time"
+   ],
+   "versions": [
+    {
+     "version": "3.0.2",
+     "published": "2026-11-21",
+     "game": "26.3",
+     "file": {
+      "name": "fps_overlay-3.0.2.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/fps_overlay-3.0.2/fps_overlay-3.0.2.hmod",
+      "size": 2897082,
+      "sha256": "098e7f2f7392d593bada2668be95ee1101d7c070dbf2632d520d7bca8b66f72f"
+     },
+     "changelog": "Takes the old Horizon Extras settings again on the next start when one of them wasn't kept, instead of marking them read. Built on the 0a875da SDK."
+    }
+   ],
+   "downloads": 40893,
+   "screenshots": []
+  },
+  {
+   "id": "gearbox_veinminer",
+   "kind": "mod",
+   "name": "Vein Miner",
+   "summary": "Hold a key to mine a whole ore vein or tree at once, or dig in shapes: 3x3, 5x5, tunnels, staircases.",
+   "description": "Hold the vein key (` by default) while breaking a block: every connected block of the same kind breaks with it.\n\n- Shapes: shapeless vein, small tunnel (1x2), 3x3 tunnel, mining tunnel, staircase up, staircase down, 3x3 and 5x5 squares.\n  Cycle them with the mouse wheel while holding the key, or Ctrl + `. Every shape only takes blocks of the kind you aimed at.\n- Each block is a real survival break: Fortune, Silk Touch and Unbreaking apply per block, the tool wears per block,\n  and drops and experience are gathered where you started.\n- Each extra block costs hunger (configurable); a vein stops when you are too hungry.\n- Ores group by tag (`c:ores/*`, `minecraft:*_ores`), so deepslate and stone variants mine together. Logs fell whole trees.\n- A HUD line shows the shape and how many blocks will break.\n- Settings in `config/gearbox_veinminer-common.toml`: max blocks (64), leaves, hunger cost, minimum food level, tag groups.\n- English and Simplified Chinese.\n\nInspired by FTB Ultimine; an independent reimplementation for Horizon, sharing no code or assets with it, and not affiliated with FTB.\n",
+   "authors": [
+    "HerculeWu"
+   ],
+   "owners": [
+    "HerculeWu"
+   ],
+   "license": "CC-BY-NC-SA-4.0",
+   "source": "https://github.com/GearBox-MC/veinminer",
+   "icon": null,
+   "categories": [
+    "utility",
+    "game-mechanics"
+   ],
+   "tags": [
+    "veinminer",
+    "ultimine",
+    "mining",
+    "tree-felling",
+    "qol"
+   ],
+   "key": "RWRapkqQEYDU3Qu5u/gQXFBsuwySma44Vdip3KBIRhpd1ne9+VLbDEmO",
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "gearbox_veinminer-0.1.2.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/gearbox_veinminer-0.1.2/gearbox_veinminer-0.1.2.hmod",
+      "size": 3147803,
+      "sha256": "b75c7b3fd7e4593800c02dcc0a1439b4f358282f495e761d5fd6e2f7ff06ecf8",
+      "signature": "untrusted comment: signature from rsign secret key\nRURapkqQEYDU3SGTP3pN2KiODG1s++iWWyVUXiD2VbJ8TSU6zA+GNB8xfpR52LF17+unRhSqlhopWUuWtCpPKb95xK1U+92qXQ4=\ntrusted comment: timestamp:1797163004\tfile:gearbox_veinminer-0.1.2.hmod\tprehashed\nddRM0fjcOyb9rXQYBoyRPGOKlm3wtH/wJEfy9GRB30xMBhC2yFvrn3T9JLxjqmO+BQYPIEoNVUEHl3L0b28sBA==\n"
+     },
+     "changelog": "Rebuilt for Nightly 2026-12-06 · 11cd443. No change in behaviour."
+    }
+   ],
+   "downloads": 380,
+   "screenshots": []
+  },
+  {
+   "id": "gearbox_waila",
+   "kind": "mod",
+   "name": "GearBox WAILA",
+   "summary": "Jade-style \"what am I looking at\" panel: names, harvest tool, block states, container contents, health, armor and effects; Shift for more.",
+   "description": "A compact \"What Am I Looking At\" panel at the top centre of the screen.\n\n- Blocks: icon, name and the mod they come from; whether the held tool can harvest them and which tool (and tier) is\n  right; break progress while mining. Crop growth, redstone power, repeater / comparator settings, note block note,\n  beehive honey, composter and cauldron level, and other block states. Bookshelves show their enchanting power.\n- Block entities, asked of the server only for the block you look at (within 24 blocks, loaded chunks only): furnace,\n  smoker, blast furnace and brewing stand slots and progress; chest, barrel, shulker box, hopper and other container\n  contents; spawner mob; jukebox disc; lectern page; bees in a hive; campfire food; unopened loot. Locked containers\n  keep their contents hidden; a command block's command is only shown to operators.\n- Entities: health as hearts or a number, armor, owner, villager profession and level, active effects, growing time,\n  breeding cooldown, next egg, zombie villager cure time, horse / llama jump height, speed and strength.\n- Hold Shift for more: every item of a container, and a horse's jump and speed beside the best a horse can have.\n- Optional lines, off by default: registry name, coordinates (or relative to you), distance, the block face.\n- Works on servers without the mod (client-side information only). Hidden with F1, F3 and open screens; K toggles it.\n- About 30 settings in game: Options > Mods > GearBox WAILA > Config. English and Simplified Chinese.\n\nInspired by WAILA / Jade; an independent reimplementation for Horizon, sharing no code or assets with them, and not\naffiliated with them.\n",
+   "authors": [
+    "HerculeWu"
+   ],
+   "owners": [
+    "HerculeWu"
+   ],
+   "license": "CC-BY-NC-SA-4.0",
+   "source": "https://github.com/GearBox-MC/waila",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "waila",
+    "jade",
+    "hwyla",
+    "tooltip",
+    "hud",
+    "qol"
+   ],
+   "key": "RWRapkqQEYDU3Qu5u/gQXFBsuwySma44Vdip3KBIRhpd1ne9+VLbDEmO",
+   "versions": [
+    {
+     "version": "0.1.1",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "gearbox_waila-0.1.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/gearbox_waila-0.1.1/gearbox_waila-0.1.1.hmod",
+      "size": 3210168,
+      "sha256": "53b5b8fe0e52a6f57b424a4178cd8560ecc28eed7decd149b75403c3730774ad",
+      "signature": "untrusted comment: signature from rsign secret key\nRURapkqQEYDU3QMIhIFmDOQlAGQsDCVPmgKKXTMKCXz2LHmuhTJixgRC23HncWwh+tr0Cb9vepyoLEcCTnOTIcDsPM3zKkbaOws=\ntrusted comment: timestamp:1797163004\tfile:gearbox_waila-0.1.1.hmod\tprehashed\nkP+aPo8EhxC1cQV6aeUfQnLDWSgN92Z83zPSMCVFSR+1HI7QIlmyKIMohlQSzzP5/+aYO4q/38yZvTXWssy4Bw==\n"
+     },
+     "changelog": "Rebuilt for Nightly 2026-12-06 · 11cd443. No change in behaviour."
+    }
+   ],
+   "downloads": 43,
+   "screenshots": []
+  },
+  {
+   "id": "gui_tween",
+   "kind": "native-mod",
+   "name": "GUI Tween for Horizon",
+   "summary": "Unofficial port of GUI Tween: animated inventory windows, item hover and drag motion, hotbar, chat and boss bar effects.",
+   "description": "## GUI Tween for Horizon\n\nAn unofficial native Rust port of [GUI Tween](https://github.com/remarxk/GUI-Tween) by remarxk (MIT, copyright 2024 GUITween) for Horizon. This port is also MIT and keeps the original copyright and attribution in its LICENSE and NOTICE files.\n\nDeveloped by the AI coding agents Codex, Claude Code and Antigravity, with human direction and testing.\n\n### Features\n\n- Window and container animations: slide-in and item fade on inventory, creative, chest, barrel, crafting table, furnace, anvil and villager screens.\n- Item motion: hover scale, tooltip fade, click pulse, drag sway, output slot bounce and shake.\n- Hotbar and HUD: item zoom, name entrance, attack swing, use pulse, smooth selector glide, experience pop and armor equip effects.\n- Chat and boss bars: input open and close animations, incoming message slide, boss bar show, hide and damage shake.\n- A categorized settings screen under **Options, Mods, GUI Tween, Config** with 31 easing curves and per-row reset.\n\n### Compatibility\n\nNative source package for Horizon Nightly 2026-12-06 (`11cd443`), Minecraft 26.3, Windows x64. Full visual parity with GUI Tween for Java 3.4.2 is not claimed. It works alongside Smooth Scrolling.\n",
+   "authors": [
+    "sivorytks"
+   ],
+   "owners": [
+    "sivorytks"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/sivorytks/gui-tween-horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "gui",
+    "animation",
+    "tween",
+    "inventory",
+    "hotbar",
+    "chat",
+    "client-side",
+    "rust"
+   ],
+   "versions": [
+    {
+     "version": "0.1.1",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "gui-tween-0.1.1-horizon-11cd443.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/gui_tween-0.1.1/gui-tween-0.1.1-horizon-11cd443.hmod",
+      "size": 78210,
+      "sha256": "36294a5afb3af704e9d020477352042780b043dc6c7b81f7e9fd4cfca9ee04fe"
+     },
+     "changelog": "Package for Horizon Nightly 2026-12-06 (11cd443). The close-tick hook now targets Game::hud_layers_into because hud_layers is test-only in that build. No other behavior change."
+    }
+   ],
+   "downloads": 95,
+   "screenshots": []
+  },
+  {
+   "id": "hp_bar",
+   "kind": "mod",
+   "name": "Health Bar",
+   "summary": "A simple health bar for whatever you are looking at.",
+   "description": "A WebAssembly Rust mod for Horizon (horizon-rust/horizon) that renders a custom pixel-art target health bar HUD above your crosshair when looking at living entities.\n\nAuthor: Tameem Zargar\nMod ID: hp_bar\nVersion: 0.1.0\nLicense: MIT\nTarget Game / Horizon SDK: Minecraft 26.3 / Horizon SDK 11cd443 (API 0.2, WASM .hmod)\nLink: https://github.com/Tameem-Zargar/Health-Bar-For-Horizon\n\nFeatures:\n\nA simple health bar that shows you the health for whatever entity you are looking at, in numbers and with a bar that changes color as the entity takes damage. It also shows the name of the entity\n\nHit feedback & damage trail: Shows a damage trail bar and a red hit-blink flash on the skull-heart when an entity takes damage.\n\nSmoothly fades out when you look away, hides automatically in menus or when the GUI is hidden (F1), and toggles on or off with a HUD keybind (\\ by default, can be changed in controls).",
+   "authors": [
+    "Tameem"
+   ],
+   "owners": [
+    "Tameem-Zargar"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/Tameem-Zargar/Health-Bar-For-Horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "hud",
+    "qol",
+    "quality",
+    "bar"
+   ],
+   "screenshots": [],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "hp_bar-0.1.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/hp_bar-0.1.0/hp_bar-0.1.0.hmod",
+      "size": 3090969,
+      "sha256": "b1ae7f8d4f9d2f23babb28e9f1ccd84fc5d554dbe3bb5ec3e448e75dcd696929"
+     }
+    }
+   ],
+   "downloads": 287
+  },
+  {
+   "id": "ironfurnaces",
+   "kind": "native-mod",
+   "name": "Iron Furnaces",
+   "summary": "A Horizon port of ironfurnaces.",
+   "description": "A port of [Iron Furnaces](https://github.com/Qelifern/IronFurnaces) for Horizon.\n\n**Implemented so far**\n\n- The eight furnace tiers with vanilla-only recipes in the jar: **copper, iron, gold, diamond, emerald, obsidian, crystal and netherite**.\n- Smelting with fuel, the tier speed, the coal-scaled burn time, the vanilla furnace menu (input, fuel, output, plus the flame and arrow data slots), the `lit` state and the tier-upgrade items.\n- Vanilla-furnace → copper/iron upgrades work (read through the vanilla furnace block entity, its three slots restored).\n\n**Not yet ported**\n\n- **Eight tiers only.** Silver, allthemodium, vibranium, unobtainium and the rainbow furnace need other mods' materials; their assets are carried but inert.\n- **Augments, the factory, the generator, the wireless heater, the settings GUI, auto IO, redstone modes and XP** are deferred; the furnace branch only.\n- Lit light is 13 (the `minecraft:furnace` template) where upstream is 14.\n- The e2e exercises only the copper → iron upgrade.\n\n**Licence: Apache-2.0**, from the exact jar this port was written against (`ironfurnaces-neoforge-1.21.1-4.3.2.jar` declares `license=\"Apache License Version 2.0\"`); upstream's GitHub default branch is the 1.20.1 tree, whose `LICENSE` says GPL-3.0, so the provenance follows the jar. The original copyright (Qelifern (pizzaatime), XenoMustache) and the licence travel inside the bundle: `LICENSE` and `LICENSE-NOTICE.md` at the package root, with the same texts in the source repository. Pinned to Horizon 0b14f8a and horizon-mixins e59da90.\n",
+   "authors": [
+    "Qelifern",
+    "AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "Apache-2.0",
+   "source": "https://github.com/AdLf0208/iron_furnaces",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.2.9",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "ironfurnaces.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/ironfurnaces-0.2.9/ironfurnaces.hmod",
+      "size": 306180,
+      "sha256": "f1e841edbbf47428c7d5e52c23f7f786ec1b5efbcef82a1e678cc9df9842b9b5"
+     },
+     "changelog": "First publication at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be, incorporating voltzz900's extra-tiers contribution (PR #2 on AdLf0208/iron_furnaces, merged with authorship preserved): silver (140 ticks), allthemodium (5), vibranium (3) and unobtainium (1) furnace tiers with the jar's six upgrade recipes, four block and six item declarations, twelve recipes and material tags — speeds verified against jar Config.java, NeoForge recipe conditions dropped to the 26.3 form. The earlier screenshot-leg harness failure is fixed (floored pocket, verifiably-open screen per attempt, reopen-on-miss; the Unknown item line was the unmodded control's expected chat). Proved in game on the exact bytes: new tiers give/place/smelt with unobtainium instant and silver at cook=21/140, the netherite->unobtainium upgrade chain keeps its input, held upgrade_silver2 upgrades iron->silver and is consumed, recipe sweep 21/32 with 11 parent-material recipes SKIP-named for the absent c:ingots/silver surface; SELFTEST=tiers inverts to FAIL/EXIT:1. Ladder: 49 unit tests pass (red-first), clippy/fmt clean, check + fits green."
+    }
+   ],
+   "downloads": 86,
+   "screenshots": []
+  },
+  {
+   "id": "ironfurnaces_foundry",
+   "kind": "native-mod",
+   "name": "Iron Furnaces: Foundry Edition",
+   "summary": "Upgrade furnaces into electric factories, generate power from fuel and heat furnaces wirelessly.",
+   "description": "Foundry Edition adds 13 furnace tiers, six augments, electric factories with automatic input splitting, generators and a wireless heat transmitter. Configure sides for automation and use speed, fuel, smoking or blasting augments to change how a furnace works. Some high-tier crafting ingredients depend on other mods.\n\n**Choose one Iron Furnaces port per instance.** Foundry has its own project ID but retains the ironfurnaces block and item names. It conflicts with the other Iron Furnaces port. Use a fresh world for this prerelease. Migration from earlier builds and other ports is unverified. Keep backups and use a separate configuration file, ironfurnaces_foundry.json.\n\nThis native build targets Minecraft 26.3, Horizon f1bb66f and Mod API 0.2. The launcher compiles it locally. Use matching builds on both sides. The pinned SDK has no Windows dedicated-server export.\n\nUnofficial Rust port of [Iron Furnaces](https://github.com/astryxion/Iron-Furnaces) by Astryxion, pizzatime and XenoMustache. The original art and adapted resources retain their Apache-2.0 notices. [Attribution and changes](https://github.com/allenplay7/iron-furnaces-horizon/blob/a4f7f64fb1fb83bf5651259679ccc3cd2f361621/MODIFICATIONS.md)\n",
+   "authors": [
+    "allenplay7",
+    "Astryxion",
+    "pizzatime",
+    "XenoMustache"
+   ],
+   "owners": [
+    "allenplay7"
+   ],
+   "license": "Apache-2.0",
+   "source": "https://github.com/allenplay7/iron-furnaces-horizon",
+   "icon": null,
+   "categories": [
+    "technology"
+   ],
+   "tags": [
+    "smelting",
+    "automation",
+    "furnaces",
+    "energy",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "0.3.3",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "ironfurnaces_foundry-0.3.3.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/ironfurnaces_foundry-0.3.3/ironfurnaces_foundry-0.3.3.hmod",
+      "size": 343228,
+      "sha256": "b396d519fbdb179133b48d03af39038ffae31bb91588469bae9327ac75719ad0"
+     },
+     "changelog": "First Foundry Edition prerelease with a distinct project ID, a separate configuration file and a conflict declaration for the original ironfurnaces ID."
+    }
+   ],
+   "downloads": 24,
+   "screenshots": []
+  },
+  {
+   "id": "jei_hzn",
+   "kind": "native-mod",
+   "name": "Hipped´s Just Enough Items for Horizon",
+   "summary": "The item and recipe viewer from Java Edition, ported to Horizon: search every item, look up recipes and uses, and move ingredients into the open station.",
+   "description": "**Hipped´s Just Enough Items for Horizon, written in Rust.** A native port of [JEI](https://github.com/mezz/JustEnoughItems)\nfor Minecraft: Java Edition 26.3 — the item list beside every container, recipe and use lookups for every vanilla\nstation, JEI's search syntax, bookmarks, hidden ingredients, an edit mode, a 20-row configuration panel, 24 key\nbindings and a plugin API for other native mods.\n\n### The item list\n\nA panel beside the open container, in the creative tab order or sorted by name or mod id, with page arrows, a\nbackground you pick in the configuration, and a tooltip that names the mod the item comes from (and, if the row is\non, the item's tags). An optional empty list while the search field is empty, and a search field you can centre.\n\n- **Search** with JEI's five prefixes — `@` mod name, `$` tag, `#` tooltip text, `&` item id, `%` creative tab —\n  each of them in three modes (off, as a prefix, anywhere), so a term that does not start with the prefix is matched\n  as plain text. Phrases in quotes, `\\` to escape, `-` to exclude, `|` for alternatives, and a search history with\n  Back/Forward (Alt + Page Up / Page Down).\n- **Hiding** what you never want to see: **Ctrl + left click** hides an ingredient, **Ctrl + right click** hides\n  every variant of it, and in **edit mode** a plain click hides. Hidden ids are kept in the mod's own data file and\n  the configuration has a row that brings them all back.\n- **Bookmarks** in a bar under the inventory (optionally in front), toggled with `A` and by their own key.\n\n### Recipes and uses\n\nA left click or `R` shows the recipes for the item under the cursor, a right click or `U` its uses; Backspace goes\nback through the lookup history. Every vanilla station has its own category page:\n\ncrafting (shaped, shapeless and the special recipes below) · furnace · smoker · blast furnace · campfire ·\nstonecutter · smithing (transform and trim) · anvil (repair and enchanted-book combining) · grindstone (repair and\ndisenchanting) · brewing (with its steps) · composting · fuel values for all four furnaces.\n\n**The special recipes whose result the JSON does not hold** are computed in code, as JEI does: tipped arrows (45\nvariants), banner patterns (16), banner duplication, dyeing, map cloning, book copying, fireworks, map extension,\ndecorated pots, repair, transmute and imbue.\n\n### Transfer into the open station\n\nThe `+` button on a recipe moves the ingredients into the station that is open, with Shift for as much as the\nstation takes. Vanilla stations take them through the game's own quick move, checked afterwards against the target\nslot so a silent failure is reported instead of swallowed: furnace, stonecutter, anvil, brewing stand, grindstone and\nsmithing table are covered, one ingredient and several. A plugin's machine takes the recipe-id path, which is the one\nthat asks a mod menu's `menu_transfer` on the server.\n\n### Configuration\n\nA panel with its own search field, opened from the gear in the corner (Ctrl + click toggles cheat mode): 20 rows with\na help line on hover, covering the overlay, cheat mode, bookmarks, bookmarks in front, mod name in tooltips, tags in\ntooltips, the search field's place, badges, \"hide when not searching\", the five search modes, the hidden-ingredient\nrow, sorting, \"reset to defaults\" and close.\n\n### Keys\n\n24 bindings with JEI's own defaults, under Options > Controls:\n\n`R` recipes · `U` uses · `A` bookmark · Backspace back · Page Up/Down pages · Ctrl+Page Up/Down categories ·\n`O` (Ctrl) overlay · `F` (Ctrl) search · Ctrl + left/right mouse hide an ingredient · Alt+Page Up/Down the search\nhistory · left Shift pause the recipe cycle · and the unbound ones (copy recipe id, toggle cheat, toggle bookmarks,\ntoggle edit mode) for you to assign.\n\n### Cheat mode\n\nOff by default. A click in the list gives the item in creative. In survival the mod asks the server with its own\n`/jei give <item> <count>` command (permission level 2), so the server hands out what it owns instead of the client\ninventing items.\n\n### Plugin API\n\n`jei::plugins::register_machine` registers a machine category for another native mod: id, title, the station's item\nand the recipe type to read. Its recipes get their own tab, their own page and transfer by recipe id. A small test\nmod and a runtime demo category (\"JEI Demo Oven\") come with the source.\n\n### Languages\n\nJEI's language files ship inside the package — 31 of them, including English and German.\n\n### Measured limits\n\n- `host.give` exists for creative only, which is why survival giving goes through the server command.\n- `menu_transfer` applies only to a mod's own menu type, never to a vanilla one: vanilla stations use the quick move.\n- A quick move can report success and move nothing, so the target slot is checked afterwards.\n- A menu that does not name its player slots is read as \"the last 36 slots are the player's\".\n- No separate bookmark overlay window, no sharing a recipe to chat, and no marking recipes in the vanilla recipe\n  book: bookmarks live in the bar under the inventory.\n\n### Build and test\n\n- `cargo test --offline`: **35 tests** — JEI's search-tokenizer cases, recipe conversion, the configuration panel,\n  sorting and the key table.\n- `cargo +stable fmt -- --check`: clean.\n- Client: every feature above exercised in game with screenshots (list, search, all stations, transfer on all six\n  vanilla stations and on a plugin machine, bookmarks, hidden ingredients, edit mode, configuration and its search,\n  the key page, cheat keys, sorting).\n- Dedicated server: started from the native build, client connected, `/jei give minecraft:diamond 5` gave five\n  diamonds.\n- Pack: installed from the zip into a fresh instance and played.\n\n### Source, licence and multiplayer\n\nThe source is https://github.com/HippedPainter68/hippeds-jei, MIT. A port of mezz's JEI: his copyright notice stays\nin the package's `LICENSE`, JEI's language files and GUI sprites ship inside it under that licence, and the source\nREADME links the original. No Minecraft code, textures or data tables: items, recipes, tags, model data and burn\ntimes are read at runtime from the player's own game files.\n\n**Multiplayer:** reading is client-side only. Cheat mode is off by default, and in survival the mod only asks the\nserver — nothing is given on a server that has not made the player an operator.\n",
+   "authors": [
+    "mezz",
+    "DeportedToHell",
+    "Horizon JEI contributors"
+   ],
+   "owners": [
+    "HippedPainter68"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/HippedPainter68/hippeds-jei",
+   "icon": null,
+   "screenshots": [],
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "jei",
+    "recipes",
+    "items",
+    "search",
+    "bookmarks",
+    "crafting",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "0.10.12",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "jei_hzn-0.10.12.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/jei_hzn-0.10.12/jei_hzn-0.10.12.hmod",
+      "size": 243139,
+      "sha256": "9e550bd5c10524c7acd9bf85e2f5c3ac12ee1beff398810ae0edeceeac038e6d"
+     },
+     "changelog": "Renamed to jei_hzn (the id jei is archived under its original author) and to Hippeds Just Enough Items for Horizon. Everything else is the 0.10.10 feature set. Builds on Nightly 2026-11-22 (2b77287) with Mixins e59da90."
+    }
+   ],
+   "downloads": 281
+  },
+  {
+   "id": "keybindbundles",
+   "kind": "native-mod",
+   "name": "KeyBind Bundles",
+   "summary": "A Horizon port of keybindbundles.",
+   "description": "Some servers may not allow input tweaks; check a server's rules before using it in multiplayer.\n\nA port of [keybindbundles](https://github.com/MatyrobbrtMods/KeyBindBundles) by Matyrobbrt.\n\nRe-cut at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be and implemented triggerKeymappingOnRelease: a press arms the bookmarked mapping and the release commits it once. Also fixed the engage-path pre-held suppression found by the new tests. Proved press/release trigger counts in game and the inverted SELFTEST leg.\n",
+   "authors": [
+    "Matyrobbrt, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/keybindbundles",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "keybindbundles.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/keybindbundles-0.1.2/keybindbundles.hmod",
+      "size": 34173,
+      "sha256": "071578b6ffb0179a9ad5fb2800f87d647cdd4e15196caee48494dcc3db810600"
+     },
+     "changelog": "Re-cut at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be and implemented triggerKeymappingOnRelease: a press arms the bookmarked mapping and the release commits it once. Also fixed the engage-path pre-held suppression found by the new tests. Proved press/release trigger counts in game and the inverted SELFTEST leg."
+    }
+   ],
+   "downloads": 51,
+   "screenshots": []
+  },
+  {
+   "id": "keybindspurger",
+   "kind": "native-mod",
+   "name": "KeybindsPurger",
+   "summary": "A Horizon port of keybindspurger.",
+   "description": "Multiplayer warning: this client mod alters local key handling only and sends no packets, but server operators may disallow client-side modifications; check your server's rules before joining multiplayer with it enabled.\n\nSome servers may not allow input tweaks; check a server's rules before using it in multiplayer.\n\nA port of [keybindspurger](https://github.com/ZedDevStuff/KeybindsPurger) by ZedDevStuff.\n\nRe-cut at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be and persisted the purge rules and selected category to config/keybindspurger/state.toml via ConfigFiles, restoring them on relaunch. Proved the post-relaunch purged state, exempt-category differential, and inverted SELFTEST leg in game.\n",
+   "authors": [
+    "ZedDevStuff, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/keybindspurger",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.8",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "keybindspurger.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/keybindspurger-0.1.8/keybindspurger.hmod",
+      "size": 49753,
+      "sha256": "f4965ba654b65fb0f40cb2c6452e344175c903a83dc0959b015b03b3f69110ba"
+     },
+     "changelog": "Movement, inventory and misc purge legs (0.1.8): three new representative status tokens jumpkey, inventorykey and screenshotkey, derived from the pin keybind defaults (keybinds.rs: key.jump = key.keyboard.space line 16, key.inventory = key.keyboard.e line 20, key.screenshot = key.keyboard.f2 line 33; key.fullbright rejected because the pin default is already key.keyboard.unknown line 89; attackkey does not cover movement because key.attack is gameplay line 10). Each category is driven through widget selection, purge-category and reset in game: movement purge leaves jumpkey unknown with attack/chat/debug untouched and reset restores space; inventory purge leaves inventorykey unknown and reset restores e; misc purge leaves screenshotkey unknown and reset restores f2; misc persistence across quit and relaunch (schema-2 config purged=[misc], still unknown after relaunch, reset restores f2). All carried legs green in the same run (multiplayer, creative, spectator, debug, gameplay, purge-all, non-vanilla, schema-2 persistence); default PASS EXIT:0, SELFTEST and CONTROL each FAIL EXIT:1 with per-leg survival blocks. Ladder at pin 11cd443: 56 unit tests pass (red-first 3 token tests failed), clippy and fmt clean, check and fits green, package built twice byte-identical. Infrastructure note: the remote cannot native-build (ALSA/udev, no sudo), so the export was built in one local slot lease and rsynced sha256-identical both sides. Vanilla Controls row record stands blocked(no-controls-row-surface).\n"
+    }
+   ],
+   "downloads": 22,
+   "screenshots": []
+  },
+  {
+   "id": "keystrokes",
+   "kind": "mod",
+   "name": "Keystrokes",
+   "summary": "Your movement keys, mouse buttons and space bar in a corner, lit while held, with clicks per second.",
+   "description": "Horizon's own keystrokes overlay, an official Horizon Extra, formerly an extra in Options > Horizon Extras.\n\n- Forward, left, back and right as you bound them, the two mouse buttons and the space bar, lit while held.\n- Clicks per second under each mouse button (can be turned off).\n- Settings: Options > Mods > Keystrokes > Config (corner; clicks per second).\n\nIt reads which keys you hold and your clicks, and draws on the HUD: nothing else.\n\nNow a WebAssembly mod (3.0.0): install it on the launcher's Mods page, with nothing to build. Your settings carry over\nfrom earlier versions, and the first time from Options > Horizon Extras. Its source is\n[horizon-mods/native/keystrokes](https://github.com/horizon-rust/horizon-mods/tree/main/native/keystrokes).\n",
+   "authors": [
+    "Horizon"
+   ],
+   "owners": [
+    "horizon-rust"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/horizon-rust/horizon-mods/tree/main/native/keystrokes",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "keystrokes",
+    "hud",
+    "cps",
+    "pvp"
+   ],
+   "versions": [
+    {
+     "version": "3.0.1",
+     "published": "2026-11-21",
+     "game": "26.3",
+     "file": {
+      "name": "keystrokes-3.0.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/keystrokes-3.0.1/keystrokes-3.0.1.hmod",
+      "size": 2904742,
+      "sha256": "607f263b00e7321e053550198be8b0dd9a1707aef367393d1f0bdfff3dcd958d"
+     },
+     "changelog": "A mouse click and a key bound to attack or use in the same frame now count as two clicks per second, not one. Takes the old Horizon Extras settings again on the next start when one of them wasn't kept. Built on the 0a875da SDK."
+    }
+   ],
+   "downloads": 5327,
+   "screenshots": []
+  },
+  {
+   "id": "login_guard",
+   "kind": "native-mod",
+   "name": "Login Guard",
+   "summary": "Server-side login and registration gate with Argon2id passwords, limbo hold, interaction locks, and English/Lithuanian messages.",
+   "description": "Login Guard is a server-side login and registration gate for Horizon dedicated servers. Players who join must authenticate before they can play: until they do, they are held in a sealed limbo box, frozen, invulnerable, and unable to chat, run commands, open containers, break or place blocks, attack entities, or pick up items. Passwords are stored only as salted Argon2id hashes in the world's `horizon-mod-data/login_guard/accounts.tsv`.\n\n- `/register <password> <password>` creates an account on first join; no registration code is required by default.\n- `/login <password>` releases the player from limbo and restores their position, game mode, and inventory state.\n- `/logout` and `/changepassword <old> <new>` are available to authenticated players.\n- Operators get `/auth reset|unregister|register|code|setcode|list|reload|lang`.\n- Failed attempts are rate-limited per address and locked out per account; the state is fail-closed if the account file cannot be read.\n- English and Lithuanian ship built in. Any other language can be added without rebuilding by copying `en.lang`, translating the values, and selecting the code with `/auth lang <code>`; the files live in `config/login_guard/lang/`.\n\nConfiguration is in `config/login_guard.toml`: registration code on/off, language, minimum password length, attempt and lockout limits, login timeout, reminder interval, and the limbo coordinates. The default is open registration with no code.\n\nThis is a native source package: Horizon Launcher builds it against the pinned SDK. Native code runs unsandboxed with the server's permissions. Login Guard protects account names on offline-mode servers, but it is not a replacement for Mojang authentication.\n\nThe exact-SDK build record (the pinned SDK identity, the launcher's `native-mods.json`, the `cargo horizon-mod build` and `check` output, and every source file hash in the package) is in the source repository: [BUILD.md](https://github.com/Vincas94/login-guard/blob/4f88f55823d8322ebd1b6bee0112e22d26bf2b1c/BUILD.md).\n",
+   "authors": [
+    "Vincas94"
+   ],
+   "owners": [
+    "Vincas94"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/Vincas94/login-guard",
+   "icon": null,
+   "categories": [
+    "management",
+    "utility"
+   ],
+   "tags": [
+    "login",
+    "authentication",
+    "password",
+    "security",
+    "server",
+    "offline-mode",
+    "i18n"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "login_guard.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/login_guard-0.1.0/login_guard.hmod",
+      "size": 66732,
+      "sha256": "34b10b862c485afef6c017be66c83ed3d5a1525898f9721e918bbc3589914dda"
+     },
+     "changelog": "First release: Argon2id accounts, a limbo login hold, interaction and command gates, `/login`, `/register`, `/logout` and `/changepassword`, operator `/auth` tools, English and Lithuanian with external `.lang` files, and open registration with no code by default.\n\nExact-SDK build record: [BUILD.md](https://github.com/Vincas94/login-guard/blob/4f88f55823d8322ebd1b6bee0112e22d26bf2b1c/BUILD.md) (pinned Horizon and Mixins, launcher `native-mods.json`, build and check output, source file hashes).\n"
+    }
+   ],
+   "downloads": 22,
+   "screenshots": []
+  },
+  {
+   "id": "lootr",
+   "kind": "native-mod",
+   "name": "Lootr for Horizon",
+   "summary": "Give each player their own loot in structure chests, trapped chests, barrels and shulker boxes.",
+   "description": "Explore a structure together without racing to open the chest first. Each player gets a separate inventory in eligible loot containers. Leave items behind and they will still be there when you return, even after a server restart.\n\nEligible containers with a pending loot table convert after chunk load or on first open. An active hopper can reach a container before the first conversion tick. Private milestones track your first claims at 10, 25, 50 and 100 containers.\n\n**Installation** • This is the native 0.4.7 prerelease for Minecraft 26.3, Horizon 11cd443, Mod API 0.2. Use the same build and variant on clients and the server. The launcher compiles the native code locally. Install only one Lootr variant. Back up your world before upgrading or removing the mod because converted containers use Lootr block IDs.\n\nAn unofficial port of [Lootr](https://github.com/LootrMinecraft/Lootr) by Noobanidus and the Lootr contributors. Chunk preparation and viewer-specific appearance adapt work from [Craftorio](https://github.com/craftorio/horizon-lootr-public-fork). The textures and icon use allenplay7's Treasurework artwork. [Credits and licences](https://github.com/allenplay7/lootr-horizon/blob/v0.4.7/NOTICE.md)\n",
+   "authors": [
+    "allenplay7",
+    "Noobanidus and the Lootr contributors (original mod)",
+    "Craftorio (fork contributions)"
+   ],
+   "owners": [
+    "allenplay7"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/allenplay7/lootr-horizon",
+   "icon": null,
+   "categories": [
+    "adventure",
+    "storage"
+   ],
+   "tags": [
+    "multiplayer",
+    "loot",
+    "chests",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "0.4.7",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "lootr-0.4.7.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/lootr-0.4.7/lootr-0.4.7.hmod",
+      "size": 147039,
+      "sha256": "107da4bf62e3be1c2e5c7a66324addb76fd94a1507919dea4af86e92d689e04d"
+     },
+     "changelog": "Adds private first-claim statistics and advancement milestones at 10, 25, 50 and 100 containers. Prerelease tested with two players, restarts and a v0.4.6 save upgrade."
+    }
+   ],
+   "downloads": 23,
+   "screenshots": []
+  },
+  {
+   "id": "mns",
+   "kind": "native-mod",
+   "name": "Moog's Nether Structures",
+   "summary": "A Horizon port of mns.",
+   "description": "A port of [mns](https://github.com/FinnSetchell/MoogsNetherStructures2) by FinnSetchell.\n\nFirst publication at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be: a clean-room data carry of MoogsNetherStructures 3.1.1 (LGPL-3.0-only, rank 1 — jar neoforge.mods.toml declares LGPLv3 and upstream carries a single root LGPL LICENSE with no asset rider, so templates/loot/tags travel under the same licence with attribution in-package). Inventory: 52 structures (all naming the Moog library type, mapped via the pin's carry to minecraft:jigsaw + horizon:start_checks/piece_limited — no own StructureType needed, moogs_structures library not scaffolded), 42 sets (advanced_random_spread x1.65 verified per set), 168 pools/307 elements, 12 processor lists, 476 templates, 34 loot tables, 5 biome tags. One upstream defect fixed: minecraft:chain -> minecraft:iron_chain in 147 templates. Recorded not-ported: when_replacing rules (preset off), vanilla_loot_swap (no-op while preset off), no_basalt/no_delta library tags, spawn_overrides; blocked(no-moogs-surface|moogs_structures:equip_armor_stand_processor) x1. Proved in game on the exact bytes: shrine gold_block 0->10, sword gilded_blackstone 0->79, small_arena deepslate_brick_stairs 0->190 (exact template counts, thresholds derived from palettes, anchor-depth scans); unmodded control refuses with 0; SELFTEST=structure inverts to FAIL/EXIT:1. Ladder: unit red->green, clippy/fmt clean, carry verify PASS (52/42/168/476/34), check + fits green, package built twice byte-identical.\n",
+   "authors": [
+    "FinnSetchell, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "LGPL-3.0-only",
+   "source": "https://github.com/AdLf0208/mns",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.4",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "mns.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mns-0.1.4/mns.hmod",
+      "size": 3932044,
+      "sha256": "bcab5b6fa31499f8c9704ad7c5c31e542c1141b7891bbc1d500cefdfb00d575a"
+     },
+     "changelog": "Moog's Nether Structures 0.1.4 (sweep 14): fixes jar very_small_nether_brick start pool defect (patch 5): jar structure declares start_pool mns:very_small_blackstone_start_pool selecting very_small_blackstone_1 template, while jar's own very_small_nether_brick_start_pool selecting very_small_nether_brick_1 is referenced by no structure (all siblings 1:1 naming). Patch rewires carried pool (TDD red POOL CHECK:FAIL exit 1 to green), recorded defect 6; compatible where cheap: blackstone ruin still places under mns:very_small_blackstone. Completes placement sweep: all seven very_small_* ruins proven in game (very_small_blackstone 3, _2 slab 4, _3 cracked 3, _4 1, very_small_nether_brick 3 cracked_nether_bricks after patch, _2 nether_bricks 2, _3 cracked_nether_bricks 3 — each 0-before to exact template count with two distinct polled ctl block readbacks, sites east of x=28280). Coverage 52/52 structures placed in game; arena remains blocked(piece_limited-assemble-returns-none) at this pin (not re-probed). Ladder at pin 11cd443: unit/clippy/fmt clean, CHAIN/SPAWNER/TRIAL/DEPTH/POOL CHECK PASS, VERIFY PASS structures=52 sets=42 pools=168 templates=476 loot=34, package built twice byte-identical, check and fits green. BUILD_LOCAL=1 scoped to check lease only; e2e local slot form as slices 1-13."
+    }
+   ],
+   "downloads": 38,
+   "screenshots": []
+  },
+  {
+   "id": "mocreatures_horizon",
+   "kind": "native-mod",
+   "name": "Mo' Creatures for Horizon",
+   "summary": "An unofficial port bringing wildlife, aquatic creatures, mounts and monsters to Horizon 26.3.",
+   "description": "An unofficial native Horizon port of [DrZhark's Mo' Creatures](https://www.curseforge.com/minecraft/mc-mods/mo-creatures), based in part on [Mo' Creatures Extended](https://github.com/Elite-Modding-Team/MoCreaturesExtended/tree/d98aa8773c25026e404421168d5e53280aef2ba6). The 289 living mob and form IDs include variants and alternate forms. Standalone uses the default spawn weights; All The Vibes is not required.\n\n\nTargets the exact Horizon 26.3 engine revision 8f83e5c85ae3b9a117f742e8d91170c5c9080a06. The package contains native source for the matching SDK, not a Java mod JAR. Native code runs with your permissions.\n\n\n[Ten in-game screenshots and the roster](https://github.com/TustMeImLying/mocreatures-horizon/tree/v0.11.0/gallery). The source includes upstream credits, GPLv3 and the separate CC BY 4.0 notice. See the release notes for test coverage and known differences.\n",
+   "authors": [
+    "DrZhark",
+    "Mo' Creatures Extended contributors",
+    "All The Vibes port contributors"
+   ],
+   "owners": [
+    "TustMeImLying"
+   ],
+   "license": "GPL-3.0-only AND CC-BY-4.0",
+   "source": "https://github.com/TustMeImLying/mocreatures-horizon",
+   "categories": [
+    "mobs"
+   ],
+   "tags": [
+    "wildlife",
+    "animals",
+    "mounts"
+   ],
+   "icon": null,
+   "versions": [
+    {
+     "version": "0.11.0",
+     "published": "2026-12-11",
+     "game": "26.3",
+     "file": {
+      "name": "mocreatures_horizon-0.11.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mocreatures_horizon-0.11.0/mocreatures_horizon-0.11.0.hmod",
+      "size": 1817996,
+      "sha256": "5039c5eca9b176fb4528c54ed1f3541c818c08d6b17e4def528406d7ec3f9861"
+     },
+     "changelog": "First standalone release for Horizon 26.3, revision 8f83e5c; Windows standalone verified."
+    }
+   ],
+   "downloads": 38,
+   "screenshots": []
+  },
+  {
+   "id": "momawds_optimization",
+   "kind": "mod",
+   "name": "Momawd's Optimization Mod",
+   "summary": "All-in-one client FPS and world TPS optimizer with presets, XP clumping, and optional FPS/MSPT mini-HUD.",
+   "description": "Sandboxed WebAssembly (`.hmod`) all-in-one **client FPS + world/server TPS** optimization mod built for **Horizon 26.3** (`api = \"0.2\"`, `side = \"both\"`).\n\n## Client FPS & Frame-Time Optimizations\n- **Dynamic Background, Minimized & Menu FPS Governor:** Automatically lowers framerate while the game window is unfocused (`5–60 FPS` configurable) and drops to `1 FPS` while minimized to cut background GPU power and heat. Caps idle menu FPS in Competitive (`120`) and Max FPS (`60`) profiles.\n- **Distance Item-Frame 3D Content Culling:** Skips drawing expensive 3D item and map models inside distant item frames (`48m` / `32m` / `18m` by preset, tightening automatically under active `< 45 FPS` pressure) while keeping the item frame itself visible.\n- **Adaptive Ambient Swirl & Crowd Name-Tag Relief:** Suppresses redundant ambient beacon swirls and crowd armor-stand name-tag overdraw under load without revealing hidden effects, hidden name tags, or hiding player name tags.\n\n## World & Server TPS Optimizations *(Off by Default — Opt-In)*\n> **Multiplayer Warning:** Both world/server simulation optimizations below (**Lossless XP Orb Clumping** and **Adaptive MSPT & Explosion Guard**) are **off by default** because they modify XP pickup/cooldown and server simulation behavior. Please check multiplayer server rules before enabling them.\n\n- **Lossless `u128` XP Orb Clumping & Instant Pickup** *(default: Off)*: Merges nearby experience orbs of any denomination into exact saved-NBT `(i16 Value, i32 Count)` representations with zero lost XP points, collapses multi-count orbs on pickup, and clears XP pickup cooldowns.\n- **Adaptive MSPT Wildlife Pacer & Chain-Explosion Guard** *(default: Off)*: Leaves healthy server ticks untouched; during MSPT spikes above your preset's threshold, deterministically phase-staggers ambient wildlife (`bat`, `cod`, `salmon`, `tropical_fish`, `tadpole`, `squid`, `glow_squid`) and caps redundant trailing entity blast-exposure walks on the 4th+ simultaneous explosion in a single tick.\n\n## Settings & Mini-HUD\nConfigure live in **Options > Mods > Momawd's Optimization Mod > Config** (English & Polish):\n- **Presets:** `Balanced` / `Competitive` / `Max FPS`\n- **Mini-HUD:** `Off` / `Compact (FPS + MSPT)` / `Detailed (FPS + 1% Low + MSPT + Optimizations)` with selectable screen corner and automatic yield to `F3`.\n",
+   "authors": [
+    "Momawd"
+   ],
+   "owners": [
+    "mikolajlabuda17-lang"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/mikolajlabuda17-lang/momawds-optimization",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "optimization",
+    "fps",
+    "tps",
+    "performance",
+    "xp",
+    "hud"
+   ],
+   "screenshots": [],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-22",
+     "game": "26.3",
+     "file": {
+      "name": "momawds_optimization-1.0.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/momawds_optimization-1.0.0/momawds_optimization-1.0.0.hmod",
+      "size": 3737644,
+      "sha256": "0801390cd888c89cf0f0f392f881ac96cd500c7d5dc3d8dcd4fb3dd49a13e90a"
+     },
+     "changelog": "Initial release: sandboxed WebAssembly all-in-one client FPS and world TPS optimization mod with presets, settings page, lossless XP orb clumping, adaptive MSPT & explosion guard, and optional FPS/1% low/MSPT mini-HUD."
+    }
+   ],
+   "downloads": 1539
+  },
+  {
+   "id": "moreoverlays",
+   "kind": "native-mod",
+   "name": "More Overlays Updated",
+   "summary": "A Horizon port of moreoverlays.",
+   "description": "Some servers may not allow overlays; check a server's rules before using it in multiplayer.\n\nA port of [moreoverlays](https://github.com/r8420/MoreOverlays-updated) by r8420.\n\nRe-cut at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be; the mod now writes its default config/moreoverlays/config.cfg when absent and live-reloads edits without a relaunch. Proved the configured colour in the sealed lit room, the zero-pixel unmodded control, and the inverted SELFTEST leg.\n",
+   "authors": [
+    "r8420, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/moreoverlays",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "moreoverlays.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/moreoverlays-0.1.2/moreoverlays.hmod",
+      "size": 22582,
+      "sha256": "564ed023b56b5124c2976d313e7739d7d55014f008a08e127ff60920bde3cdfe"
+     },
+     "changelog": "Re-cut at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be; the mod now writes its default config/moreoverlays/config.cfg when absent and live-reloads edits without a relaunch. Proved the configured colour in the sealed lit room, the zero-pixel unmodded control, and the inverted SELFTEST leg."
+    }
+   ],
+   "downloads": 53,
+   "screenshots": []
+  },
+  {
+   "id": "mss",
+   "kind": "native-mod",
+   "name": "Moog's Soaring Structures",
+   "summary": "A Horizon port of mss.",
+   "description": "A port of [mss](https://github.com/FinnSetchell/MoogsSoaringStructures) by FinnSetchell.\n\nFirst publication at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be: a clean-room data carry of MoogsSoaringStructures 2.2.0 (LGPL-3.0-only, rank 1 — jar mods.toml/fabric.mod.json declare LGPL-3.0 and COPYING is the plain GPLv3 text incorporated by the LGPL, with no ARR dual-licence rider for templates, verified by the orchestrator; ledger GPL-3.0-only was stale). Inventory: 35 structures (all naming the Moog library type, mapped via the pin's carry to minecraft:jigsaw + horizon:start_checks/piece_limited — no own StructureType needed, moogs_structures library not scaffolded), 28 sets, 94 pools, 22 processor lists, 131 templates, 28 loot tables, 15 tags. One family blocked: mss:arena placement returns none from piece_limited assemble at every probed site/y (carried and unit-verified, recorded blocked(piece_limited-assemble-returns-none)). Proved in game on the exact bytes: tree_1 moss_block 0->44 (exact template count), mushroom mycelium 0->323 and red_mushroom_block 106, desert_well mangrove_roots 0->111 (anchor-depth counting with before-counts proving sites empty); unknown id refused; unmodded control refuses; SELFTEST=structure inverts to FAIL/EXIT:1. Ladder: unit red->green, clippy/fmt clean, carry verify PASS, check + fits green, package built twice byte-identical.\n",
+   "authors": [
+    "FinnSetchell",
+    "AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "LGPL-3.0-only",
+   "source": "https://github.com/AdLf0208/mss",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-12-11",
+     "game": "26.3",
+     "file": {
+      "name": "mss.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mss-0.1.0/mss.hmod",
+      "size": 5059135,
+      "sha256": "aa9fa862e0fb8e2979a79ca45014b7c84a97d1d67ad0f847e22b2d077d3da91b"
+     },
+     "changelog": "First publication at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be: a clean-room data carry of MoogsSoaringStructures 2.2.0 (LGPL-3.0-only, rank 1 — jar mods.toml/fabric.mod.json declare LGPL-3.0 and COPYING is the plain GPLv3 text incorporated by the LGPL, with no ARR dual-licence rider for templates, verified by the orchestrator; ledger GPL-3.0-only was stale). Inventory: 35 structures (all naming the Moog library type, mapped via the pin's carry to minecraft:jigsaw + horizon:start_checks/piece_limited — no own StructureType needed, moogs_structures library not scaffolded), 28 sets, 94 pools, 22 processor lists, 131 templates, 28 loot tables, 15 tags. One family blocked: mss:arena placement returns none from piece_limited assemble at every probed site/y (carried and unit-verified, recorded blocked(piece_limited-assemble-returns-none)). Proved in game on the exact bytes: tree_1 moss_block 0->44 (exact template count), mushroom mycelium 0->323 and red_mushroom_block 106, desert_well mangrove_roots 0->111 (anchor-depth counting with before-counts proving sites empty); unknown id refused; unmodded control refuses; SELFTEST=structure inverts to FAIL/EXIT:1. Ladder: unit red->green, clippy/fmt clean, carry verify PASS, check + fits green, package built twice byte-identical."
+    }
+   ],
+   "downloads": 34,
+   "screenshots": []
+  },
+  {
+   "id": "navis_hotbar_keys",
+   "kind": "native-mod",
+   "name": "Navi's Hotbar Keys",
+   "summary": "See which key picks each hotbar slot, right on the slot: your real bindings, shortened to fit.",
+   "description": "See which key picks each hotbar slot, right on the slot. Part of **Navi's Mods**.\n\n- Each hotbar slot shows the key its **Hotbar Slot** binding uses, as the game names it, shortened to fit: `1`, `M4` (mouse button 4), `LSH` (left Shift), `N7` (keypad 7).\n- Short names use the game's own text; longer ones a crisp 3 × 5 pixel font, so every label stays inside its slot.\n- Settings: label every slot or **only changed keys** (the ones not on 1 to 9), the **top-left or top-right** corner (the bottom corners stay free for the item count), and the label size.\n\nClient-side only and works on any server. It reads only your own key bindings and draws on the HUD, and changes nothing about gameplay or input. No network access, no files and no mixins: it uses the portable mod API only, and the launcher compiles it against the Horizon build you play.\n\nOriginal code and pixel font written for Horizon (MIT). The idea of labelling hotbar slots with their keys is inspired by [KeyOverlay](https://github.com/IseyitThe/KeyOverlay) by IseyitThe; this mod copies no code, textures or text from it or any other mod, and is not affiliated with it.\n",
+   "authors": [
+    "Navitank"
+   ],
+   "owners": [
+    "halocore099"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/halocore099/navis-mods/tree/main/navis_hotbar_keys",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "hotbar",
+    "keybinds",
+    "hud",
+    "qol",
+    "client-side",
+    "navis"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-12-11",
+     "game": "26.3",
+     "file": {
+      "name": "navis_hotbar_keys-0.1.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/navis_hotbar_keys-0.1.0/navis_hotbar_keys-0.1.0.hmod",
+      "size": 13463,
+      "sha256": "7d75fef9e144c846bc542b454790663b4494c590d160b4b08a6aed584c335f09"
+     },
+     "changelog": "First release. A native mod on the portable mod API (no mixins, no internals), so the launcher compiles it against the build you play; tested on Nightly 2026-12-06 (11cd443)."
+    }
+   ],
+   "downloads": 59,
+   "screenshots": []
+  },
+  {
+   "id": "navis_shulker_tooltips",
+   "kind": "native-mod",
+   "name": "Navi's Shulker Tooltips",
+   "summary": "See inside shulker boxes in their tooltip: a vanilla-style panel tinted in the box's colour, merged by default, Shift for the real slots.",
+   "description": "See what a shulker box holds without placing it. Part of **Navi's Mods**.\n\n- **Always on, no key needed.** Hover a filled shulker box to see its contents inside the normal tooltip, drawn as a vanilla-style container panel (grey face, bevelled edges, sunken slots) tinted in the box's dye colour.\n- **Merged view** by default: identical stacks are added up and sorted largest first, so a box of 27 stacks of cobblestone reads as one icon marked `1.7k`. **Hold Shift** for the box's real 9×3 slot layout.\n- A setting shows the preview only while Shift is held instead (Alt+Shift for the slot layout), with a \"Contains N stack(s)\" line and key hints until then; another turns the box colour off.\n- Replaces vanilla's \"64 x Oak Log … and N more…\" text list.\n\nClient-side only and works on any server. It reads only the hovered stack's own `minecraft:container` component, which the server already sends. No network access, no files and no mixins: it uses the portable mod API only, and the launcher compiles it against the Horizon build you play.\n\nOriginal code written for Horizon (MIT). The panel style is inspired by [ShulkerBoxTooltip](https://github.com/MisterPeModder/ShulkerBoxTooltip) (MIT) by MisterPeModder; this mod copies no code, textures or text from it or any other mod, and is not affiliated with it.\n",
+   "authors": [
+    "Navitank"
+   ],
+   "owners": [
+    "halocore099"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/halocore099/navis-mods/tree/main/navis_shulker_tooltips",
+   "icon": null,
+   "categories": [
+    "utility",
+    "storage"
+   ],
+   "tags": [
+    "shulker",
+    "tooltip",
+    "preview",
+    "inventory",
+    "qol",
+    "client-side",
+    "navis"
+   ],
+   "versions": [
+    {
+     "version": "0.2.1",
+     "published": "2026-12-11",
+     "game": "26.3",
+     "file": {
+      "name": "navis_shulker_tooltips-0.2.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/navis_shulker_tooltips-0.2.1/navis_shulker_tooltips-0.2.1.hmod",
+      "size": 18210,
+      "sha256": "3fd75827dc859b089a8a10343fa404e9262d11a58f31ecd58a085ed20455aa81"
+     },
+     "changelog": "First listed version. A native mod on the portable mod API (no mixins, no internals), so the launcher compiles it against the build you play; tested on Nightly 2026-12-06 (11cd443)."
+    }
+   ],
+   "downloads": 95,
+   "screenshots": []
+  },
+  {
+   "id": "navis_voice_chat",
+   "kind": "native-mod",
+   "name": "Navi's Voice Chat",
+   "summary": "Proximity voice chat that works with Simple Voice Chat servers: push to talk or voice activation, groups, per-player volume and a noise filter.",
+   "description": "Proximity voice chat for Horizon that works with **Simple Voice Chat** servers (2.6 and 2.7). Part of **Navi's Mods**. Join a server that runs Simple Voice Chat and talk to the players there, whether they use Simple Voice Chat or this mod.\n\n- **Push to talk** (hold Z) or **voice activation** with an adjustable threshold; **whisper** (unbound by default), **mute** (M) and **deafen** (N).\n- **Noise filter** (on by default): removes steady background noise from your microphone, with RNNoise's network.\n- Nearby players' voices come **from where they stand**: left or right of you, fading with distance.\n- **Panel** (J) with three tabs:\n  - **Voice**: activation, noise filter, a live microphone meter with the threshold on it, microphone gain, voice volume, and the microphone and speaker devices. Not on a server, it runs a microphone test.\n  - **Players**: the players in voice range (closest first, with distance) or everyone, searchable, each with a volume slider (0 to 200 %) and a mute button, kept per player.\n  - **Groups**: the server's groups, searchable, with a lock on passworded ones, their type explained, and their members; create a group (name, password, normal / open / isolated) or join one.\n- A small indicator shows your voice state, and who is talking, with faces: players near you show their real face, drawn by the game.\n\n**Network and privacy:** on a server with Simple Voice Chat, the mod asks the server for voice chat over the game connection, then exchanges encrypted voice (AES-128-GCM) with that server's voice port over UDP. Your microphone is sent only while push to talk is held or, with voice activation, while you are louder than the threshold, never while muted or deafened. It connects to nothing else, and in single player or on servers without voice chat it sends nothing.\n\nThe voice protocol is implemented from its description; no code of Simple Voice Chat is used. Sound devices are opened with the same audio crate and version the game uses, and nothing of the game is patched (no mixins), so it keeps working across Horizon builds.\n\nOriginal code and icon written for Horizon (MIT). Works with servers running [Simple Voice Chat](https://github.com/henkelmax/simple-voice-chat) by henkelmax; this mod is not affiliated with it and copies no code, textures or text from it.\n",
+   "authors": [
+    "Navitank"
+   ],
+   "owners": [
+    "halocore099"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/halocore099/navis-mods/tree/main/navis_voice_chat",
+   "icon": null,
+   "categories": [
+    "social",
+    "utility"
+   ],
+   "tags": [
+    "voice",
+    "voice-chat",
+    "proximity",
+    "simple-voice-chat",
+    "push-to-talk",
+    "client-side",
+    "navis"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "navis_voice_chat-0.1.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/navis_voice_chat-0.1.0/navis_voice_chat-0.1.0.hmod",
+      "size": 55047,
+      "sha256": "e49923de763ef352622589f61d74c3af6bc42f4d9c73dfe8730a0c359f6b7a13"
+     },
+     "changelog": "First release: proximity voice with Simple Voice Chat 2.6 and 2.7 servers; push to talk, voice activation, whisper, mute and deafen; directional voices; settings panel (J) with mic meter and device choice. Tested on Nightly 2026-12-06 (11cd443)."
+    }
+   ],
+   "downloads": 145,
+   "screenshots": []
+  },
+  {
+   "id": "nismos_better_double_doors",
+   "kind": "mod",
+   "name": "Nismo's Better Double Doors",
+   "summary": "Opt in to paired wooden doors with /doubledoors on. Sneak-click to use one door.",
+   "description": "Place two matching vanilla wooden doors side by side with the same facing and opposite hinges. Powered doors, copper doors and iron doors are excluded. The partner changes only after the first door changes.\n\nMultiplayer warning: Pairing starts OFF. An operator (level 2+) can enable it for the world with /doubledoors on. The setting persists across restarts. Sneak to operate one door. A partner door can change without a separate claim or lock check. Test protections before multiplayer use. Check server rules first. Features may be disallowed or trigger anti-cheat. Dedicated servers are unverified.",
+   "authors": [
+    "Nismo6921"
+   ],
+   "owners": [
+    "anthonykour"
+   ],
+   "license": "CC-BY-NC-SA-4.0",
+   "source": "https://github.com/anthonykour/nismos-better-double-doors",
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "doors",
+    "building"
+   ],
+   "icon": null,
+   "versions": [
+    {
+     "version": "1.0.1",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "nismos_better_double_doors.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/nismos_better_double_doors-1.0.1/nismos_better_double_doors.hmod",
+      "size": 3042817,
+      "sha256": "309b65e6f4e4734cf7c135b9577d5a4d7a786db5e4b11c10f1473516bbc64be0"
+     },
+     "changelog": "Pairing now defaults to off with per-world operator controls. Includes the SDK notices and GPL v3 and LGPL v3 texts."
+    }
+   ],
+   "downloads": 32,
+   "screenshots": []
+  },
+  {
+   "id": "nismos_creative_flight",
+   "kind": "mod",
+   "name": "Nismo's Creative Flight",
+   "summary": "Toggle Survival flight with /fly and descend at a controlled speed when switching flight off in midair.",
+   "description": "Double-tap Jump after /fly on to take off. Use /fly off in midair for a protected descent. Hold Sneak to descend faster. Flight and controlled descent resume on rejoining.\n\nMultiplayer warning: The server must install this mod to grant Survival flight. Installation enables the command for every Survival player, with no operator check. Flight permission may persist in player data. Turn it off on the ground before removing the mod. Check server rules first. Features may be disallowed or trigger anti-cheat. Dedicated servers are unverified.",
+   "authors": [
+    "Nismo6921"
+   ],
+   "owners": [
+    "anthonykour"
+   ],
+   "license": "CC-BY-NC-SA-4.0",
+   "source": "https://github.com/anthonykour/nismos-creative-flight",
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "flight",
+    "survival"
+   ],
+   "icon": null,
+   "versions": [
+    {
+     "version": "1.0.2",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "nismos_creative_flight.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/nismos_creative_flight-1.0.2/nismos_creative_flight.hmod",
+      "size": 3056531,
+      "sha256": "3d77947f53e0dbc48572dad5edede85feea3a39b9e6344bc3a1671aa998e1ad4"
+     },
+     "changelog": "Includes the SDK notices and GPL v3 and LGPL v3 texts."
+    }
+   ],
+   "downloads": 31,
+   "screenshots": []
+  },
+  {
+   "id": "nismos_night_vision",
+   "kind": "mod",
+   "name": "Nismo's Night Vision",
+   "summary": "Toggle your own night vision with /nv and keep the setting when you reconnect.",
+   "description": "Use /nv, /nv on or /nv off. The effect is hidden and renewed while enabled. Ordinary potion effects take priority. Other mods with identical hidden effect flags may be indistinguishable.\n\nMultiplayer warning: Night vision starts off for new players. The host must install the mod and the player must opt in with /nv. A saved preference can re-enable it on reconnect. Check server rules first. Features may be disallowed or trigger anti-cheat. Dedicated servers are unverified.",
+   "authors": [
+    "Nismo6921"
+   ],
+   "owners": [
+    "anthonykour"
+   ],
+   "license": "CC-BY-NC-SA-4.0",
+   "source": "https://github.com/anthonykour/nismos-night-vision",
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "night-vision",
+    "visibility"
+   ],
+   "icon": null,
+   "versions": [
+    {
+     "version": "1.0.1",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "nismos_night_vision.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/nismos_night_vision-1.0.1/nismos_night_vision.hmod",
+      "size": 3042064,
+      "sha256": "ed230fa56d79a8fd582ce459e1c41e126d30063b79479e8225808d22106b22c0"
+     },
+     "changelog": "Includes the SDK notices and GPL v3 and LGPL v3 texts."
+    }
+   ],
+   "downloads": 155,
+   "screenshots": []
+  },
+  {
+   "id": "nofog",
+   "kind": "mod",
+   "name": "NoFog",
+   "summary": "Press G to toggle fog removal in water, lava and powder snow.",
+   "description": "Use G to switch fog removal on or off for all three environments.",
+   "authors": [
+    "C0lor4"
+   ],
+   "owners": [
+    "C0lor4"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/C0lor4/NoFog",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-19",
+     "game": "26.3",
+     "file": {
+      "name": "nofog.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/nofog-1.0.0/nofog.hmod",
+      "size": 58395,
+      "sha256": "9783522651238534d9cd0a7014d335d4db6d8d13c0452814c164de41227016eb"
+     },
+     "changelog": "Initial release."
+    }
+   ],
+   "downloads": 316,
+   "screenshots": []
+  },
+  {
+   "id": "pipes",
+   "kind": "native-mod",
+   "name": "Classic Pipes",
+   "summary": "Classic Pipes: item and fluid transport pipes — extraction and transport between chests, tanks, furnaces and Tinkers' Construct stations, built on PlutoLib.",
+   "description": "Classic Pipes adds transport pipes in the classic extraction-pipe style:\nan item pipe and an extraction pipe for items, and a fluid pipe and a\nfluid extraction pipe for fluids. Pipes connect to chests, tanks,\nfurnaces and Tinkers' Construct blocks and move items and fluids\nbetween neighbours; an extraction pipe pulls from the block behind it.\n\nEvery behaviour is implemented through PlutoLib's public API — the mod\ninjects nothing itself, on Horizon exactly as on Sunrise, and the same\nsource ships on both platforms.\n\nPlutoLib v1.0.0以降が必要。v1.0.0向けに作成されました。新しいバージョンで動作しない場合は1.0.0を使用してください\n\nThis package is the Horizon edition, built for Horizon game 26.3. It\nships as source; the launcher builds it on the player's computer for\nthe exact game build it is made for.\n",
+   "authors": [
+    "sofia-gros"
+   ],
+   "owners": [
+    "sofia-gros"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/sofia-gros/horizon-mods",
+   "icon": null,
+   "key": "RWSv9pqujQwaoTLsfaMMIYX0VLbv4D8/pKRo5wVqdS0EtAw/naVQiw/G",
+   "categories": [
+    "transportation",
+    "technology"
+   ],
+   "tags": [
+    "pipes",
+    "item-transport",
+    "fluid-transport",
+    "automation"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "pipes.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/pipes-1.0.0/pipes.hmod",
+      "size": 54647,
+      "sha256": "32093c667a35f0ff8395b65b478c252ef43acbc1368e076fe0427149337167cf",
+      "signature": "untrusted comment: signature from minisign secret key\nRUSv9pqujQwaoUBi4E0CrY7bScmfrztBXg5dcAM4E/asEwlP9Nr/YL7y0GyiV25XG3WemzvoGygtnK44GrVOcnT1YlkxqKyfYg0=\ntrusted comment: timestamp:1797069077\tfile:pipes.hmod\thashed\nX6AN23KXuw1gpKR4mctIqZ0N887CGKNi2QTjKBVzAr+v2oi9WK6+vSS91HmCQc5lJRUZOXkhZopCY3dE0O3UCw==\n"
+     },
+     "changelog": "First release"
+    }
+   ],
+   "downloads": 32,
+   "screenshots": []
+  },
+  {
+   "id": "playfulcats",
+   "kind": "native-mod",
+   "name": "PlayfulCats Port",
+   "summary": "Cats and kittens play together, groom one another, and play with dropped wool.",
+   "description": "A native Horizon port of [PlayfulCats by javaminer_](https://www.curseforge.com/minecraft/mc-mods/playfulcats-mod). No All The Vibes install is required. Use stock Horizon 26.3, engine `8f83e5c85ae3b9a117f742e8d91170c5c9080a06`.\n\nOriginal concept, cat and kitten animations, and listing artwork: **javaminer_**. Independently written Horizon Rust implementation: **All The Vibes port contributors**. The Rust code is MIT. The original and derived animation assets remain All Rights Reserved, used with permission. See the [license notice](https://github.com/TustMeImLying/playfulcats-horizon/blob/main/THIRD-PARTY-NOTICES.md) and [the original author's permission](https://github.com/TustMeImLying/playfulcats-horizon/blob/main/docs/upstream-permission.png).\n\n[Watch javaminer_'s original showcase](https://www.youtube.com/watch?v=NzXnSob6oB4). The credited gallery image is from the original showcase, not the Horizon build.\n",
+   "authors": [
+    "javaminer_",
+    "All The Vibes port contributors"
+   ],
+   "owners": [
+    "TustMeImLying"
+   ],
+   "license": "MIT AND LicenseRef-All-Rights-Reserved",
+   "source": "https://github.com/TustMeImLying/playfulcats-horizon",
+   "categories": [
+    "mobs"
+   ],
+   "tags": [
+    "cats",
+    "animals",
+    "animations"
+   ],
+   "icon": null,
+   "screenshots": [],
+   "versions": [
+    {
+     "version": "1.0.1",
+     "published": "2026-12-14",
+     "game": "26.3",
+     "file": {
+      "name": "playfulcats-1.0.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/playfulcats-1.0.1/playfulcats-1.0.1.hmod",
+      "size": 102579,
+      "sha256": "62dcff4dff0ba4dad05a913770171e48735081ecc8e83a5cfec12d5424e57e08"
+     },
+     "changelog": "First catalog release candidate. Cat and kitten play, grooming, and dropped-wool interactions."
+    }
+   ],
+   "downloads": 3
+  },
+  {
+   "id": "pluto_lib",
+   "kind": "native-mod",
+   "name": "PlutoLib",
+   "summary": "A library that absorbs the API differences between Horizon and Sunrise, so a mod built on it can release for both platforms.",
+   "description": "PlutoLib is the library that mods such as Classic Pipes, Stellarsky and Tinkers are built on. It absorbs the API differences between Horizon and Sunrise: a mod is written once against PlutoLib's API, and the same mod can then be released for both platforms.\n\nPlutoLib adds no items, blocks or content of its own. If a mod you want to play is built on PlutoLib, you install PlutoLib alongside it — the mod will say \"PlutoLib v1.0.0 or later required\" — and PlutoLib does the platform work underneath.\n\nWhat it provides to the mods built on it:\n\n- One shared API shape on both platforms: content registries, items, blocks, fluids and tanks, entities, menus, recipes, loot, networking and lifecycle events\n- A portable core: this package uses only the public mod API and carries a uses table, so it keeps working on later game builds as long as the API items it uses are unchanged\n- The build-locked seams are kept out of the core, in the separate PlutoLib Native Pack, so a new game build never takes the whole library down with it\n\nLimitations:\n\n- On the Horizon new-API line, a few API areas are not connected yet and stay inert; the slot-listener subscriptions in particular are not live in this release (the handlers ship in the package and will be connected in a later release)\n- Features that need source-level seams require the PlutoLib Native Pack as well; without it, those features stop and everything else keeps running\n",
+   "authors": [
+    "sofia-gros"
+   ],
+   "owners": [
+    "sofia-gros"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/sofia-gros/horizon-mods",
+   "key": "RWSv9pqujQwaoTLsfaMMIYX0VLbv4D8/pKRo5wVqdS0EtAw/naVQiw/G",
+   "icon": null,
+   "categories": [
+    "library"
+   ],
+   "tags": [
+    "library",
+    "api"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "pluto_lib.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/pluto_lib-1.0.0/pluto_lib.hmod",
+      "size": 657998,
+      "sha256": "1d506aefe237051786a3e54fd3a078d52a4460c69ca99949ef732501b9707df2",
+      "signature": "untrusted comment: signature from minisign secret key\nRUSv9pqujQwaobKtiQVvwSKhdKbngAGqEgoFbiWzfjzjEXztegjplN/gkAONSJssFBtfRvEAe+cI3rdiJ6HaC4lW3vQB0qOb7wQ=\ntrusted comment: timestamp:1797068049\tfile:pluto_lib.hmod\thashed\nzUwSRMQtM0QxfL7h9ZISfp/CR87GgCvGMI6s/4FTN5Hp+TZp1MciJqZQf7OKhGp3j5T2m+HWiAn6VOxUuTygDA==\n"
+     },
+     "changelog": "First release"
+    }
+   ],
+   "downloads": 42,
+   "screenshots": []
+  },
+  {
+   "id": "pluto_lib_pack",
+   "kind": "native-mod",
+   "name": "PlutoLib Native Pack",
+   "summary": "The build-locked native half of PlutoLib: the declared native seams the portable core cannot carry. Requires PlutoLib (pluto_lib).",
+   "description": "The PlutoLib Native Pack is the companion native pack for PlutoLib: the build-locked half of the library, holding the native seams the portable PlutoLib core cannot carry.\n\nInside are the declared native seams — manifest-declared injections, support modules and declared game internals — that parts of PlutoLib stand on. Nothing is woven into the game ahead of time: the launcher applies these seams when it builds the mod for your game build. Among them are the worn-armour layer rendering for armour stands and mobs, block particle tinting, block fact publication at world load, mob-event and throw-sound seams, and the access modules behind PlutoLib's entity, block and item features.\n\nInstall it together with PlutoLib (pluto_lib) v1.0.0 or later. Mods built on PlutoLib do not list this pack themselves; it belongs to PlutoLib, and PlutoLib's features that need these seams use it transparently.\n\nLimitations:\n\n- This package is made for exactly one game build (Horizon build f1bb66f, game 26.3). When a new game build ships, the pack is re-pinned and re-released for it; until then, only the features behind its seams stop — the PlutoLib core and the mods built on it keep running\n- The pack's modules are compiled by the launcher when it prepares the mod for your game build, so the first launch after installing or updating can take longer than usual\n",
+   "authors": [
+    "sofia-gros"
+   ],
+   "owners": [
+    "sofia-gros"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/sofia-gros/horizon-mods",
+   "key": "RWSv9pqujQwaoTLsfaMMIYX0VLbv4D8/pKRo5wVqdS0EtAw/naVQiw/G",
+   "icon": null,
+   "categories": [
+    "library"
+   ],
+   "tags": [
+    "library",
+    "api"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "pluto_lib_pack.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/pluto_lib_pack-1.0.0/pluto_lib_pack.hmod",
+      "size": 53759,
+      "sha256": "6dbfba7539351328604fb009c37e987b3a499d66888a76f9d62ec59528af37a1",
+      "signature": "untrusted comment: signature from minisign secret key\nRUSv9pqujQwaoQZ0ZFbk7zb9Wgyx45hDg9+S9OlZnHXL0iEreOO/0/yNuyNI7F0nQCRmrARk2aphxQUZhsNS/ByBQRMZpIYxJAM=\ntrusted comment: timestamp:1797069426\tfile:pluto_lib_pack.hmod\thashed\n+HC1ewNY5Okj2HmrUyvzChZ5j32W+hgfFijv65F2IkMRcPRlDlZ97VlIcweJUEhS0qAoDGb2DkJa2Xs+FUJrCA==\n"
+     },
+     "changelog": "First release. Made for Horizon build f1bb66f (game 26.3); requires PlutoLib (pluto_lib) v1.0.0 or later."
+    }
+   ],
+   "downloads": 33,
+   "screenshots": []
+  },
+  {
+   "id": "refined_storage_horizon",
+   "kind": "mod",
+   "name": "Refined Storage Horizon",
+   "summary": "Your whole base in one network: store items and fluids on disks, find them from one grid and autocraft anything you need",
+   "description": "Refined Storage Horizon trae Refined Storage 2 a Horizon. \n\nConecta un Controlador, cables y discos, y saca cualquier ítem o fluido desde una sola rejilla.\n\n• Discos de ítems (1k a 64k) y de fluidos (64k a 4096k), más versiones creativas\n• Rejillas de almacenamiento, fabricación, patrones y fluidos, portátil e inalámbrica\n• Autofabricación con patrones, gestor y monitor\n• Importador, exportador, constructor, destructor y almacenamiento externo\n• Red inalámbrica, relays, seguridad por jugador y mejoras\n• Energía propia del Controlador (32 000 FE), compatible con otros mods de energía\n\nPara Horizon Nightly 2026-11-22. Por Dinorap.",
+   "authors": [
+    "redere1234"
+   ],
+   "owners": [
+    "redere1234"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/redere1234/refined-storage-horizon",
+   "icon": null,
+   "categories": [
+    "storage",
+    "technology",
+    "utility"
+   ],
+   "versions": [
+    {
+     "version": "2.1.1",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "refined_storage_horizon-2.1.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/refined_storage_horizon-2.1.1/refined_storage_horizon-2.1.1.hmod",
+      "size": 5935185,
+      "sha256": "16f115b4b37437f5d7a84dd025e39338e3eac2649aad1a660fb5b2d3746fbc6e"
+     },
+     "changelog": "The mod now follows your game language, with English by default. All tooltips, screens, status lines and messages are translated (English + Spanish). Server messages reach each player in their own language."
+    }
+   ],
+   "downloads": 34,
+   "screenshots": []
+  },
+  {
+   "id": "smithingtemplateviewer",
+   "kind": "native-mod",
+   "name": "Smithing Template Viewer",
+   "summary": "A Horizon port of smithingtemplateviewer.",
+   "description": "A port of [smithingtemplateviewer](https://github.com/Buuz135/SmithingTemplateViewer) by Buuz135.\n\nRe-cut at Horizon 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be and added the full 18-row list pane and row selector (list 18 / select 18), making the last template row and its detail label reachable directly. Proved selected=18/18 with the wild pattern in game and the inverted SELFTEST leg; the recorded panel-text overflow remains a known layout gap.\n",
+   "authors": [
+    "Buuz135",
+    "AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/smithingtemplateviewer",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.7",
+     "published": "2026-12-11",
+     "game": "26.3",
+     "file": {
+      "name": "smithingtemplateviewer.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/smithingtemplateviewer-0.1.7/smithingtemplateviewer.hmod",
+      "size": 27534,
+      "sha256": "c7acf28f0452dbc5d677083b9b6ae26cb5a5c380b8b59e85600115a4f9733bc4"
+     },
+     "changelog": "Closes the carried `blocked(trim-pattern-registry-value)` sub-gap from the 0.1.3 reviewer fix: a mod-facing surface does exist — `Host::resource(PackType::ServerData, id)` resolves `minecraft:trim_pattern/<id>.json` from the game's own data (pin impl reads the game's data pack; its test moves a modded file), while the 0.1.3 routes still bind unchanged (registry_entry identifiers-only; datapack reads mod-declared-only with vanilla refused; no enrichment conversion; no trim service in Tags; the pin-internal TrimRegistry is asset-id-only and not mod-facing). Reference patterns now resolve their description + decal from the loaded registry file (`trim_pattern_resource_id` + `LoadedPattern::with_registry_value`); Inline patterns are unchanged and an unreadable file keeps `decal=unknown` as the honest fallback. Proved in game on the exact bytes: select 1 ctl ui detail reads `name=Bolt decal=false` (coast/wild likewise), icon strip identical to 0.1.6 (CELL0=1476 others 792/801/792), both outside bands 0, screenshot opened agrees; SELFTEST asserting `decal=unknown` ends FAIL/EXIT:1. Ladder at Horizon 11cd443: 26 unit tests pass (red-first 2 failed), clippy/fmt clean, check + fits green, package built twice byte-identical, VALIDATION.md updated.\n"
+    }
+   ],
+   "downloads": 41,
+   "screenshots": []
+  },
+  {
+   "id": "smooth_scrolling",
+   "kind": "native-mod",
+   "name": "Smooth Scrolling for Horizon",
+   "summary": "Unofficial client-side port of Smooth Scrolling: smooth chat, hotbar, Creative inventory, menus, settings pages and text fields.",
+   "description": "## Smooth Scrolling for Horizon\n\nAn unofficial Rust port of [Smooth Scrolling](https://github.com/SmajloSlovakian/Minecraft-Smooth-Scrolling) 3.0.2 for Horizon. The original Java mod is by SmajloSlovakian (Smajslo) and is licensed GPL-3.0; this port keeps that licence and credits the original author.\n\n100% AI-written Rust port, developed with OpenAI Codex, Google Antigravity (Gemini) and Claude Code, with human direction and testing.\n\n### Features\n\n- Smooth scrolling in chat, command suggestions, the hotbar selector, the Creative inventory, supported menus and text fields, including two-axis movement in Advancements.\n- Horizon settings, mod pages and graphics or controller screens use the configured Entry List step in GUI pixels.\n- Right-stick scrolling, smooth keyboard focus movement and touchpad inertia.\n- In-game settings in English and Russian under **Options, Mods, Smooth Scrolling, Config**, with per-group toggles, speed and smoothness.\n\n### Compatibility\n\nNative source package for Horizon Nightly 2026-12-06 (`11cd443`), Minecraft 26.3, Windows x64. Full visual parity with the Java mod is not claimed. It works alongside GUI Tween.\n",
+   "authors": [
+    "sivorytks"
+   ],
+   "owners": [
+    "sivorytks"
+   ],
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/sivorytks/smooth-scrolling-horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "scrolling",
+    "animation",
+    "ui",
+    "chat",
+    "hotbar",
+    "client-side",
+    "rust"
+   ],
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "smooth_scrolling-0.1.2-horizon-11cd443.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/smooth_scrolling-0.1.2/smooth_scrolling-0.1.2-horizon-11cd443.hmod",
+      "size": 287024,
+      "sha256": "c8397daf2b4bd5866840f61e9564a4af563d37315d6d8f4aa4a1dccc914483eb"
+     },
+     "changelog": "Package for Horizon Nightly 2026-12-06 (11cd443). The title-screen frame hook now targets Game::hud_layers_into because hud_layers is test-only in that build. No other behavior change."
+    }
+   ],
+   "downloads": 65,
+   "screenshots": []
+  },
+  {
+   "id": "spelunkery",
+   "kind": "native-mod",
+   "name": "Spelunkery",
+   "summary": "Rough gems and raw nuggets from ores, cave mushrooms, geodes, rock salt, glowsticks, rope ladders and mining tools.",
+   "description": "Caves get more to find. Ores drop rough gems and raw nuggets: vanilla diamond, emerald, lapis and redstone ores give rough gems (their deepslate kinds rough shards too), deepslate coal, copper, gold and iron ores raw nuggets besides their usual drop, and nether gold ore raw gold nuggets; nuggets craft into raw ore, and rough gems are polished on a grindstone (diamonds and emeralds on the diamond grindstone, which wears with use), where stones polish too. Underground there are nephrite, magnetite and quartz geodes, large coal veins, rock salt with crystals on cave ceilings, sulfur, tangle roots, sporophytes on moss, and cave mushrooms: inkcaps, portabellas, mushgloom, phosphor fungus and milly bubcaps, which spread and grow into huge mushrooms with bone meal. Rope ladders hang and extend down, thrown glowsticks stick where they land, salt lamps connect, and there is a depth gauge, an item magnet and a parachute that stops fall damage. Shears take sculk veins (and up to two from sculk), piglins no longer barter crying obsidian, and mineshafts, ruined portals, strongholds and ancient cities hold the mod's loot.\n\n**Differences from the original:** The ores in granite, andesite, diorite and tuff are in the creative tab but don't generate: the original made them by changing vanilla's ore features, which a Horizon mod can't do yet without shipping copies of them. Portal fluid acts like water: it doesn't teleport, glow or work as a drink. The stone stripes, conk fungus generation, the huge conk, the portal fluid ocean and the mod's carvers aren't generated, and phosphor fungus and mushgloom generate on cave floors only; bone meal on a conk fungus does nothing. Rock salt doesn't give light. The hammer and chisel, the tuning and echo forks, the magnetic compass, the compactor, the dust bunny and parachute repacking are left out. The diamond grindstone polishes, wears and is mended as in the original but opens no grindstone screen, so disenchanting needs a vanilla grindstone. Mineomite, the blast miner, sluices and channels are decoration only. Recipes that need Create, Farmer's Delight or other mods are dropped. There is no config file: ores always drop rough gems and raw nuggets, ores never drop their stone, and zinc ores drop raw zinc nuggets.\n\nA port of [Spelunkery](https://github.com/AstralOrdana/Spelunkery) 1.20.1-0.3.16 by Ordana and Keybounce (with contributions from Bobisnotaperson, ElBones, Nerjal Nosk, ChromaPIE and Mikeliro), published under its licence, LGPL-3.0-only. The original copyright and licence notices are kept in the file (COPYING, LICENSE, NOTICE).\n\nIts textures, models, sounds and data come from the original mod. The spring water sound is modified from \"[remix] Hot Tub Loop\" by AnLorenzo (CC BY 3.0), credited in NOTICE. No Minecraft code or data is included: the changes to vanilla loot tables are made on the player's own tables as they load.",
+   "authors": [
+    "lavoide",
+    "Ordana",
+    "Keybounce"
+   ],
+   "owners": [
+    "lavoide"
+   ],
+   "license": "LGPL-3.0-only",
+   "source": "https://github.com/lavoide/horizon-ports/tree/main/spelunkery",
+   "icon": null,
+   "categories": [
+    "worldgen",
+    "adventure"
+   ],
+   "tags": [
+    "homestead",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "0.2.2",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "spelunkery.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/spelunkery-0.2.2/spelunkery.hmod",
+      "size": 2027260,
+      "sha256": "1906e2de117395bb25b30d93d1112fc329b5e992abf0aa758410c600c067efc6"
+     },
+     "changelog": "0.2.2: three more files that were vanilla's are gone (the trim palette, an unused bone meal moss patch, and a copy of the coal fossil, which the deep dark fossils now place directly); built for Horizon 11cd443; silk touch on tangle roots now works."
+    }
+   ],
+   "downloads": 64,
+   "screenshots": []
+  },
+  {
+   "id": "stellarsky",
+   "kind": "native-mod",
+   "name": "Stellarsky",
+   "summary": "A real pre-industrial night sky drawn star by star: 523 twinkling bright stars, Milky Way layers, and Sagittarius A*, built on PlutoLib.",
+   "description": "Stellarsky replaces the Overworld's night sky with the real one:\nthe sky as it was before industrial light pollution, when stars\nwere visible down to about magnitude 6.5–7.0 and the Milky Way\nstood out with its dark bands. No resource pack is needed — the\nwhole sky is carried inside the mod.\n\nThe bright end is drawn star by star, because a texture cannot\ntwinkle: 523 stars of magnitude 4 and brighter from the HYG star\ncatalog, each at its true position, in its spectral colour, with\nits own scintillation. Over the galactic centre sits the dark\npatch of Sagittarius A*, the black hole at the heart of the Milky\nWay, culminating high in the south at midnight — and the vanilla\nstar field is replaced entirely.\n\nUnder it lie the three static texture layers: the faint star\nsphere carrying the Milky Way and its dark bands (magnitudes\n4–7), the airglow band standing over the horizon, and the\nzodiacal light along the ecliptic.\n\nA setting on the mod's own page in Options > Mods — Dynamic\nStars — turns the dynamic layer (the twinkling bright stars and\nthe Sagittarius A* darkening) on or off; the static texture sky\nalways stays.\n\n## Requirements\n\n**Requires PlutoLib v1.0.0 or later. Built for v1.0.0; if a newer\nPlutoLib version does not work, use 1.0.0.**\n\nPlutoLib v1.0.0以降が必要。v1.0.0向けに作成されました。新しいバージョンで動作しない場合は1.0.0を使用してください\n\nEvery layer is registered through PlutoLib's public sky surface —\nthe mod injects nothing itself, and the same mod source ships for\nHorizon and Sunrise.\n\n## In this Horizon release\n\nBoth halves of the sky are registered with PlutoLib: the dynamic\nlayer described above, and the static texture layers — the faint\nstar sphere with the Milky Way and its dark bands, the airglow\nband, and the zodiacal light.\n\nThis is the Horizon edition, for Horizon game 26.3. It ships as\nsource; the launcher builds it on the player's computer for the\nexact game build it is made for.\n",
+   "authors": [
+    "sofia-gros"
+   ],
+   "owners": [
+    "sofia-gros"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/sofia-gros/horizon-mods",
+   "icon": null,
+   "key": "RWSv9pqujQwaoTLsfaMMIYX0VLbv4D8/pKRo5wVqdS0EtAw/naVQiw/G",
+   "categories": [
+    "decoration",
+    "worldgen"
+   ],
+   "tags": [
+    "sky",
+    "stars",
+    "night-sky",
+    "realism"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "stellarsky.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/stellarsky-1.0.0/stellarsky.hmod",
+      "size": 8555065,
+      "sha256": "1eab1a41affa45e346f06c7f51cf8d469c22142cb4973ccb3d9065ce896c7f3b",
+      "signature": "untrusted comment: signature from minisign secret key\nRUSv9pqujQwaoSgFMjxkDlPEtDESA2qm6+18F96fUBxWLHYa0dS5o37ZrkHbB0zPNQc9z77iPgNDMyT9TBEjNG+w1fTxyJjfqw8=\ntrusted comment: timestamp:1797069258\tfile:stellarsky.hmod\thashed\nc6RthTck+W6lw2dSABx5hj2851d9KGuzKHfgXtf5sLrdMW8wf72w5AzGWA7QqBeDYKWpUsxaMIKI3BOfJcoDBA==\n"
+     },
+     "changelog": "First release"
+    }
+   ],
+   "downloads": 39,
+   "screenshots": []
+  },
+  {
+   "id": "tconstruct",
+   "kind": "native-mod",
+   "name": "Tinkers' Construct",
+   "summary": "Build tools from parts, melt metals in the smeltery, cast parts and tools, and modify them until they become something else — built on PlutoLib.",
+   "description": "Tinkers' Construct is a mod about putting tools together in a wide variety of ways, then modifying them until they turn into something else. The tools never disappear and can be named and changed to your heart's desire. Build parts in the part builder or cast them from molten metal, assemble tools at the tinker station and crafting station, and run the melter, alloyer and the multiblock smeltery and foundry for working with molten metals. Slime islands, slimy geodes and cobalt ore round out world generation, and the in-game books (Materials and You and its companions) explain everything.\n\nThis is the Horizon edition of the port: the same source as the Sunrise edition, registering everything through PlutoLib's public API — the mod injects nothing itself, on Horizon exactly as on Sunrise.\n\nPlutoLib v1.0.0以降が必要。v1.0.0向けに作成されました。新しいバージョンで動作しない場合は1.0.0を使用してください\n\nKnown limitations of this first Horizon release: a set of PlutoLib routes is not connected on the Horizon new-API line yet, so the following features are present but inert — they behave as vanilla (or simply do nothing) until a later PlutoLib release connects them, which will light them up with no update to this mod needed:\n\n- Tinkers' advancement triggers\n- World generation: slime islands, Tinkers structures and ore placement do not appear yet (the content itself exists)\n- Some modifier behaviours that ride projectile and item-use events (certain thrown/projectile effects and use-tick/finish/release behaviours)\n- Villager trades involving Tinkers items\n- A few small pieces: some tooltip additions, HUD elements, block-entity rendering details, and entity split/shear behaviours\n\nEverything else — registration and all content, materials, tools, stations and menus, the smeltery and casting, and crafting — works.\n\nThis package is built for Horizon build f1bb66f (game 26.3), signed with minisign. It declares a floor-only dependency on PlutoLib (pluto_lib >= 1.0.0), so newer PlutoLib releases keep working with it — and connect more of it — without a new Tinkers release.\n\nTinkers' Construct is by SlimeKnights — the original project is https://github.com/SlimeKnights/TinkersConstruct. The icon is the project's official logo, from the project's own Modrinth page, used under the MIT License: the project's page states that its binaries, textures and code are licensed under the MIT License, and the MIT LICENSE (Copyright (c) 2022 SlimeKnights) ships inside this package. This is an unofficial port — please report problems with this port on the mod page or the GitHub repository, not to SlimeKnights.\n",
+   "authors": [
+    "sofia-gros"
+   ],
+   "owners": [
+    "sofia-gros"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/sofia-gros/horizon-mods",
+   "key": "RWSv9pqujQwaoTLsfaMMIYX0VLbv4D8/pKRo5wVqdS0EtAw/naVQiw/G",
+   "icon": null,
+   "categories": [
+    "equipment",
+    "technology",
+    "game-mechanics"
+   ],
+   "tags": [
+    "tools",
+    "smeltery",
+    "library-dependent"
+   ],
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "tconstruct.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/tconstruct-1.0.0/tconstruct.hmod",
+      "size": 23646898,
+      "sha256": "ae8dd5a05e6aa9be39fd914e5e1863da961a7e14c33d886b1fea34fb46d6a9aa",
+      "signature": "untrusted comment: signature from minisign secret key\nRUSv9pqujQwaocQGgMQDTk6JM/lGyk+r5QyYYS2GnSGjLuq7j231+F9IEO5AQFs8xRbNrAVo/8lKYt6bbBD+jektpb27CKBLogM=\ntrusted comment: timestamp:1797070254\tfile:tconstruct.hmod\thashed\n1EOA3OJd67wod0sbBL88yzhCtdyKMpiMwgIWrUPMoIt+VzkFy6G4ankEqiskdKA69yafjs35uqcFAZ/FRZfQBA==\n"
+     },
+     "changelog": "First release"
+    }
+   ],
+   "downloads": 44,
+   "screenshots": []
+  },
+  {
+   "id": "tectonic",
+   "kind": "native-mod",
+   "name": "Tectonic",
+   "summary": "A Horizon port of tectonic.",
+   "description": "Listing icon: the upstream Tectonic icon by Apollo (MIT), resized for the registry listing. Original project: https://github.com/Apollo3D/Tectonic\n\nA port of [tectonic](https://github.com/Apollounknowndev/tectonic).\n\nThis is a first port of Tectonic at the current SDK pin, carrying what the pin can actually express: a hundred and five density functions, thirty-two noise files, the placed-feature and tag data that resolve in this build, and the config defaults the Java reads, all inventoried from the jar before a single file was chosen. Four families are recorded as blocked with measured evidence rather than guessed: terrain replacement needs a level-reset manifest key the registry refuses; nested density decode has no child-node helper at this pin; placement modifiers and Lithostitched modifiers have no registrar. The in-game proof is at the game's own consumer: placing the carried river feature produces ice, a carried block tag resolves, both vanish on an unmodified game, and the two inversions fail at exactly those reads. The second-build fit check correctly refuses this package and names the density-function symbols it lacks; that is a measurement, not a defect.\n",
+   "authors": [
+    "Apollo",
+    "AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/tectonic",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.6",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "tectonic.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/tectonic-0.1.6/tectonic.hmod",
+      "size": 79040,
+      "sha256": "8d6a156244a8bb47bc056a45759285de24efc9e05ae624bbff4cfa7a2304af22"
+     },
+     "changelog": "Tectonic 0.1.6 Mojang-data fix at pin 11cd443 (PR #1840 items a-d): per-item verdicts verified against delivered 0.1.5 package by unzip — (a) noise/island erosion/ridge already gone (slice 5), ridges references minecraft:ridge; islands spline tables already authored tuning unchanged; pillars already references minecraft:overworld/caves/pillars behind depth gate; caves already authored-tuned (slice 6) — all audit-only. (b) runtime.rs hardcoded vanilla temperature/vegetation WAS remaining; fixed: no runtime reference exists at this pin (DensityFunctionType::decode gets only JSON text; no noise/child handles in SDK), dropping family would sample (0,[1.0]) fall-through = exactly 0.0, so replaced copied shapes with port-authored round tuning: temperature (-10,[1.5,0,1]) -> (-9,[1.0,0.5,1.0]) readout -0.067224 -> -0.203931; vegetation (-8,[1,1]) -> (-9,[0.5,1.0]) readout 0.051758 -> 0.113098; other five readouts unchanged. TDD red first (left (-10,[1.5,0,1]) exit 101), new test vanilla_noise_shapes_are_port_authored_not_copied green. Inherited half-carry completed: stopped overlays session carry.py 26_1 contract + e2e lanterns leg existed but data never regenerated (carry --check red 5 problems) — completing it changed exactly 2 files: lanterns minecraft:chain -> minecraft:iron_chain, depth_cutoff tectonic:invert -> minecraft:reciprocal. Proved in game on exact bytes (seed 20261105 The End offscreen ctl-text, no visual claim): default PASS EXIT:0 ice=1 iron_chain=6 all 7 readouts pinned census green in-run; SELFTEST=vanillatables FAIL EXIT:1; control FAIL EXIT:1. Ladder: 15 unit tests pass, clippy/fmt clean, census green tree and unpacked package (120-byte threshold, 140 files tree==package), package built twice byte-identical (149 entries, lock-free), check and fits green, verify-package 1/1. Entry-side items (authors Apollo credit, icon attribution, drop blocked 0.1.0 record) applied by orchestrator with this publish.\n"
+    }
+   ],
+   "downloads": 29,
+   "screenshots": []
+  },
+  {
+   "id": "the_bumblezone",
+   "kind": "native-mod",
+   "name": "The Bumblezone",
+   "summary": "A Horizon port of the_bumblezone.",
+   "description": "A port of [the_bumblezone](https://github.com/TelepathicGrunt/Bumblezone) by TelepathicGrunt.\n\nThe first port of The Bumblezone for Horizon 26.3. A correction was made before any code: the jar ships LGPL-3.0 for code and an All-Rights-Reserved asset licence, which beat the mods.toml MIT declaration under the campaign's licence ruling. The port therefore regenerates all of its art — a proven zero jar-derived asset bytes — ships the LGPL text and a monogram icon, and credits TelepathicGrunt. This version registers the mod's dimension, chunk generator and biome source from the jar's own values; in game the modded dimension accepts blocks and answers its ids while an unmodded control reports an unknown dimension. The nine biome definitions, seven layer families and their mob-spawner lists are carried from value contracts with zero jar-derived asset bytes. Configured features and carvers remain blocked at this pin (no configured-feature registrar, no terrain reset) and are recorded rather than faked.\n",
+   "authors": [
+    "TelepathicGrunt, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "LGPL-3.0-only",
+   "source": "https://github.com/AdLf0208/the_bumblezone",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-11-24",
+     "game": "26.3",
+     "file": {
+      "name": "the_bumblezone.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/the_bumblezone-0.1.2/the_bumblezone.hmod",
+      "size": 42589,
+      "sha256": "fd31a9a6ffc0635181405ac8104951686936d99ed3b323433a7a2c40f15a36a9"
+     },
+     "changelog": "This version carries the nine biomes' mob spawner lists: sixty-five entries from the jar translated into the 26.3 natural-mob-spawns overlay, with the values authored from a contract and zero jar-derived asset bytes. The decoder was measured before any data edit, so the feature is real rather than stand-in data. Proven in game by a parsed readout naming creature and monster weights for hive_pillar, while the unmodded game reports an unknown command and the inverted self-test exits one. A command-argument mismatch was found and fixed in glue — the pin delivers a free id as a string, not an id value. Configured features and carvers remain blocked at this pin."
+    }
+   ],
+   "downloads": 49,
+   "screenshots": []
+  },
+  {
+   "id": "the_lost_cities",
+   "kind": "native-mod",
+   "name": "The Lost Cities",
+   "summary": "A Horizon port of the_lost_cities.",
+   "description": "A port of [the_lost_cities](https://github.com/McJtyMods/LostCities) by McJty.\n\nThe first port of The Lost Cities for Horizon 26.3. The jar's cities are Java-generated, so this version carries what the pin can express honestly: the `lostcities:lostcity` dimension registered from the jar's own values, five block tags (the generated easybreakable table is omitted since 0.1.21), language, and both chest loot tables. Both loot tables shipped a bare `type: item` that 26.3 cannot decode — an in-game probe dropped zero items — so the carry rewrites that one field and both tables now drop three to four. Proven in game with a control game where the dimension is unknown, a tag that matches bedrock, and a SELFTEST that inverts each assertion. The city generator, its private parts/buildings/palettes schema and the two Java feature types remain blocked at this pin and are recorded rather than faked.\n",
+   "authors": [
+    "McJty",
+    "AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/the_lost_cities",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.26",
+     "published": "2026-12-10",
+     "game": "26.3",
+     "file": {
+      "name": "the_lost_cities.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/the_lost_cities-0.1.26/the_lost_cities.hmod",
+      "size": 58936,
+      "sha256": "d11d0e53334997ebd276bd092bd1cd33bab26f08931635cb21f7d6379d6de775"
+     },
+     "changelog": "Slice 27 decodes street_t as the 25th city part at y=34 (256 cells re-derived from the jar part, sha 4e9e85c2...; S=160, b=96, byte-simulated window 176 = 160 + 8 x-rim + 8 z-rim, corner b). Both chars were already in the carried street palette; only part bytes were added at STREETT_BASE_Y=34, shared palette untouched. Proved in game on the exact bytes: fill-replace of smooth_stone_slab over the band reports exactly 176 blocks with a Test passed read-back at (4,34,0), vanilla control 0, STREETT_SELFTEST inverting to FAIL/EXIT:1; all 24 prior parts and both loot tables stay green. Ladder at Horizon 11cd443: 60 unit tests pass (red-first E0425), clippy/fmt/carry clean, check + fits green, verify-package 1/1. Coverage now 25 decoded / 182 remaining of 207 jar parts.\n"
+    }
+   ],
+   "downloads": 10,
+   "screenshots": []
+  },
+  {
+   "id": "third_person_camera",
+   "kind": "native-mod",
+   "name": "Third Person Camera",
+   "summary": "Client-side over-the-shoulder camera: adjustable distance and offsets, block-aware fallback, an eye ray and an impact point drawn in the world.",
+   "description": "A client-side over-the-shoulder camera for Horizon. It keeps vanilla's third-person view and moves the camera to the side and up, so the player stands clear of the centre of the screen, and it draws where you actually aim.\n\n## Features\n\n- **Shoulder** — left, right or centred, like the vanilla camera.\n- **Distance** — 1 to 12 blocks from the player, in steps of 0.25.\n- **Lateral and vertical offset** — how far to the side, up to 3 blocks, and how far up the camera sits, applied on top of the vanilla third-person position.\n- **Block-aware fallback** — before moving, the mod checks the collision boxes of the target block. If the offset would put the camera inside a block it retries at 66%, then 33% of the lateral offset, and finally keeps the vanilla position. The vertical offset is always kept.\n- **Eye ray** — draws the aim ray from the player's eyes into the world: solid for the first half, then fading over 48 segments to the hit. Width 1 to 6 pixels, opacity 0.05 to 1, depth-tested, so blocks in front hide it.\n- **Impact point** — a screen-aligned cross just before the hit, one pixel wider than the ray. It takes the nearest of the block under the crosshair, an entity traced along the ray within 32 blocks, and a 1024-block raycast, and interpolates entity motion between the last two ticks so it follows the frame instead of stepping at 20 Hz.\n- **Separate switches** — the mod, the ray and the impact point can each be turned off; turning the mod off restores the vanilla camera.\n\nOnly the back third-person view is touched: first person and front third person behave as vanilla, and nothing is drawn there.\n\n## Settings\n\n| Setting | Values | Default |\n| --- | --- | --- |\n| Over-the-shoulder camera | on / off | on |\n| Camera distance | 1.0 – 12.0 blocks | 4.0 |\n| Shoulder | left / centre / right | right |\n| Lateral offset | 0.0 – 3.0 blocks | 0.45 |\n| Vertical offset | -0.5 – 1.5 blocks | 0.15 |\n| Eye ray | on / off | on |\n| Eye ray width | 1 – 6 px | 3 |\n| Eye ray opacity | 0.05 – 1.0 | 0.15 |\n| Impact point | on / off | on |\n| Impact point opacity | 0.05 – 1.0 | 0.20 |\n\nThe shoulder picks the direction of the lateral offset, and the offsets apply on top of it. With both at zero the camera stays where vanilla puts it.\n\n## Requirements\n\n- Horizon 26.3, API 0.2, client side only.\n- Native mod: it compiles on the first launch, a few seconds, and runs with the player's permissions (`--trust-native-code`).\n- Built against Horizon build `f1bb66f` / mixins `e59da90`; the receipt with the exact digests is in `BUILD.md` of the source repository.\n\n## Source\n\nThe source is in the linked repository under the MIT licence, and the package here is the exact source from the tagged release. No assets or code from other mods.\n",
+   "authors": [
+    "AevumTacet"
+   ],
+   "owners": [
+    "AevumTacet"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AevumTacet/third-person-camera-horizon",
+   "icon": null,
+   "categories": [
+    "utility",
+    "game-mechanics"
+   ],
+   "tags": [
+    "camera",
+    "third-person",
+    "over-the-shoulder",
+    "crosshair",
+    "aim",
+    "client-side",
+    "hud"
+   ],
+   "versions": [
+    {
+     "version": "0.2.0",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "third_person_camera.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/third_person_camera-0.2.0/third_person_camera.hmod",
+      "size": 13847,
+      "sha256": "896922b1f97b7cdf3cfbe3106a8d412cd685fef629c202e5a88496dac873eda7"
+     },
+     "changelog": "The third-person crosshair is replaced by an eye ray and an impact point drawn in the world: solid first half, fading to the hit, 1-6 px wide, with its own toggles and opacity. The impact point takes the nearest of the crosshair block, traced entities and a 1024-block raycast. Lateral offset now reaches 3.0 blocks. No change to the camera offset itself."
+    }
+   ],
+   "downloads": 56,
+   "screenshots": []
+  },
+  {
+   "id": "toastcontrol",
+   "kind": "mod",
+   "name": "Toast Control",
+   "summary": "Choose which toast notifications appear on Horizon, without a client patch.",
+   "description": "Toast Control is a client-only WebAssembly mod. It hides advancement, recipe and tutorial toasts by default, and leaves system and now-playing toasts on. Change individual categories or block all toasts under **Mods > Toast Control > Config**.\n\nThe mod only filters notifications. It does not change gameplay, inputs, advancement progress, recipe unlocks, or server behavior.\n\nHorizon’s public toast hook only handles admission of new notifications. This port does not change the layout, animation, appearance or duration of toasts, or clear toasts already queued or visible.\n\nBased on [Toast Control](https://github.com/Shadows-of-Fire/Toast-Control) by Shadows-of-Fire (Brennan Ward), under MIT. The original copyright and license notice are included in the source and package.\n",
+   "authors": [
+    "allenplay7",
+    "Shadows-of-Fire (original mod)"
+   ],
+   "owners": [
+    "allenplay7"
+   ],
+   "license": "MIT",
+   "source": "https://gitlab.com/allenplay7/toast-control-horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "notifications",
+    "toasts",
+    "quality-of-life"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-12-07",
+     "game": "26.3",
+     "file": {
+      "name": "toastcontrol-0.1.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/toastcontrol-0.1.0/toastcontrol-0.1.0.hmod",
+      "size": 2948251,
+      "sha256": "64bd7536f0be8d2893091fdd6b5b363062c6b2e77c6c5aab1de7c2a49a821c68"
+     },
+     "changelog": "Initial client-only WebAssembly release with configurable toast filtering."
+    }
+   ],
+   "downloads": 100,
+   "screenshots": []
+  },
+  {
+   "id": "totemcounter",
+   "kind": "mod",
+   "name": "Totem Counter",
+   "summary": "Counts the totems each player has popped on their nametag, and the totems you carry.",
+   "description": "A client-side HUD for totems, ported from [TotemCounter](https://github.com/uku3lig/totemcounter) by uku (uku3lig) to Horizon as a WebAssembly mod.\n\n- A pop count is appended to each player's nametag. A pop is counted from the totem sound that player plays on your client, so nothing is needed on the server.\n- The totems you carry are drawn under the crosshair, with the original's colour ladders, an optional coloured experience bar, and the original's translations (English, German, French).\n- Counters are kept per world and cleared when a player dies or a round-end line appears in chat.\n- `/resetcounter` and `/showpops` (with an optional player name) read and clear the counts; F10 resets them too.\n- Settings on the mod's page in Options > Mods: counter on or off, position, colours, outline, experience bar, pop count instead of the carried count, nametag counter, separator.\n\nIt reads the totem sounds of players near you and your own inventory, and draws on the HUD. It changes nothing in the world and sends nothing anywhere. Some servers may disallow HUD mods, and this mod may trigger their anticheat: check their rules first.\n\nAn unofficial port, not affiliated with uku. Original mod: https://github.com/uku3lig/totemcounter (uku, MIT License, version 1.13.0+mc26.2). The port keeps the original's MIT licence text with its copyright notice, ships the original's language files, draws the totem icon and the coloured experience bar from the player's copy of the game (it ships no Mojang textures), and credits the original in `LICENSE` and `NOTICE.md` inside the package. The behaviour the platform cannot reproduce (counters in the tab list, text-display nametags) is listed in the repository's `PARITY.md`.\n",
+   "authors": [
+    "uku",
+    "Xileon-exe"
+   ],
+   "owners": [
+    "Xileon-exe"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/Xileon-exe/Totem-Counter_horizon",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "hud",
+    "totem",
+    "nametag",
+    "pvp",
+    "counter",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "1.1.4",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "totem_counter.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/totemcounter-1.1.4/totem_counter.hmod",
+      "size": 3186089,
+      "sha256": "dda18ca01f4d41dedffffd5b6dc6d5e9459ad20fc1ea4f835dae8a1608a60e27"
+     },
+     "changelog": "Version 1.1.4 translates every language Horizon ships: en_us, en_gb, en_ud, de_de, es_es, es_mx, es_ar, fr_fr, it_it, ja_jp, ko_kr, pt_br, ru_ru, tr_tr, uk_ua, zh_cn and zh_tw. Each file carries the same 38 keys as en_us, tooltips included, and item names follow each language's Minecraft vocabulary. Rebuilt for Horizon build 11cd443 (Nightly 2026-12-06); the settings and the behaviour are otherwise unchanged."
+    }
+   ],
+   "downloads": 101,
+   "screenshots": []
+  },
+  {
+   "id": "underground_villages",
+   "kind": "mod",
+   "name": "Underground Villages Mod",
+   "summary": "A Horizon port of underground_villages.",
+   "description": "A port of [underground_villages](https://github.com/Mrbysco/UndergroundVillages) by Mrbysco.\n\nA first port of Underground Villages for Horizon 26.3, carrying the retired port's 153 worldgen files as one flat content `.hmod`: one jigsaw structure, a random-spread set, 17 template pools, a processor list, 3 vanilla placed features, 2 tags and 128 NBT templates. The tool rewrites the three chain cells to iron_chain for 26.3 and verifies every other template byte-identical to the jar. Proven in game: `/locate` and `place structure` generate the village, and block reads at the generated position find cut copper stairs, cyan terracotta and black stained glass panes that a control chunk has none of; 12 villagers spawn versus zero in the control, and an unknown id is refused. The mod's Java height-provider type and config surface are absent at this pin and are recorded as blocked, so the carried data uses the same vanilla constant at y = -20.\n",
+   "authors": [
+    "Mrbysco, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/AdLf0208/underground_villages",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.1",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "underground_villages.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/underground_villages-0.1.1/underground_villages.hmod",
+      "size": 238120,
+      "sha256": "9f2bc240c750263b4a654363d81cc26a0da4902c605e9110597cfcecb8acce90"
+     },
+     "changelog": "Underground Villages 0.1.1 content recut (review fix PR #1860): triage verified today on GitHub main + GitLab main + fork — entry already kind=mod MIT 0.1.0 sha 4e2ca3f3, PR #1860 head already lists same corrected entry (superseded by main); staged 0.1.0 archive already flat content .hmod (156 entries, no [native]). But baseline failed check-slice at retired 0a875da pin and two Forge-only attributes sat in small_house_1.nbt (forge:entity_gravity, forge:step_height_addition) verified present in staged bytes. Fix (TDD red first: carry exit 1 with 2 forge problems, verify 6 divergences): patch rewrite 3 converts forge:entity_gravity 0.08 -> minecraft:gravity 0.08 and forge:step_height_addition 0.0 -> minecraft:step_height 0.6 (additive to absolute); idempotent, zero forge: bytes in all 128 templates; carry OK + verify PASS (83 block ids, 9 entity kinds, 4 rewritten templates) at 11cd443 tables. Package 0.1.1 content-only 238120 B (fits exit 2 expected N/A for content), check 0.1.1 (mod, API 0.2, both) no code. Proved in game on shared 11cd443 game: default PASS EXIT:0 locate + place structure (894 cut copper stairs / 209 cyan terracotta / 58 black panes read back, 15 villagers, control chunk 0/0, unknown id refused, vanilla igloo places none of ours); NO_MOD PASS (refusal, igloo places); SELFTEST FAIL EXIT:1; NO_SET PASS; RAW PASS. First-run harness RED was 11cd443 /locate refusal wording change — assertions now accept either wording, RED logs preserved. Licence MIT rank 0 (dispatch-gate exit 6 ours-on-main Update). BUILD_LOCAL=1 local slots (remote shared cargo-horizon-mod needs GLIBC_2.44 absent there)."
+    }
+   ],
+   "downloads": 18,
+   "screenshots": []
+  },
+  {
+   "id": "useful_armory",
+   "kind": "mod",
+   "name": "useful armory",
+   "summary": "remake of my old mod i made for mc 1.12.2. all rebuild with claude.",
+   "description": "adding a lot more basic content here soon cus i noticed theres no content mods for rust yet!\n\n\n\n",
+   "authors": [
+    "snipeparpar"
+   ],
+   "owners": [
+    "snipeparparalt2"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/snipeparparalt2/useful-armory-horizon",
+   "icon": null,
+   "categories": [
+    "adventure",
+    "mobs",
+    "equipment"
+   ],
+   "tags": [
+    "tools",
+    "ores",
+    "content",
+    "mobs"
+   ],
+   "versions": [
+    {
+     "version": "0.1.6",
+     "published": "2026-11-12",
+     "game": "26.3",
+     "file": {
+      "name": "useful_armory-0.1.6.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/useful_armory-0.1.6/useful_armory-0.1.6.hmod",
+      "size": 321514,
+      "sha256": "5013bd4fd853d30506a39686c51d163f32e047eca375079e177ac2a988b50218"
+     }
+    }
+   ],
+   "downloads": 46,
+   "screenshots": []
+  },
+  {
+   "id": "utilityvest",
+   "kind": "native-mod",
+   "name": "Utility Vest",
+   "summary": "A Horizon port of utilityvest.",
+   "description": "Multiplayer warning: the vest carries its contents on the item stack and every /utilityvest action is executable by any player at permission level 0 with no server-side permission check; treat it as personal convenience, not secure shared storage, and restrict those commands at the proxy if your server needs to.\n\nA port of [utilityvest](https://github.com/Satherov/Utility-Vest) by Satherov.\n\nA first port of Utility Vest for Horizon 26.3. Curios has no pin surface, so the vest binds to the vanilla body equipment slot and item-container capability instead: all five tiers craft, a worn vest holds thirty-two items across its banks, a saved hotbar stack reloads, and restocking respects the filter exclusion. Proven with parsed ctl inventory and state reads, a plain-stick control that refuses the action, and an inverted self-test ending exit one. Keybinds are routed through commands and the radial GUI is deferred; the pin fits gate was re-run on the delivered bytes after the first evidence set used the moving nightly build.\n",
+   "authors": [
+    "Satherov, AdLf0208"
+   ],
+   "owners": [
+    "AdLf0208"
+   ],
+   "license": "LGPL-3.0-only",
+   "source": "https://github.com/AdLf0208/utilityvest",
+   "icon": null,
+   "categories": [
+    "utility"
+   ],
+   "tags": [
+    "port",
+    "horizon"
+   ],
+   "versions": [
+    {
+     "version": "0.1.14",
+     "published": "2026-12-12",
+     "game": "26.3",
+     "file": {
+      "name": "utilityvest.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/utilityvest-0.1.14/utilityvest.hmod",
+      "size": 87962,
+      "sha256": "21b82556fd909776bc3e450cc7f94ddbd052104b3ce4d8dc9c13a15dfba85725"
+     },
+     "changelog": "UtilityVest 0.1.14 duplication fixes (PR #1880 item 5, both defects verified present in 0.1.13 code before any edit, fixed minimally per reviewer, proven in game): Defect 1 cursor Swap extracted slot stack and inserted carried stack into slot and slot stack onto cursor without extracting carried stack from cursor — red on cached 0.1.13 game (carried stone x6 onto banked dirt x7 gave stone x6 in slot and stone x6 on cursor, stone total 12, FAIL EXIT:1); mode-2 digit SWAP already extracted both stacks and was unaffected. Defect 2 template spill: templates were real stacks in upper half of minecraft:container written without consuming sources; pin spills a destroyed item entity container. Fix: Swap arm now extracts both stacks before inserting either (same checked transaction); templates are item ids/counts in minecraft:custom_data utilityvest_filters (banks*9 entries), container registration storage-only (banks*9); save/load/restock, filter-menu display and set/clear, tier-upgrade carry rewired. Pre-0.1.14 container templates not migrated (storage preserved, filters re-saved once — stated in package header for the listing drop). TDD: unit red exit 101 before edits, green 66 passed, clippy/fmt clean. Proved in game default PASS EXIT:0: storage cursor Swap stone x6 onto dirt x7 carried dirt x7 slot stone x6 totals 7/6 exact persisted through close+take 0; filter-menu Swap stone x6 onto loose dirt x12 totals 12/6 exact; template-set filter slot dirt x1 cursor dirt x12 untouched parsed; save 1 emerald x5 source still loose parsed; destruction dump container stone x3 only templates only in custom_data, after /damage stone x3 spilled emerald x0 parsed. SELFTEST=cursor-swap|filter-swap|spill each FAIL EXIT:1. Prior legs same bytes: e2e default/CONTROL/filters PASS, inversions EXIT:1; screen/inventory/upgrade/tier/quickmove/keys/restock/atomic defaults PASS; clickmodes default PASS run 3 (two pickup-all flake logs kept, dirt conserved). Package built twice byte-identical, check/fits/verify green, launcher built. Unit/clippy remote via slots; BUILD_LOCAL=1 only fmt/package and offscreen e2e (absolute-path script cannot run remote).\n"
+    }
+   ],
+   "downloads": 13,
+   "screenshots": []
+  },
+  {
+   "id": "vanish",
+   "kind": "native-mod",
+   "name": "Vanish",
+   "summary": "Staff vanish: hides a player from the Tab list, world, chat, /list and server list; staff above the level still see them.",
+   "description": "Vanish is a server-side staff vanish for Horizon dedicated servers. `/vanish` hides the player from everyone below a configured permission level:\n\n- the Tab list and the world (like a spectator),\n- the joining and leaving lines,\n- public chat, `/me` and `/say`,\n- `/list` and `/who`,\n- `/msg` and `/tell` aimed at them, and their own whispers to players below the level,\n- the server-list online count and hover names,\n- command tab completion,\n- the night's sleep count.\n\nStaff at or above the level still see them. The vanish survives a restart; the first rejoin is pre-hidden. English and Lithuanian ship built in; other languages are external `.lang` files. `/vanish player <name>` is level 4; the toggle is level 3.\n\nLimits without the optional engine patch: death messages, advancement announcements and scoreboard entries still name a vanished player; the locator bar is handled by turning the whole bar off while someone is vanished (`hide_locator_bar = true`, the default on an unpatched engine). The engine patch that closes those per viewer is in the source repository and is not part of this package.\n\nThis is a native source package: Horizon builds it against the pinned SDK and it runs unsandboxed with the server's permissions. The exact-SDK build record, native build and test record are in BUILD.md in the source repository.\n",
+   "authors": [
+    "Vincas94"
+   ],
+   "owners": [
+    "Vincas94"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/Vincas94/vanish",
+   "icon": null,
+   "categories": [
+    "management",
+    "utility"
+   ],
+   "tags": [
+    "vanish",
+    "staff",
+    "moderation",
+    "admin",
+    "server",
+    "invisibility",
+    "i18n"
+   ],
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-12-13",
+     "game": "26.3",
+     "file": {
+      "name": "vanish.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/vanish-0.1.0/vanish.hmod",
+      "size": 19631,
+      "sha256": "92675d3fa17cbd213fad6ff5590564258924f0946d5dd8f6c058d8f6b2f53287"
+     },
+     "changelog": "First release: `/vanish`, `on`, `off`, `status`, `list` and `player`; Tab list and world hide, join/leave, chat/`/me`/`/say`, `/list`/`/who`, `/msg` both ways, server-list count and sample, tab completion, sleep count, restart persistence and pre-hidden rejoin; English/Lithuanian and external language files; configurable hide/command levels; locator-bar workaround for unpatched engines.\n\nExact-SDK build record: https://github.com/Vincas94/vanish/blob/vanish-0.1.0/BUILD.md\nSecurity review: https://github.com/Vincas94/vanish/blob/vanish-0.1.0/SECURITY.md\n"
+    }
+   ],
+   "downloads": 14,
+   "screenshots": []
+  },
+  {
+   "id": "visuality",
+   "kind": "native-mod",
+   "name": "Visuality",
+   "summary": "A port of PinkGoosik's Visuality: ore and armor sparkles, hit particles, charged creeper sparks, soul wisps and rain circles on water.",
+   "description": "A client-side port of [Visuality](https://github.com/PinkGoosik/visuality) by PinkGoosik (MIT) to a Horizon native\nmod. The code is written for Horizon and follows the original's rules. The particle textures and the translations of\nthe setting names come from the original. Not made or endorsed by Visuality's author.\n\n- **Sparkles** on gold, diamond and emerald ores, amethyst clusters and worn gold and diamond armor, full-bright.\n- **Hit particles**: bones, wither bones, emeralds and feathers matching the chicken's variant.\n- **Sparks** on charged creepers, **soul wisps** on soul sand and soil, also while sprinting on them.\n- **Rain circles** on water, in the biome's water colour.\n\nThe original's slime blobs are switched off in its own source, so they are not ported. Switches, density and radius\nare in Options > Mods > Visuality; the hit, armor and block lists are in\n`horizon-mod-data/visuality/lists.txt`. Client only: the server needs nothing.\n\n**Build requirement.** Pinned to Horizon Nightly 2026-12-06 (`11cd443`), which has a signed Mod SDK; each new\nNightly needs a rebuild.\n\n**Known limit.** Under a `shaders/` pack with its own terrain programs the water circles do not show.",
+   "authors": [
+    "ZiQu-dev"
+   ],
+   "owners": [
+    "ZiQu-dev"
+   ],
+   "license": "MIT",
+   "source": "https://github.com/ZiQu-dev/horizon-visuality",
+   "icon": null,
+   "categories": [
+    "decoration"
+   ],
+   "tags": [
+    "particles",
+    "effects",
+    "visual",
+    "port"
+   ],
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-12-08",
+     "game": "26.3",
+     "file": {
+      "name": "visuality-0.1.2.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/visuality-0.1.2/visuality-0.1.2.hmod",
+      "size": 75453,
+      "sha256": "644d87430aeb8948adda68001da142d1d177feb17ced704cb7e05a58a8f395d9"
+     },
+     "changelog": "First release for the registry, pinned to Horizon Nightly 2026-12-06 (11cd443) and horizon-mixins e59da90. The icon is the original Visuality's with a Ported to Horizon badge. Water circles are shaded by the light where they appear."
+    }
+   ],
+   "downloads": 107,
+   "screenshots": []
+  }
+ ]
+}
