@@ -359,6 +359,12 @@ pub(super) enum Action {
     ToggleExperimentalLeaves,
     ToggleSimpleFps,
     ToggleTextureFreeze,
+    #[cfg(target_os = "ios")]
+    CycleParticleLevel,
+    #[cfg(target_os = "ios")]
+    ToggleWeatherEffects,
+    #[cfg(target_os = "ios")]
+    ToggleMobShadows,
     // Controls & Control Editor actions
     OpenControlEditor,
     CloseControlEditor,
@@ -545,7 +551,7 @@ fn toggle(
         x,
         y + (h - 20.0) * 0.5,
         if on { my3_accent() } else { my3_muted() },
-        if on { "Enabled" } else { "Off" },
+        if ui.launcher_vi { if on { "Bật" } else { "Tắt" } } else if on { "Enabled" } else { "Off" },
     );
     let track_x = x + w - 52.0;
     let track_y = y + (h - 26.0) * 0.5;
@@ -3696,6 +3702,12 @@ impl Launcher {
                 "ON"
             }
         );
+        #[cfg(target_os = "ios")]
+        let perf_txt = format!("iOS  •  {}: {}  •  GPU: {}",
+            if ui.launcher_vi { "Tải mượt" } else { "Pacing" },
+            if c.fast_chunk_upload { "ON" } else { "OFF" },
+            if c.device.gpu_profile { "ON" } else { "OFF" });
+        #[cfg(not(target_os = "ios"))]
         let perf_txt = format!(
             "SuperPerf: {}  •  FastUpload: {}  •  ADPF: {}",
             if c.super_perf_mode { "ON" } else { "OFF" },
@@ -5376,11 +5388,6 @@ impl Launcher {
             }
             SettingsCategory::Experimental => {
                 let c = &self.catalog.config;
-                let count = if cfg!(target_os = "ios") { 12 } else { 10 };
-                let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
-                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
-                self.list_view = Some([list_top, list_bottom, max_scroll]);
-
                 let active_mode_badge = if c.super_perf_mode {
                     "Super Perf Active"
                 } else if c.battery_perf_mode {
@@ -5455,13 +5462,41 @@ impl Launcher {
 
                 #[cfg(target_os = "ios")]
                 {
-                    rows[0].1 = "Cấu hình hiệu năng và đồ họa iOS";
-                    rows[4] = ("Sodium Extra · iOS", "Tùy chọn tích hợp, không cần Fabric", SettingControl::SectionHeader("HUD", Icon::Gear));
-                    rows[5] = ("Hiện FPS khi chơi", "Bật bộ đếm FPS đơn giản khi vào game", SettingControl::Toggle(c.simple_fps, Action::ToggleSimpleFps));
-                    rows[7] = ("Tắt hoạt ảnh trong game", "Texture tĩnh, tắt lắc camera và chuyển cảnh", SettingControl::Toggle(c.disable_game_animations, Action::ToggleGameAnimations));
-                    rows.insert(5,("Bố trí FPS & bộ đếm", "Kéo từng ô, chỉnh màu và kích thước. Lưu để bật Full Stats.", SettingControl::Button("Chỉnh HUD ›", Action::PocketUi(14), true)));
-                    rows.push(("Tắt riêng hoạt ảnh texture", "Giữ nguyên chuyển động camera và menu", SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
+                    rows[0].1 = if vi { "Cấu hình hiệu năng và đồ họa iOS" } else { "iOS performance and graphics" };
+                    rows[1].1 = if vi { "Giảm tầm nhìn còn tối đa 8 vùng và giảm hiệu ứng" } else { "Limits view to 8 chunks and reduces effects" };
+                    rows[4] = ("Sodium Extra · iOS", if vi { "Tùy chọn tích hợp, không cần Fabric" } else { "Built-in controls, no Fabric required" }, SettingControl::SectionHeader("HUD", Icon::Gear));
+                    rows[5] = (if vi { "Hiện FPS khi chơi" } else { "Show FPS" }, if vi { "Bật bộ đếm FPS đơn giản khi vào game" } else { "Use the simple FPS counter" }, SettingControl::Toggle(c.simple_fps, Action::ToggleSimpleFps));
+                    rows[6] = (
+                        if vi { "Tải địa hình thích ứng" } else { "Adaptive terrain uploads" },
+                        if vi { "Ưu tiên vùng gần, chia tải qua nhiều khung hình. Áp dụng khi chơi lại." } else { "Prioritize nearby terrain and spread uploads across frames on next Play" },
+                        SettingControl::Toggle(c.fast_chunk_upload, Action::ToggleFastChunkUpload),
+                    );
+                    rows[7] = (if vi { "Tắt hoạt ảnh trong game" } else { "Disable In-Game Animations" }, if vi { "Ảnh tĩnh, tắt lắc camera và chuyển cảnh" } else { "Freeze textures and disable bobbing and transitions" }, SettingControl::Toggle(c.disable_game_animations, Action::ToggleGameAnimations));
+                    rows.remove(8); // GPU profiling belongs in Diagnostics, not performance presets.
+                    rows.insert(5,(if vi { "Bố trí FPS & bộ đếm" } else { "FPS and counters" }, if vi { "Kéo từng ô, chỉnh màu và kích thước. Lưu để bật Full Stats." } else { "Drag, resize and recolor counters. Save to enable Full Stats." }, SettingControl::Button(if vi { "Chỉnh HUD ›" } else { "Edit HUD ›" }, Action::PocketUi(14), true)));
+                    rows.push((if vi { "Tắt riêng hoạt ảnh texture" } else { "Freeze textures only" }, if vi { "Giữ nguyên chuyển động camera và menu" } else { "Keep camera and menu motion" }, SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
+                    let particles = match (vi, opts.particles) {
+                        (true, 0) => "Tất cả ›", (true, 1) => "Giảm ›", (true, _) => "Tối thiểu ›",
+                        (false, 0) => "All ›", (false, 1) => "Reduced ›", (false, _) => "Minimal ›",
+                    };
+                    rows.extend([
+                        (if vi { "Mật độ hạt" } else { "Particles" },
+                         if vi { "Giảm hiệu ứng hạt khi có nhiều chuyển động" } else { "Reduce particle effects in busy scenes" },
+                         SettingControl::Button(particles, Action::CycleParticleLevel, false)),
+                        (if vi { "Hiện mưa và tuyết" } else { "Render precipitation" },
+                         if vi { "Chỉ thay đổi hình ảnh, không đổi thời tiết thế giới" } else { "Does not change world weather" },
+                         SettingControl::Toggle(opts.horizon.weather, Action::ToggleWeatherEffects)),
+                        (if vi { "Bóng thực thể" } else { "Entity shadows" },
+                         if vi { "Tắt để giảm tải khi có nhiều sinh vật" } else { "Disable to reduce work around groups of mobs" },
+                         SettingControl::Toggle(opts.entity_shadows, Action::ToggleMobShadows)),
+                        (if vi { "Ánh sáng mượt" } else { "Smooth lighting" },
+                         if vi { "Tắt để đơn giản hóa ánh sáng khối" } else { "Disable to simplify block lighting" },
+                         SettingControl::Toggle(opts.smooth_lighting, Action::ToggleSmoothLighting)),
+                    ]);
                 }
+                let max_scroll = (rows.len() as f32 * step_y - (list_bottom - list_top)).max(0.0);
+                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
+                self.list_view = Some([list_top, list_bottom, max_scroll]);
                 ui.set_clip(Some([
                     content_x - 2.0,
                     list_top,
@@ -5490,11 +5525,6 @@ impl Launcher {
             }
             SettingsCategory::Diagnostics => {
                 let c = &self.catalog.config;
-                let count = 7;
-                let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
-                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
-                self.list_view = Some([list_top, list_bottom, max_scroll]);
-
                 let has_err = self.home.join("android-error.txt").is_file();
                 let health_badge = if has_err {
                     "Crash Log Recorded"
@@ -5502,7 +5532,7 @@ impl Launcher {
                     "Runtime Healthy"
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 7] = [
+                let rows = [
                     (
                         "RUNTIME HEALTH & CRASH DIAGNOSTICS",
                         "Live engine summary, shader/Vulkan health check, crash logs & ZIP bundle export",
@@ -5538,8 +5568,17 @@ impl Launcher {
                         "Open worlds folder in system Files to back up or copy saves",
                         SettingControl::Button("World Files", Action::WorldFiles, false),
                     ),
+                    #[cfg(target_os = "ios")]
+                    (
+                        "Detailed GPU Pass Profiling",
+                        "Records per-pass GPU timings in diagnostic reports (adds minor overhead)",
+                        SettingControl::Toggle(c.device.gpu_profile, Action::GpuProfile),
+                    ),
                 ];
 
+                let max_scroll = (rows.len() as f32 * step_y - (list_bottom - list_top)).max(0.0);
+                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
+                self.list_view = Some([list_top, list_bottom, max_scroll]);
                 ui.set_clip(Some([
                     content_x - 2.0,
                     list_top,
@@ -5859,6 +5898,21 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
                 self.catalog.config.apply_experimental_to_game(&self.home);
             }
+            #[cfg(target_os = "ios")]
+            Some(Action::CycleParticleLevel) => {
+                self.modify_game_settings(|s| s.particles = match s.particles { 0 => 1, 1 => 2, _ => 0 });
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::ToggleMobShadows) => {
+                self.modify_game_settings(|s| s.entity_shadows = !s.entity_shadows);
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::ToggleWeatherEffects) => {
+                let home = self.catalog.config.game_home(&self.home);
+                let mut graphics = crate::ha_launcher::client::graphics::Graphics::load(&home);
+                graphics.weather ^= true;
+                graphics.save(&home);
+            }
             Some(Action::ToggleTextureFreeze) => {
                 self.catalog.config.freeze_textures ^= true;
                 self.catalog.config.save(&self.home)?;
@@ -5872,7 +5926,9 @@ impl Launcher {
                 self.catalog.config.fast_chunk_upload = !self.catalog.config.fast_chunk_upload;
                 self.catalog.config.save(&self.home)?;
                 self.catalog.config.apply_experimental_to_game(&self.home);
-                self.catalog.status = if self.catalog.config.fast_chunk_upload {
+                self.catalog.status = if cfg!(target_os = "ios") {
+                    if self.language_profile.is_some_and(|v| v.1) { "Áp dụng khi chơi lại." } else { "Applies on next Play." }
+                } else if self.catalog.config.fast_chunk_upload {
                     "Fast Chunk Mesh Upload Boost active."
                 } else {
                     "Standard chunk mesh upload active."

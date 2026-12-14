@@ -407,6 +407,10 @@ pub fn clear_window() {
     platform::clear_window();
 }
 
+#[cfg(target_os = "ios")]
+pub(crate) static SMOOTH_STREAMING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+
 /// The game's process, in the instance `home` of the game folder `folder`: what the launcher's
 /// settings ask of the game's run.
 pub fn game_started(folder: &Path, home: &Path) {
@@ -424,6 +428,14 @@ pub fn game_started(folder: &Path, home: &Path) {
         ) {
             log::warn!("Launcher: cannot start the performance recording: {error}");
         }
+    }
+    #[cfg(target_os = "ios")]
+    {
+        SMOOTH_STREAMING.store(config.fast_chunk_upload, std::sync::atomic::Ordering::Relaxed);
+        crate::performance::configure_gpu_profile(
+            config.device.gpu_profile,
+            &horizon_client::logging::private_home(),
+        );
     }
     let _ = home;
     // The theme and its motion came with Config::load.

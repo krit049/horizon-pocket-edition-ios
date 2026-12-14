@@ -40,6 +40,20 @@ impl UploadPace {
         });
     }
 
+    /// Bound bursts on mobile even with a manual byte/section ceiling.
+    /// Allow more work at join and under backlog pressure, but back off on slow frames.
+    pub fn mobile_budget(&self, backlog: usize, arriving: bool) -> Duration {
+        let slow = self.frame.is_some_and(|t| t > Duration::from_millis(20));
+        let micros = match (arriving, slow) {
+            (true, false) => 3500,
+            (true, true) => 2000,
+            (false, _) if backlog >= BACKLOG_STEP * 2 => 2000,
+            (false, true) => 850,
+            (false, false) => 1400,
+        };
+        self.budget(backlog, arriving).min(Duration::from_micros(micros))
+    }
+
     /// This frame's upload time, with `backlog` meshes waiting; `arriving`: terrain arriving
     /// (world join, teleport) where uploads are prioritised.
     pub fn budget(&self, backlog: usize, arriving: bool) -> Duration {
@@ -66,6 +80,15 @@ mod tests {
             pace.frame(Duration::from_micros(frame_us));
         }
         pace
+    }
+
+    #[test]
+    fn mobile_recovers_under_load_without_starving_the_queue() {
+        let slow = paced(25_000);
+        assert!(slow.mobile_budget(12, false) < paced(16_667).mobile_budget(12, false));
+        assert_eq!(slow.mobile_budget(512, false), AUTO_UPLOAD_TIME);
+        assert!(slow.mobile_budget(12, true) < AUTO_UPLOAD_TIME_ARRIVING);
+        assert_eq!(paced(500).mobile_budget(1, false), AUTO_UPLOAD_MIN);
     }
 
     #[test]

@@ -248,6 +248,10 @@ impl Config {
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         let mut config: Self = serde_json::from_value(value.clone()).unwrap_or_default();
+        #[cfg(target_os = "ios")]
+        if value.get("fast_chunk_upload").is_none() {
+            config.fast_chunk_upload = true;
+        }
         if cfg!(target_pointer_width = "32") && value.get("renderer").is_none() {
             config.renderer = RendererMode::VulkanCompatibility;
         }
@@ -419,6 +423,9 @@ impl Config {
             settings.max_fps = 260;
             settings.vsync = false;
         }
+        // iOS uses the saved switch for frame pacing instead. Never raise a
+        // player's upload limit or silently bypass the automatic time budget.
+        #[cfg(not(target_os = "ios"))]
         if self.fast_chunk_upload {
             settings.horizon.upload_budget_kib = settings.horizon.upload_budget_kib.max(4096);
         }

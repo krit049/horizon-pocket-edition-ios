@@ -3,6 +3,13 @@
 //! and block entities saved out first); and far terrain (`prepare_lod`, `clear_lod`).
 use super::*;
 
+fn smooth_streaming() -> bool {
+    #[cfg(target_os = "ios")]
+    { crate::ha_launcher::SMOOTH_STREAMING.load(std::sync::atomic::Ordering::Relaxed) }
+    #[cfg(not(target_os = "ios"))]
+    { false }
+}
+
 impl Game<'_> {
     pub(super) fn clear_lod(&mut self) {
         // The samplers waiting on the server stop first: dropping the far
@@ -314,9 +321,11 @@ impl Game<'_> {
             .and_then(|camera| self.lod_aim(camera));
         if let Some(renderer) = self.renderer.as_mut() {
             let g = &self.settings.horizon;
+            let smooth = smooth_streaming();
             let budgeted = g.chunk_updates > 0 || g.upload_budget_kib > 0;
             // The meshes, once copied, are freed by a worker (`Streaming::free`).
-            if !budgeted && self.pending_uploads.is_empty() && uploads.len() <= AUTO_UPLOADS_AT_ONCE
+            if !budgeted && self.pending_uploads.is_empty()
+                && uploads.len() <= if smooth { 1 } else { AUTO_UPLOADS_AT_ONCE }
             {
                 horizon_client::spans::time("upload", || {
                     for (key, mesh) in &uploads {
@@ -354,7 +363,13 @@ impl Game<'_> {
                 let far = |k: &(i32, i32, i32)| {
                     (k.0 - centre.0).pow(2) + (k.1 - cam_y).pow(2) + (k.2 - centre.1).pow(2)
                 };
-                pending.sort_unstable_by_key(|(k, _)| std::cmp::Reverse(far(k)));
+                // Partition once instead of sorting hundreds of deferred meshes every frame.
+                // Only consume the sorted suffix; recompute distance next frame as we move.
+                let first = if smooth { pending.len().saturating_sub(64) } else { 0 };
+                if first > 0 {
+                    pending.select_nth_unstable_by_key(first, |(k, _)| std::cmp::Reverse(far(k)));
+                }
+                pending[first..].sort_unstable_by_key(|(k, _)| std::cmp::Reverse(far(k)));
                 let (limit, budget) = if budgeted {
                     (
                         g.chunk_updates as usize,
@@ -368,10 +383,15 @@ impl Game<'_> {
                 // frame's share (`UploadPace::budget`: a quarter of the recent frame
                 // time, more with a backlog, at most 2 ms; at least one goes): a burst
                 // of finished meshes spreads over frames, nearest first.
-                let auto = (!budgeted).then(|| self.upload_pace.budget(pending.len(), arriving));
+                let auto = if smooth {
+                    Some(self.upload_pace.mobile_budget(pending.len(), arriving))
+                } else {
+                    (!budgeted).then(|| self.upload_pace.budget(pending.len(), arriving))
+                };
                 let started = Instant::now();
                 let upload_span = horizon_client::spans::guard("upload_queue");
                 while let Some((_, mesh)) = pending.last() {
+                    if pending.len() <= first { break; }
                     if auto.is_some_and(|time| count > 0 && started.elapsed() >= time) {
                         break;
                     }
