@@ -45,6 +45,7 @@ pub struct TouchUi {
     pub hub_max_scroll: Cell<f32>,
     pub hub_scroll_drag: Option<(u64, f32, f32, bool)>,
     pub presets_modal_open: bool,
+    preset_page: usize,
     pub preset_dialog: Option<PresetDialogState>,
     /// The preset whose delete button was tapped once: a second tap on it deletes it.
     pub preset_delete_armed: Option<String>,
@@ -132,6 +133,7 @@ impl Default for TouchUi {
             hub_max_scroll: Cell::new(0.0),
             hub_scroll_drag: None,
             presets_modal_open: false,
+            preset_page: 0,
             preset_dialog: None,
             preset_delete_armed: None,
             cached_presets: Vec::new(),
@@ -2624,7 +2626,13 @@ impl TouchUi {
             let row_h = 46.0;
             let max_rows = ((mdh - 60.0) / (row_h + 6.0)).floor().max(1.0) as usize;
             let presets = self.cached_presets.clone();
-            for (idx, preset) in presets.iter().take(max_rows).enumerate() {
+            let pages = presets.len().div_ceil(max_rows).max(1);
+            self.preset_page %= pages;
+            if pages > 1 && inside([mdx + mdw - 148.0, mdy + 10.0, 64.0, 28.0]) {
+                self.preset_page = (self.preset_page + 1) % pages;
+                return Some(InGameMenuAction::Close);
+            }
+            for (idx, preset) in presets.iter().skip(self.preset_page * max_rows).take(max_rows).enumerate() {
                 let ry = list_y + idx as f32 * (row_h + 6.0);
                 let row_r = [mdx + 14.0, ry, mdw - 28.0, row_h];
                 let copy_r = [row_r[0] + row_r[2] - 68.0, ry + 8.0, 60.0, 30.0];
@@ -2658,6 +2666,7 @@ impl TouchUi {
                     return Some(InGameMenuAction::Close);
                 }
                 if inside(row_r) {
+                    self.presets_modal_open = false;
                     return Some(InGameMenuAction::SelectPreset(preset.id.clone()));
                 }
             }
@@ -2926,6 +2935,7 @@ impl TouchUi {
                 }
                 if inside([cx + half_w + 10.0, act_y, half_w, 44.0]) {
                     self.refresh_presets_cache(settings.control_style);
+                    self.preset_page = 0;
                     self.presets_modal_open = true;
                     return Some(InGameMenuAction::Close);
                 }
@@ -4418,10 +4428,9 @@ impl TouchUi {
                 mdx + 16.0,
                 mdy + 27.0,
                 muted_c,
-                &format!(
-                    "Independent presets stored in controls/{}/",
-                    settings.control_style.storage_subdir()
-                ),
+                if settings.control_style == crate::android_controls::ControlStyle::GoyControl {
+                    "Pojav / Zalith JSON: control/Patch/"
+                } else { "controls/mcpe/" },
             );
             let back_r = [mdx + mdw - 78.0, mdy + 10.0, 64.0, 28.0];
             ui.rounded(back_r[0], back_r[1], back_r[2], back_r[3], 9.0, card_bg);
@@ -4443,7 +4452,14 @@ impl TouchUi {
                 );
                 &fallback_presets
             };
-            for (idx, preset) in presets_slice.iter().take(max_rows).enumerate() {
+            let pages = presets_slice.len().div_ceil(max_rows).max(1);
+            let page = self.preset_page % pages;
+            if pages > 1 {
+                let next = [mdx + mdw - 148.0, mdy + 10.0, 64.0, 28.0];
+                ui.rounded(next[0],next[1],next[2],next[3],9.0,card_bg);
+                ui.centered_fit(Face::SemiBold,10.5,next,text_c,&format!("{}/{} >",page+1,pages));
+            }
+            for (idx, preset) in presets_slice.iter().skip(page * max_rows).take(max_rows).enumerate() {
                 let ry = list_y + idx as f32 * (row_h + 6.0);
                 let row_r = [mdx + 14.0, ry, mdw - 28.0, row_h];
                 let sel = settings.preset_id.eq_ignore_ascii_case(&preset.id);

@@ -1371,8 +1371,13 @@ impl Settings {
             let _ = def.save_to(&default_path);
         }
         // Migrate legacy user profiles from `controlmap/` into the matching system directory once.
-        let legacy_dir = game_home.join("controlmap");
-        if legacy_dir.is_dir() {
+        let patch = game_home.join("control/Patch");
+        if style == ControlStyle::GoyControl {
+            let _ = std::fs::create_dir_all(&patch);
+        }
+        for legacy_dir in [game_home.join("controlmap"), patch.clone()] {
+            let external = legacy_dir == patch;
+            if external && style != ControlStyle::GoyControl { continue; }
             for entry in std::fs::read_dir(&legacy_dir)
                 .into_iter()
                 .flatten()
@@ -1385,7 +1390,9 @@ impl Settings {
                 let Some(stem) = fname.strip_suffix(".json") else {
                     continue;
                 };
-                let clean = Self::sanitize_profile_name(stem);
+                let clean = if external {
+                    Self::sanitize_profile_name(&format!("patch-{stem}"))
+                } else { Self::sanitize_profile_name(stem) };
                 if clean == "default" {
                     continue;
                 }
@@ -1394,7 +1401,9 @@ impl Settings {
                     continue;
                 }
                 if let Ok(bytes) = std::fs::read(entry.path())
-                    && let Some(mut parsed) = Self::decode_control_map(&bytes)
+                    && let Some(mut parsed) = (if external {
+                        Self::launcher_layout(&bytes)
+                    } else { Self::decode_control_map(&bytes) })
                     && parsed.control_style == style
                 {
                     parsed.preset_id = clean.clone();
@@ -1442,8 +1451,21 @@ impl Settings {
                 continue;
             }
             if let Ok(bytes) = std::fs::read(entry.path())
-                && let Ok(parsed) = serde_json::from_slice::<Self>(&bytes)
+                && let Some(mut parsed) = Self::decode_control_map(&bytes)
+                && parsed.control_style == style
             {
+                // Raw files copied directly into goycontrol may have mixed case, spaces
+                // or dots. Selection opens the canonical id, not the display filename.
+                let target = Self::system_dir(game_home, style).join(format!("{clean}.json"));
+                if file_name != format!("{clean}.json") {
+                    if target.exists() && !file_name.eq_ignore_ascii_case(&format!("{clean}.json")) {
+                        continue;
+                    }
+                    parsed.preset_id = clean.clone();
+                    parsed.active_profile = clean.clone();
+                    parsed.sanitize();
+                    if !target.exists() && parsed.save_to(&target).is_err() { continue; }
+                }
                 let name =
                     if parsed.preset_name.trim().is_empty() || parsed.preset_name == "Default" {
                         clean.clone()
@@ -1465,7 +1487,8 @@ impl Settings {
             }
         }
         user_presets.sort_by_key(|a| a.name.to_lowercase());
-        user_presets.dedup_by(|a, b| a.id == b.id);
+        let mut listed = std::collections::HashSet::new();
+        user_presets.retain(|p| listed.insert(p.id.clone()));
         out.extend(user_presets);
         out
     }
@@ -1483,7 +1506,9 @@ impl Settings {
         }
         let candidate = Self::system_dir(game_home, style).join(format!("{clean}.json"));
         if candidate.is_file() {
-            let mut loaded = Self::load_from(&candidate);
+            let mut loaded = std::fs::read(&candidate).ok()
+                .and_then(|bytes| Self::launcher_layout(&bytes))
+                .unwrap_or_else(|| Self::load_from(&candidate));
             loaded.control_style = style;
             loaded.preset_id = clean.clone();
             loaded.active_profile = clean;
@@ -2932,4 +2957,25 @@ fn external_control_map_filters_unknown_keys() {
     assert_eq!(layout.custom_buttons.len(),1);
     assert_eq!(layout.custom_buttons[0].key,"key.keyboard.space");
     assert!(Settings::launcher_layout(b"{}").is_none());
+}
+
+#[test]
+fn patch_controls_select_and_persist() {
+    let home = std::env::temp_dir().join(format!("starling-patch-{}", std::process::id()));
+    let style = ControlStyle::GoyControl;
+    Settings::ensure_system_storage(&home, style);
+    let patch = home.join("control/Patch");
+    std::fs::write(patch.join("ZL.json"), br#"{"layers":[{"normalButtons":[{"position":{"x":2000,"y":3000},"clickEvents":[{"key":"GLFW_KEY_W"}]}]}]}"#).unwrap();
+    std::fs::write(patch.join("unsupported.json"), b"{}").unwrap();
+    std::fs::write(Settings::system_dir(&home,style).join("Farzx V1.5.json"), br#"{"mControlDataList":[{"x":50,"y":50,"keycodes":[32]}]}"#).unwrap();
+    let presets = Settings::list_presets(&home,style);
+    assert_eq!(presets.len(),3);
+    let mut settings = Settings::default_goycontrol();
+    for (id,key) in [("farzx-v1-5","key.keyboard.space"),("patch-zl","key.keyboard.w")] {
+        settings.select_preset(&home,style,id);
+        let saved = Settings::load_from(&home.join("horizon-touch.json"));
+        assert_eq!(saved.preset_id,id);
+        assert_eq!(saved.custom_buttons[0].key,key);
+    }
+    std::fs::remove_dir_all(home).unwrap();
 }
