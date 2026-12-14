@@ -1251,7 +1251,7 @@ impl Settings {
 
     fn decode_control_map(bytes: &[u8]) -> Option<Self> {
         let root: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-        if root.get("mControlDataList").is_some() {
+        if root.get("mControlDataList").is_some() || root.get("layers").is_some() {
             return Self::launcher_layout(bytes);
         }
         serde_json::from_slice(bytes).ok()
@@ -1260,46 +1260,96 @@ impl Settings {
     /// Import the static GLFW subset of Pojav control maps, not arbitrary expressions.
     pub fn launcher_layout(bytes: &[u8]) -> Option<Self> {
         let root: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-        let buttons = root.get("mControlDataList")?.as_array()?;
+        let zalith = root.get("layers").is_some();
+        let buttons: Vec<_> = if zalith {
+            root["layers"].as_array()?.iter()
+                .filter(|l| l["hide"] != true && l["visibilityType"] != "in_menu")
+                .flat_map(|l| l["normalButtons"].as_array().into_iter().flatten()).collect()
+        } else { root["mControlDataList"].as_array()?.iter().collect() };
         let mut out = Self::default_for_style(ControlStyle::GoyControl);
         out.custom_buttons.clear();
-        let axis = |v: &serde_json::Value, dim: &str, extent: f64| -> Option<f32> {
-            if let Some(x) = v.as_f64() {
-                return Some((x / extent).clamp(0.,1.) as f32);
-            }
-            let text = v.as_str()?.replace(' ', "");
-            let factor = text.strip_prefix(&format!("{dim}*"))
-                .or_else(|| text.strip_suffix(&format!("*{dim}")))
-                .or_else(|| (text == dim).then_some("1"))?;
-            let n = factor.parse::<f32>().ok()?;
-            (0.0..=1.0).contains(&n).then_some(n)
-        };
-        let w = root["screenWidth"].as_f64().unwrap_or(1920.).max(1.);
-        let h = root["screenHeight"].as_f64().unwrap_or(1080.).max(1.);
-        for b in buttons.iter().take(256) {
-            let Some(code) = b["keycodes"].get(0).and_then(|v| v.as_i64()).or_else(|| b["keycode"].as_i64()) else { continue };
-            let key = match code {
-                65..=90 | 48..=57 => format!("key.keyboard.{}", (code as u8 as char).to_ascii_lowercase()),
+        fn code(n: i64) -> Option<String> {
+            Some(match n {
+                65..=90 | 48..=57 => format!("key.keyboard.{}", (n as u8 as char).to_ascii_lowercase()),
                 32 => "key.keyboard.space".into(), 256 => "key.keyboard.escape".into(),
                 257 => "key.keyboard.enter".into(), 258 => "key.keyboard.tab".into(),
                 340 => "key.keyboard.left.shift".into(), 341 => "key.keyboard.left.control".into(),
-                290..=301 => format!("key.keyboard.f{}",code-289),
-                _ => continue,
+                344 => "key.keyboard.right.shift".into(),
+                290..=301 => format!("key.keyboard.f{}",n-289),
+                -1 => "mouse.keyboard".into(), -3 => "key.mouse.left".into(),
+                -4 => "key.mouse.right".into(), -5 => "mouse.virtual.toggle".into(),
+                -6 => "key.mouse.middle".into(), -7 => "mouse.scroll.down".into(),
+                -8 => "mouse.scroll.up".into(), _ => return None,
+            })
+        }
+        fn event(v: &serde_json::Value) -> Option<String> {
+            let k = v["key"].as_str()?;
+            match k {
+                "GLFW_MOUSE_BUTTON_LEFT" => code(-3), "GLFW_MOUSE_BUTTON_RIGHT" => code(-4),
+                "launcher.event.switch_ime" => code(-1),
+                k if k.starts_with("launcher.event.scroll_up") => code(-8),
+                k if k.starts_with("launcher.event.scroll_down") => code(-7),
+                _ => Some(format!("key.keyboard.{}", k.strip_prefix("GLFW_KEY_")?.to_ascii_lowercase().replace('_',"."))),
+            }
+        }
+        // Only accept signed sums of known layout terms; never execute launcher scripts.
+        fn axis(v: &serde_json::Value, dim: &str, extent: f32, size: f32, scale: f32) -> Option<f32> {
+            let text = v.as_str()?.replace(' ', "").replace('-', "+-");
+            let mut sum = 0.;
+            for term in text.split('+').filter(|t| !t.is_empty()) {
+                let sign = if term.starts_with('-') {-1.} else {1.};
+                let t = term.trim_start_matches('-');
+                let value = if t == dim {extent}
+                    else if t == "${margin}" {2.}
+                    else if matches!(t,"${height}"|"${width}") {size}
+                    else if let Some(px) = t.strip_prefix("(px(") {
+                        let (n,d) = px.strip_suffix("*${preferred_scale})")?.split_once(")/")?;
+                        n.parse::<f32>().ok()? * scale / d.parse::<f32>().ok()?
+                    } else {
+                        let factor = t.strip_prefix(&format!("{dim}*"))
+                            .or_else(|| t.strip_suffix(&format!("*{dim}")))?;
+                        factor.parse::<f32>().ok()? * extent
+                    };
+                sum += sign * value;
+            }
+            sum.is_finite().then_some(sum/extent)
+        }
+        let w = root["screenWidth"].as_f64().unwrap_or(896.).max(1.) as f32;
+        let h = root["screenHeight"].as_f64().unwrap_or(414.).max(1.) as f32;
+        let scale = root["scaledAt"].as_f64().unwrap_or(100.) as f32;
+        let mut seen = std::collections::HashSet::new();
+        for b in buttons.iter().take(1024) {
+            let name = b["name"].as_str().or_else(||b["text"]["default"].as_str()).unwrap_or("");
+            let mut tokens: Vec<String> = if zalith {
+                b["clickEvents"].as_array().into_iter().flatten().filter_map(event).collect()
+            } else {
+                b["keycodes"].as_array().into_iter().flatten().chain(b.get("keycode"))
+                    .filter_map(|n| code(n.as_i64()?)).collect()
             };
-            if !super::CustomButton::valid_token(&key) { continue; }
-            let Some(x) = axis(&b["dynamicX"],"${screen_width}",w).or_else(|| axis(&b["x"],"",w)) else {continue};
-            let Some(y) = axis(&b["dynamicY"],"${screen_height}",h).or_else(|| axis(&b["y"],"",h)) else {continue};
-            let mut button = super::CustomButton::new(key,out.custom_buttons.len());
-            button.custom_label = b["name"].as_str().unwrap_or("").chars().take(16).collect();
-            let size = (b["height"].as_f64().unwrap_or(90.) / h).clamp(0.05,0.22) as f32;
-            let mut p = Placement::new(x+size*(h/w) as f32/2.,y+size/2.,size);
-            p.toggleable = b["isToggle"].as_bool().unwrap_or(false);
+            tokens.retain(|k| super::CustomButton::valid_token(k));
+            if tokens.is_empty() {continue;}
+            let height = b["height"].as_f64().or_else(|| b["buttonSize"]["heightDp"].as_f64()).unwrap_or(44.) as f32;
+            let width = b["width"].as_f64().unwrap_or(height as f64) as f32;
+            let coord = |key: &str, dynamic: &str, dim: &str, extent: f32, size: f32| {
+                if zalith { return b["position"][key].as_f64().map(|v|v as f32/10000.); }
+                axis(&b[dynamic],dim,extent,size,scale).or_else(||b[key].as_f64().map(|n|n as f32/extent))
+            };
+            let Some(x) = coord("x","dynamicX","${screen_width}",w,width) else {continue};
+            let Some(y) = coord("y","dynamicY","${screen_height}",h,height) else {continue};
+            // Collapse drag grids so hundreds of tiny PRI/SEC tiles cannot crowd out movement keys.
+            if buttons.len()>32 && !seen.insert((name,tokens.clone())) {continue;}
+            let mut button = super::CustomButton::new(tokens.remove(0),out.custom_buttons.len());
+            for (i,k) in tokens.into_iter().take(2).enumerate() { button.set_event_slot(i+1,k); }
+            button.custom_label = name.chars().take(16).collect();
+            let mut p = Placement::new(x+width/w/2., y+height/h/2., (height/h).clamp(0.05,0.22));
+            p.toggleable = b["isToggle"] == true || b["isToggleable"] == true;
+            p.swipeable = b["isSwipeable"] == true || b["isSwipple"] == true;
             button.layouts = [p;3];
             out.custom_buttons.push(button);
             if out.custom_buttons.len()==32 {break;}
         }
         if out.custom_buttons.is_empty() {return None;}
-        out.preset_description = format!("Pojav: {}/{} nút",out.custom_buttons.len(),buttons.len());
+        out.preset_description = format!("{}: {}/{} nút",if zalith {"Zalith"} else {"Pojav"},out.custom_buttons.len(),buttons.len());
         out.sanitize();
         Some(out)
     }
