@@ -1,0 +1,61 @@
+name: Publish Starling 1.1.8
+on:
+  push:
+    branches: [arena/c8fdcd7a-horizon-pocket-edition-ios]
+    paths: [.github/workflows/publish-118.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 260
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {run: '49250945423', number: '283', suffix: '-native-mods', edition: Mods, tag: v1.1.8-shared-worlds-mods, latest: 'true'}
+          - {run: '49269561885', number: '284', suffix: '', edition: Standard, tag: v1.1.8, latest: 'false'}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE: 956c2a387df6ac0da26dc4ae259a0e59c943097c
+      RUN_ID: ${{ matrix.run }}
+      EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source and await successful IPA build
+        run: |
+          test "$(gh run view "$RUN_ID" --json headSha --jq .headSha)" = "$SOURCE"
+          gh run watch "$RUN_ID" --interval 60 --exit-status
+          test "$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)" = success
+      - name: Validate both packages before publishing
+        run: |
+          gh run download "$RUN_ID" -n horizon-pe-ios-${{ matrix.number }}${{ matrix.suffix }} -D unsigned
+          gh run download "$RUN_ID" -n horizon-pe-trollstore-${{ matrix.number }} -D signed
+          mkdir dist
+          mv unsigned/HorizonPE-iOS-unsigned.ipa "dist/Starling-iOS-1.1.8-$EDITION-Unsigned.ipa"
+          mv signed/HorizonPE-iOS-TrollStore.ipa "dist/Starling-iOS-1.1.8-$EDITION-TrollStore.ipa"
+          python3 - <<'PY'
+          import glob, plistlib, zipfile
+          for path in glob.glob('dist/*.ipa'):
+              with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None
+                  p = plistlib.loads(z.read('Payload/HorizonPE.app/Info.plist'))
+                  assert p['CFBundleShortVersionString'] == '1.1.8'
+                  assert p['CFBundleIdentifier'] == 'starling.ios.vetcuongje'
+          PY
+          (cd dist && sha256sum *.ipa > SHA256SUMS.txt)
+          echo "**$EDITION • Build #${{ matrix.number }}**" > notes
+          echo >> notes
+          cat docs/releases/1.1.8.md >> notes
+          gh release create '${{ matrix.tag }}' dist/* --target "$SOURCE" --latest=${{ matrix.latest }} --title "Starling iOS 1.1.8 — $EDITION" --notes-file notes
+      - name: Notify legacy Shared Worlds channel of migration to Standard
+        if: matrix.edition == 'Standard'
+        run: |
+          echo '**Shared Worlds → Standard:** Kênh cũ chuyển sang bản Standard không mod, không phải bản build riêng. / This channel now offers the same Standard IPA.' > migration
+          echo >> migration
+          cat notes >> migration
+          gh release create v1.1.8-shared-worlds dist/* --target "$SOURCE" --latest=false --title 'Starling iOS 1.1.8 — Shared Worlds → Standard' --notes-file migration
