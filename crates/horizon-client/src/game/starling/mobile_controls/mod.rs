@@ -2479,21 +2479,6 @@ impl Game<'_> {
                         self.android_sync_pointer();
                     }
                     Action::More => self.mobile.ui.expanded = !self.mobile.ui.expanded,
-                    // Horizon PE: the Rec button. In-world with the buttons up it hides
-                    // them; they are gone then, so the arm is reached again over a menu
-                    // (where the buttons still show to be usable) or on a fresh press:
-                    // everything comes back.
-                    Action::RecordingHide => {
-                        let hide = !self.mobile.ui.recording_hidden;
-                        self.mobile.ui.recording_hidden = hide;
-                        self.mobile.controls.recording_hidden = hide;
-                        if hide {
-                            self.mobile.ui.expanded = false;
-                            self.mobile.ui.floating_menu = false;
-                        }
-                        self.audio.play_button_click();
-                        self.android_touch_haptic(10);
-                    }
                     Action::Keyboard => {
                         if mobile_platform::active() {
                             mobile_platform::hide();

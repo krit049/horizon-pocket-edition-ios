@@ -33,27 +33,33 @@ fn chip(ui: &mut Ui, targets: &mut Vec<([f32;4],Action)>, rect:[f32;4], label:&s
     targets.push((rect,action));
 }
 
-pub(super) fn draw(ui:&mut Ui, targets:&mut Vec<([f32;4],Action)>, account:&str, profile:u32, installed:bool, version:&str) {
+pub(super) fn shell(ui:&mut Ui, targets:&mut Vec<([f32;4],Action)>, account:&str, profile:u32, current:Page, version:&str) -> (f32,f32) {
     let (w,h,vi)=(ui.w,ui.h,ui.launcher_vi);
-    let c=color::hex;
     sky(ui,w,h);
     targets.clear();
     let side=(w*0.17).clamp(116.,178.);
     let x=side+26.;
     let width=w-x-16.;
-    ui.rounded(10.,10.,side,h-20.,13.,c(0x25233d,215));
+    ui.rounded(10.,10.,side,h-20.,13.,color::hex(0x25233d,215));
     chip(ui,targets,[17.,19.,side-14.,35.],if vi {"Hồ sơ   +"} else {"Instances   +"},Action::Profile,false);
     let name=format!("Horizon  {}",profile+1);
     chip(ui,targets,[17.,60.,side-14.,41.],&name,Action::Profile,false);
     chip(ui,targets,[17.,h-103.,side-14.,37.],"GitHub",Action::Repository,true);
-    ui.centered_fit(Face::Regular,11.,[15.,h-62.,side-10.,28.],c(0xd0cce6,255),version);
+    ui.centered_fit(Face::Regular,11.,[15.,h-62.,side-10.,28.],color::hex(0xd0cce6,255),version);
     let acc=(width*0.22).min(154.);
-    let tab=(width-acc-8.)/4.;
+    let tab=(width-acc-8.)/5.;
     for (i,(label,page)) in [(if vi {"Trang chủ"} else {"Home"},Page::Play),("Mods",Page::Mods),
+        (if vi {"Đã cài"} else {"Installed"},Page::Installed),
         (if vi {"Ngoại hình"} else {"Wardrobe"},Page::Skins),(if vi {"Cài đặt"} else {"Settings"},Page::Settings)].into_iter().enumerate() {
-        chip(ui,targets,[x+i as f32*tab,14.,tab-3.,35.],label,Action::Page(page),i==0);
+        chip(ui,targets,[x+i as f32*tab,14.,tab-3.,35.],label,Action::Page(page),page==current);
     }
     chip(ui,targets,[w-16.-acc,14.,acc,35.],account,Action::Account,false);
+    (x,width)
+}
+
+pub(super) fn draw(ui:&mut Ui, targets:&mut Vec<([f32;4],Action)>, x:f32, width:f32, installed:bool) {
+    let (h,vi)=(ui.h,ui.launcher_vi);
+    let c=color::hex;
     let y=(h*0.18).max(58.);
     ui.text(Face::Medium,12.,x,y,c(0xcfc9ff,255),"Rust Edition   /   Starling iOS");
     ui.text(Face::SemiBold,30.,x,y+19.,c(0xffffff,255),"Horizon");
@@ -79,4 +85,21 @@ pub(super) fn draw(ui:&mut Ui, targets:&mut Vec<([f32;4],Action)>, account:&str,
             ui.text(Face::Regular,13.,x+16.,panel+80.,c(0xf2ebff,255),&text);
         }
     }
+}
+
+pub(super) fn theme(mut t: crate::ha_launcher::client::ui_theme::ResolvedTheme) -> crate::ha_launcher::client::ui_theme::ResolvedTheme {
+    let c=color::hex;
+    t.is_light=false;
+    t.bg_solid=c(0x101024,255);
+    t.surface=c(0x242239,224);
+    t.surface_dim=c(0x18172e,219);
+    t.surface_bright=c(0x393652,232);
+    t.surface_selected=c(0x484464,242);
+    t.accent=c(0x917aff,255);
+    t.accent_soft=c(0x584890,170);
+    t.on_accent=c(0xffffff,255);
+    t.text_primary=c(0xfafaff,255);
+    t.text_muted=c(0xc2bdd8,255);
+    t.border=c(0xaca3e2,66);
+    t
 }

@@ -510,3 +510,42 @@ int hp_stats(unsigned char *data,int poll) {
     editor.modalPresentationStyle=UIModalPresentationFullScreen;
     [root presentViewController:editor animated:YES completion:nil];return 1;
 }
+
+// Key text goes directly from a secure UIKit field to the existing Keychain hook.
+typedef int (*HPProviderSave)(const char *,const char *,const char *,int);
+int hp_provider(const char *endpoint,const char *model,int anthropic,int saved,int vi,HPProviderSave save) {
+    if (!NSThread.isMainThread) return 0;
+    UIViewController *root=window().rootViewController;
+    if (!root || root.presentedViewController) return 0;
+    NSString *message=saved ? (vi?@"Đã lưu khóa. Để trống để giữ khóa hiện tại.":@"Key saved. Leave blank to keep it.") : (vi?@"Khóa được lưu trong Keychain.":@"Keys are stored in Keychain.");
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:vi?@"Nhà cung cấp AI":@"AI provider" message:message preferredStyle:UIAlertControllerStyleAlert];
+    NSArray *values=@[[NSString stringWithUTF8String:endpoint],[NSString stringWithUTF8String:model],@""];
+    NSArray *labels=@[@"https://…",@"Model",@"API key"];
+    for (int i=0;i<3;i++) [a addTextFieldWithConfigurationHandler:^(UITextField *f){
+        f.placeholder=labels[i]; f.text=values[i]; f.secureTextEntry=(i==2);
+        f.autocorrectionType=UITextAutocorrectionTypeNo; f.autocapitalizationType=UITextAutocapitalizationTypeNone;
+        f.keyboardType=i==0?UIKeyboardTypeURL:UIKeyboardTypeASCIICapable;
+    }];
+    __weak UIAlertController *weakAlert=a;
+    void (^apply)(int)=^(int mode){
+        NSArray<UITextField *> *fields=weakAlert.textFields;
+        if (fields.count!=3) return;
+        int result=save(fields[0].text.UTF8String,fields[1].text.UTF8String,fields[2].text.UTF8String,mode);
+        fields[2].text=@"";
+        NSString *msg=result==1?(vi?@"Đã lưu":@"Saved"):result==2?(vi?@"Hãy xóa khóa cũ trước khi đổi máy chủ.":@"Remove the existing key before changing endpoint."):(vi?@"Không lưu được. Kiểm tra HTTPS, model và Keychain.":@"Save failed. Check HTTPS, model and Keychain.");
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,400*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            if (root.presentedViewController) return;
+            UIAlertController *notice=[UIAlertController alertControllerWithTitle:@"AI" message:msg preferredStyle:UIAlertControllerStyleAlert];
+            [notice addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [root presentViewController:notice animated:YES completion:nil];
+        });
+    };
+    for(int i=0;i<2;i++) {
+        NSString *name=i?@"Anthropic Messages":@"OpenAI compatible";
+        UIAlertAction *action=[UIAlertAction actionWithTitle:[(vi?@"Lưu · ":@"Save · ") stringByAppendingString:name] style:UIAlertActionStyleDefault handler:^(UIAlertAction *sender){apply(i);}];
+        [a addAction:action]; if(i==anthropic) a.preferredAction=action;
+    }
+    if(saved) [a addAction:[UIAlertAction actionWithTitle:vi?@"Xóa API key":@"Remove API key" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *sender){apply(2);}]];
+    [a addAction:[UIAlertAction actionWithTitle:vi?@"Hủy":@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [root presentViewController:a animated:YES completion:nil]; return 1;
+}

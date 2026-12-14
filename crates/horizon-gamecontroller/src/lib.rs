@@ -1352,6 +1352,8 @@ mod tests {
 pub mod pocket {
     use std::ffi::{CString, c_char};
     unsafe extern "C" {
+        fn hp_provider(endpoint: *const c_char, model: *const c_char, anthropic: i32, saved: i32, vi: i32,
+            save: unsafe extern "C" fn(*const c_char, *const c_char, *const c_char, i32) -> i32) -> i32;
         fn hp_track(token: u64, gain: f32);
         fn hp_cursor(x: f32, y: f32, size: f32, hx: f32, hy: f32) -> i32;
         fn hp_process_time() -> f64;
@@ -1359,6 +1361,22 @@ pub mod pocket {
         fn hp_machine(out: *mut c_char, len: usize);
         fn hp_stats(data: *mut u8, poll: i32) -> i32;
         fn hp_ui(action: i32, path: *const c_char) -> i32;
+    }
+    type ProviderSave = fn(&str, &str, &str, i32) -> i32;
+    static SAVE: std::sync::OnceLock<ProviderSave> = std::sync::OnceLock::new();
+    unsafe extern "C" fn save_provider(a:*const c_char,b:*const c_char,c:*const c_char,mode:i32)->i32 {
+        if a.is_null() || b.is_null() || c.is_null() { return 0; }
+        std::panic::catch_unwind(|| {
+            // SAFETY: UIKit keeps the three NSString UTF8 buffers alive during this call.
+            let values = [a,b,c].map(|p| unsafe { std::ffi::CStr::from_ptr(p) }.to_str().unwrap_or(""));
+            SAVE.get().map_or(0, |save| save(values[0],values[1],values[2],mode))
+        }).unwrap_or(0)
+    }
+    pub fn provider(url:&str, model:&str, anthropic:bool, saved:bool, vi:bool, save:ProviderSave)->bool {
+        let (Ok(url),Ok(model))=(CString::new(url),CString::new(model)) else { return false; };
+        SAVE.get_or_init(|| save);
+        // SAFETY: hp_provider copies strings synchronously and retains only a static callback.
+        unsafe { hp_provider(url.as_ptr(),model.as_ptr(),anthropic as i32,saved as i32,vi as i32,save_provider)!=0 }
     }
     pub fn track(token: u64, gain: f32) {
         // SAFETY: numeric identity only, never used as a pointer.

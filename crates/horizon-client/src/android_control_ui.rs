@@ -425,9 +425,7 @@ pub enum Action {
     /// The grip over LMB and RMB: a drag moves the pair.
     MouseGrip,
     More,
-    /// Horizon PE: the Rec button: every touch button hides for a recording, the HUD with
-    /// them; a tap in the top-left corner brings them back.
-    RecordingHide,
+
 }
 
 const KEYS: [(&str, KeyCode); 28] = [
@@ -1203,11 +1201,6 @@ impl TouchUi {
             if (39.0..72.0).contains(&p[0]) {
                 return Some(Action::More);
             }
-            // Horizon PE: the Rec button, drawn beside "..." while the row is collapsed
-            // (the expanded row's F3 has that slot then, checked under `expanded`).
-            if !self.expanded && !self.goy_mode && (75.0..108.0).contains(&p[0]) {
-                return Some(Action::RecordingHide);
-            }
             if self.expanded && (75.0..108.0).contains(&p[0]) {
                 return Some(Action::Key(KeyCode::F3));
             }
@@ -1286,18 +1279,6 @@ impl TouchUi {
                     a,
                     "...",
                     if self.hub_visible { 39. } else { 3. },
-                    3.0 + self.utility_offset_y,
-                    33.0,
-                );
-                // Horizon PE: the Rec button beside "...": a tap hides every touch button
-                // and the HUD for a recording (`recording_hidden`), a tap in the top-left
-                // corner brings them back. The same slot as the expanded row's F3, which
-                // only shows when this one is gone.
-                button(
-                    b,
-                    a,
-                    "Rec",
-                    if self.hub_visible { 75. } else { 39. },
                     3.0 + self.utility_offset_y,
                     33.0,
                 );
@@ -8932,20 +8913,14 @@ mod tests {
                 let p = point_between_strips([x * scale, (y0 + y1) / 2.0 * scale], scale, left);
                 ui.action(batch.width - left - right, batch.height, p, false)
             };
-            // The row drawn is the "..." then the Rec button beside it: each hit where it
-            // is drawn, and nothing past the pair.
+            // Only the More button is interactive while collapsed.
             for x in [x0 + 2.0, x0 + 30.0] {
                 assert!(
                     matches!(hit_at(x), Some(Action::More)),
                     "inset {inset}: a touch at {x} on the \"...\" drawn from {x0} to {x1} misses it"
                 );
             }
-            for x in [x0 + 38.0, x1 - 2.0] {
-                assert!(
-                    matches!(hit_at(x), Some(Action::RecordingHide)),
-                    "inset {inset}: a touch at {x} on the Rec button drawn from {x0} to {x1} misses it"
-                );
-            }
+            assert!(hit_at(x0 + 50.).is_none());
             assert!(
                 hit_at(x1 + 4.0).is_none(),
                 "inset {inset}: a touch right of the drawn \"...\" still hits it"
@@ -9246,11 +9221,7 @@ mod tests {
             ui.action(427., 267., [18., 13.], false),
             Some(Action::More)
         ));
-        // The slot beside "...", shifted with it into the hidden hub's space: the Rec button.
-        assert!(matches!(
-            ui.action(427., 267., [55., 13.], false),
-            Some(Action::RecordingHide)
-        ));
+        assert!(ui.action(427., 267., [55., 13.], false).is_none());
         ui.expanded = true;
         assert!(matches!(
             ui.action(427., 267., [55., 13.], false),

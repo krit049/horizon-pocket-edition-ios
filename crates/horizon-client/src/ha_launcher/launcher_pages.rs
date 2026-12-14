@@ -343,6 +343,10 @@ pub(super) enum Action {
     ToggleUnlockFps,
     ToggleVietnamese,
     DesktopShell,
+    #[cfg(target_os = "ios")]
+    AiProvider,
+    #[cfg(target_os = "ios")]
+    ShowAi,
     WorldScalePreset,
     DynamicScaleTarget,
     ToggleSmoothLighting,
@@ -1134,7 +1138,11 @@ impl Launcher {
             self.renderer = Some(r);
             return Ok(());
         };
+        use crate::ha_launcher::client::ui_theme::{active_theme,set_active_theme};
+        let saved = self.catalog.config.desktop_shell.then(active_theme);
+        if let Some(t) = saved { set_active_theme(desktop_home::theme(t)); }
         let result = self.draw_pages_with(&mut r, &gui);
+        if let Some(t) = saved { set_active_theme(t); }
         self.renderer = Some(r);
         self.gui = Some(gui);
         result
@@ -1196,12 +1204,13 @@ impl Launcher {
         let (w, h) = (ui.w, ui.h);
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
         let desktop = self.catalog.config.desktop_shell;
-        let glass_home = desktop && self.catalog.page == Page::Play && w >= 520. && h >= 300.
+        let glass = desktop && w >= 520. && h >= 300.;
+        let glass_home = glass && self.catalog.page == Page::Play
             && !self.launching && self.worker.is_none() && !(self.catalog.downloading.is_some() && self.catalog.busy());
-        if !glass_home { ui.draw_theme_background(0.0, 0.0, w, h, &active_th); }
+        if !glass { ui.draw_theme_background(0.0, 0.0, w, h, &active_th); }
         let sidebar_w = if desktop { (w * 0.21).clamp(126., 206.) }
             else if w < 560.0 { 136.0 } else { 184.0 };
-        if desktop && !glass_home {
+        if desktop && !glass {
             // Horizon PC Night: full-height plate, edge stroke, compact selected rows.
             ui.rounded(0., 0., sidebar_w, h, 0., my3_surface());
             ui.rounded(sidebar_w, 0., 1., h, 0., my3_border());
@@ -1213,7 +1222,7 @@ impl Launcher {
             .profile
             .clone()
             .unwrap_or_else(|| self.catalog.config.name.clone());
-        if !glass_home {
+        if !glass {
         ui.horizon_logo(18.0, 12.0, 28.0);
         let account_text_w = ui.measure(Face::Medium, 13.5, &account_name).min(136.0);
         let pill_w = (account_text_w + 64.0).clamp(114.0, 204.0);
@@ -1326,7 +1335,7 @@ impl Launcher {
             self.catalog.sections,
         );
 
-        if !glass_home {
+        if !glass {
         // Draw gliding MY3 active indicator pill
         ui.rounded(
             10.0,
@@ -1368,8 +1377,12 @@ impl Launcher {
 
         }
         // ---- Main Content Area (with smooth slide transition offset) ----
-        let content_x = sidebar_w + 22.0;
-        let content_w = (w - content_x - 22.0).max(160.0);
+        let (content_x,content_w) = if glass {
+            desktop_home::shell(&mut ui, &mut self.targets, &account_name,
+                self.catalog.config.profile, self.catalog.page, &self.app_version)
+        } else {
+            (sidebar_w + 22., (w - sidebar_w - 44.).max(160.))
+        };
         let compact = content_w < 430.0;
         let page = self.catalog.page;
         let slide_y = self.anim.page_slide;
@@ -1502,8 +1515,7 @@ impl Launcher {
             } else if glass_home {
                 self.list_targets.clear();
                 self.list_view = None;
-                desktop_home::draw(&mut ui, &mut self.targets, &account_name,
-                    self.catalog.config.profile, installed, &self.app_version);
+                desktop_home::draw(&mut ui, &mut self.targets, content_x, content_w, installed);
             } else {
                 let card_y = 66.0 + slide_y;
                 let card_h = if desktop { (h - 174.).clamp(132., 312.) } else { (h - 178.0).clamp(220.0, 280.0) };
@@ -2043,9 +2055,9 @@ impl Launcher {
                     &fitted,
                 );
             }
-            if (page == Page::Play && !glass_home)
+            if !glass && (page == Page::Play
                 || (page == Page::Settings
-                    && self.catalog.settings_category == SettingsCategory::Overview)
+                    && self.catalog.settings_category == SettingsCategory::Overview))
             {
                 button(
                     &mut ui,
@@ -2530,13 +2542,14 @@ impl Launcher {
                 if y + card_h < top || y > bottom {
                     continue;
                 }
-                ui.rounded(content_x, y, content_w, card_h, 14.0, my3_card_bg());
+                let row_radius = if self.catalog.config.desktop_shell { 4. } else { 14. };
+                ui.rounded(content_x, y, content_w, card_h, row_radius, my3_card_bg());
                 ui.border(
                     content_x,
                     y,
                     content_w,
                     card_h,
-                    14.0,
+                    row_radius,
                     if item.enabled {
                         my3_accent()
                     } else {
@@ -3966,6 +3979,36 @@ impl Launcher {
                 ),
             ];
 
+            #[cfg(target_os = "ios")]
+            if self.catalog.config.desktop_shell && content_w >= 480. && h >= 365. {
+                let top = 102. + slide_y;
+                let height = h - 148.;
+                let rail = (content_w * 0.30).min(198.);
+                let right = content_x + rail + 12.;
+                let width = content_w - rail - 12.;
+                ui.rounded(content_x, top, rail, height, 12., my3_surface());
+                let step = (height - 12.) / cards.len() as f32;
+                for (i, (_, label, _, action)) in cards.into_iter().enumerate() {
+                    let rect = [content_x + 6., top + 6. + step*i as f32, rail - 12., step - 2.];
+                    ui.centered_fit(Face::Medium, 13., rect, my3_text(), label);
+                    self.targets.push((rect, action));
+                }
+                let account = self.login.profile.as_deref().unwrap_or(&self.catalog.config.name);
+                let name = ui.fit_text(Face::SemiBold, 16., account, width-36.);
+                ui.rounded(right,top,width,65.,12.,my3_surface());
+                ui.text(Face::SemiBold,16.,right+16.,top+6.,my3_text(),&name);
+                let status = if self.login.signed_in { "Microsoft" } else if vi { "Ngoại tuyến" } else { "Offline" };
+                ui.text(Face::Regular,12.,right+16.,top+32.,my3_muted(),status);
+                self.targets.push(([right,top,width,65.],Action::Account));
+                ui.rounded(right,top+74.,width,height-74.,12.,my3_surface());
+                ui.text(Face::SemiBold,15.,right+16.,top+83.,my3_text(),"AI Control");
+                let enabled = self.catalog.config.show_ai_button;
+                ui.text(Face::Regular,13.,right+16.,top+119.,my3_text(),if vi { "Nút AI" } else { "AI button" });
+                toggle(ui,&mut self.targets,[right+width-124.,top+111.,108.,36.],enabled,Action::ShowAi);
+                button_rounded(ui,&mut self.targets,[right+14.,top+157.,width-28.,38.],
+                    if vi { "Máy chủ, model và API key" } else { "Endpoint, model and API key" }, Action::AiProvider,true,7.);
+                return;
+            }
             let grid_top = 98.0 + slide_y;
             let gap_x = 14.0;
             let gap_y = 12.0;
@@ -4238,16 +4281,16 @@ impl Launcher {
             }
             SettingsCategory::Launcher => {
                 let c = &self.catalog.config;
-                let count = 14;
+                let count = if cfg!(target_os = "ios") { 16 } else { 14 };
                 let extra_ime = if ime_top_dp.is_some() { 180.0 } else { 0.0 };
                 let max_scroll =
                     (count as f32 * step_y + extra_ime - (list_bottom - list_top)).max(0.0);
                 if self.catalog.editing == Some("server")
                     && let Some(ime_y) = ime_top_dp
                 {
-                    let server_y = list_top + 12.0 * step_y - self.catalog.scroll;
+                    let server_y = list_top + (count - 2) as f32 * step_y - self.catalog.scroll;
                     if server_y + card_h > ime_y - 12.0 {
-                        self.catalog.scroll = (list_top + 12.0 * step_y + card_h - (ime_y - 16.0))
+                        self.catalog.scroll = (list_top + (count - 2) as f32 * step_y + card_h - (ime_y - 16.0))
                             .clamp(0.0, max_scroll);
                     }
                 }
@@ -4275,7 +4318,7 @@ impl Launcher {
                 };
                 let game_anim_off = c.disable_game_animations || touch_cfg.disable_game_animations;
 
-                let rows: [(&str, &str, SettingControl<'_>); 14] = [
+                let rows = [
                     (
                         "APPEARANCE, DPI SCALING & MOTION",
                         "Material 3 Expressive theme studio, adaptive phone DPI scaling & animation toggles",
@@ -4286,6 +4329,14 @@ impl Launcher {
                         if vi { "Thanh bên và trang chủ máy tính. Tắt để về giao diện cảm ứng." } else { "Desktop sidebar and home. Switch off to restore the touch layout." },
                         SettingControl::Toggle(c.desktop_shell, Action::DesktopShell),
                     ),
+                    #[cfg(target_os = "ios")]
+                    (if vi { "Hiện nút AI trong game" } else { "Show AI button in game" },
+                     if vi { "Mặc định tắt. Không tự khởi động trợ lý." } else { "Off by default. Does not start the assistant." },
+                     SettingControl::Toggle(c.show_ai_button, Action::ShowAi)),
+                    #[cfg(target_os = "ios")]
+                    (if vi { "Nhà cung cấp AI" } else { "AI provider" },
+                     "OpenAI compatible · Anthropic Messages · Keychain",
+                     SettingControl::Button("API key ›", Action::AiProvider, false)),
                     (
                         "Theme",
                         "Preset themes, custom solid/accent colors, multi-stop gradients & light/dark mode",
@@ -5851,6 +5902,23 @@ impl Launcher {
                         _ => "fast".into(),
                     };
                 });
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::ShowAi) => {
+                let enabled = !self.catalog.config.show_ai_button;
+                self.catalog.config.show_ai_button = enabled;
+                self.catalog.config.save(&self.home)?;
+                crate::ha_launcher::SHOW_AI.store(enabled, Ordering::Relaxed);
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::AiProvider) => {
+                let hook = crate::ios::ai_control().ok_or("AI unavailable")?;
+                let config: serde_json::Value = serde_json::from_str(&(hook.settings_json)())?;
+                if !horizon_gamecontroller::pocket::provider(
+                    config["endpoint"].as_str().unwrap_or_default(), config["model"].as_str().unwrap_or_default(),
+                    config["api_format"] == "anthropic-messages", (hook.has_api_key)(),
+                    self.language_profile.is_some_and(|v| v.1), save_provider,
+                ) { self.catalog.status = "AI: không mở được cài đặt".into(); }
             }
             Some(Action::DesktopShell) => {
                 self.catalog.config.desktop_shell ^= true;
@@ -7607,4 +7675,21 @@ fn wrap_text_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32) -> Ve
         lines.push("No additional description available.".into());
     }
     lines
+}
+
+#[cfg(target_os = "ios")]
+fn save_provider(url:&str, model:&str, key:&str, mode:i32) -> i32 {
+    let Some(hook) = crate::ios::ai_control() else { return 0; };
+    if mode == 2 { return (hook.clear_api_key)().is_ok() as i32; }
+    let Ok(mut config) = serde_json::from_str::<serde_json::Value>(&(hook.settings_json)()) else { return 0; };
+    let (url,model) = (url.trim(),model.trim());
+    if !url.starts_with("https://") || url.len() <= 8 || url.contains(['@','?', '#'])
+        || url.chars().any(char::is_whitespace) || model.is_empty() { return 0; }
+    if config["endpoint"] != url && (hook.has_api_key)() { return 2; }
+    config["endpoint"] = url.into();
+    config["model"] = model.into();
+    config["api_format"] = (if mode==1 { "anthropic-messages" } else { "open-ai-compatible" }).into();
+    if (hook.save_settings_json)(config.to_string()).is_err() { return 0; }
+    if !key.is_empty() && (hook.set_api_key)(key.to_owned()).is_err() { return 0; }
+    1
 }

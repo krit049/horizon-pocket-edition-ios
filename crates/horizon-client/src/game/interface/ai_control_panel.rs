@@ -16,7 +16,8 @@ impl Game<'_> {
     pub(super) fn ai_panel_enabled(&self) -> bool {
         #[cfg(target_os = "ios")]
         {
-            crate::ios::ai_control().is_some()
+            crate::ha_launcher::SHOW_AI.load(std::sync::atomic::Ordering::Relaxed)
+                && crate::ios::ai_control().is_some()
         }
         #[cfg(not(target_os = "ios"))]
         {
@@ -25,7 +26,7 @@ impl Game<'_> {
     }
 
     pub(super) fn ai_panel_typing(&self) -> bool {
-        self.ai_panel.open
+        self.ai_panel_enabled() && self.ai_panel.open
             && !self.ai_panel.collapsed
             && (self.ai_panel.focus_goal || self.ai_panel.focus_json)
     }
