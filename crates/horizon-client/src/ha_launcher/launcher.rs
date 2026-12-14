@@ -572,6 +572,12 @@ impl ApplicationHandler for Launcher {
                 self.focus = None;
                 self.pending_focus = None;
                 self.cursor = (position.x, position.y);
+                if self.mouse_down {
+                    let d = self.ui_density();
+                    if let Some(c) = &mut self.chooser {
+                        c.title_input(u64::MAX, position.x as f32/d, position.y as f32/d, false, false);
+                    }
+                }
                 Ok(())
             }
             WindowEvent::Touch(touch) => self.touch_event(events, touch),
@@ -581,6 +587,7 @@ impl ApplicationHandler for Launcher {
                 });
                 crate::ha_launcher::client::android_runtime::clear_gamepads();
                 self.controller_repeat = None;
+                if let Some(c) = &mut self.chooser { c.release(); }
                 self.mouse_down = false;
                 self.drag = None;
                 self.scroll_velocity = 0.0;
@@ -591,7 +598,13 @@ impl ApplicationHandler for Launcher {
                 button: MouseButton::Left,
                 ..
             } => {
-                if state == ElementState::Pressed {
+                let d = self.ui_density();
+                let (x,y) = self.cursor;
+                let pressed = state == ElementState::Pressed;
+                if self.chooser.as_mut().is_some_and(|c| c.title_input(u64::MAX, x as f32/d, y as f32/d, pressed, !pressed)) {
+                    self.mouse_down = pressed;
+                    Ok(())
+                } else if pressed {
                     self.mouse_down = true;
                     Ok(())
                 } else if std::mem::take(&mut self.mouse_down) {
@@ -766,11 +779,12 @@ impl ApplicationHandler for Launcher {
                 .project_modal
                 .as_ref()
                 .is_some_and(|m| m.loading)
+            || self.chooser.as_ref().is_some_and(|c| c.moving())
             || self.anim.is_active()
             || (self.catalog.page == Page::Skins && self.wardrobe.is_animating())
             || self
                 .feedback
-                .is_some_and(|(_, t)| t.elapsed() < Duration::from_millis(180))
+                .is_some_and(|(_, t)| t.elapsed() < Duration::from_millis(200))
         {
             16
         } else {

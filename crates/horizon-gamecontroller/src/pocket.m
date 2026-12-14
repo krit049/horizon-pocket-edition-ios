@@ -100,6 +100,41 @@ static void installTrackpad(UIWindow *w) {
     g.cancelsTouchesInView=NO; g.delaysTouchesBegan=NO; g.delaysTouchesEnded=NO;
     [w addGestureRecognizer:g];
 }
+// Same role names as the archive importer. Only the active image animates.
+static NSArray<NSString *> *roles(void) {
+    return @[@"arrow",@"pointer",@"text",@"blocked",@"vertical",@"horizontal",@"drag"];
+}
+static NSString *rolePath(NSInteger role) {
+    return role ? [home stringByAppendingPathComponent:[NSString stringWithFormat:@"cursor-%@.png",roles()[role]]] : active();
+}
+static NSString *symbol(NSInteger role) {
+    return @[@"cursorarrow",@"hand.point.up.left.fill",@"text.cursor",@"nosign",@"arrow.up.and.down",@"arrow.left.and.right",@"hand.raised.fill"][role];
+}
+static NSInteger desiredRole, shownRole=-1;
+static CGPoint rolePoint(NSInteger role) {
+    NSInteger n=preference([@"hpPoint-" stringByAppendingString:roles()[role]])-1;
+    if (n<0) return role==1 ? CGPointMake(15,10) : CGPointMake(50,50);
+    return CGPointMake(n%101,n/101);
+}
+static CGPoint shownPoint;
+static NSCache<NSNumber *,UIImageView *> *templates;
+static void setRole(void) {
+    if (!templates) { templates=[NSCache new]; templates.countLimit=4; }
+    UIImageView *source=[templates objectForKey:@(desiredRole)];
+    if (!source) {
+        source=[UIImageView new];
+        if (!home || !loadImage(source,rolePath(desiredRole))) {
+            source.image=[UIImage systemImageNamed:symbol(desiredRole)] ?: [UIImage systemImageNamed:@"cursorarrow"];
+        }
+        [templates setObject:source forKey:@(desiredRole)];
+    }
+    [pointer.layer removeAnimationForKey:@"cursor"];
+    pointer.image=source.image;
+    CAAnimation *animation=[source.layer animationForKey:@"cursor"];
+    if (animation) [pointer.layer addAnimation:animation forKey:@"cursor"];
+    shownRole=desiredRole;
+    shownPoint=rolePoint(shownRole);
+}
 int hp_cursor(float x,float y,float size,float hx,float hy) {
     if (!NSThread.isMainThread) return 0;
     if (size<=0) { hp_track(0,1); if (pointer && !pointer.hidden) pointer.hidden=YES; return 1; }
@@ -108,17 +143,23 @@ int hp_cursor(float x,float y,float size,float hx,float hy) {
     if (!w) return 0;
     if (!pointer) {
         pointer=[UIImageView new]; pointer.userInteractionEnabled=NO;
-        if (!home || !loadImage(pointer,active())) {
-            pointer.image=[UIImage systemImageNamed:@"cursorarrow"];
-            pointer.tintColor=UIColor.whiteColor;
-            pointer.layer.shadowOpacity=.85; pointer.layer.shadowRadius=1;
-            pointer.layer.shadowOffset=CGSizeMake(0,1);
-        }
+        pointer.tintColor=UIColor.whiteColor;
+        pointer.layer.shadowOpacity=.85; pointer.layer.shadowRadius=1;
+        pointer.layer.shadowOffset=CGSizeMake(0,1);
+        shownRole=-1;
         pointer.layer.zPosition=1000;
     }
+    BOOL changed=shownRole!=desiredRole;
+    if (changed) setRole();
+    if (shownRole) { hx=shownPoint.x/100.; hy=shownPoint.y/100.; }
     if (!pointer.image || !isfinite(x) || !isfinite(y) || !isfinite(size)) return 0;
     if (pointer.superview!=w) { installTrackpad(w); [w addSubview:pointer]; }
-    if (previewing && dragToken) return 1;
+    if (previewing && dragToken) {
+        if (!changed) return 1;
+        // Keep the live click location fixed while swapping differently sized sprites.
+        x=(pointer.center.x-dragOffset.x)/MAX(w.bounds.size.width,1);
+        y=(pointer.center.y-dragOffset.y)/MAX(w.bounds.size.height,1);
+    }
     CGSize s=pointer.image.size;
     CGFloat scale=size*w.bounds.size.height/MAX(s.width,s.height);
     CGFloat a=s.width*scale,b=s.height*scale;
@@ -180,24 +221,38 @@ static void tone(int kind) {
 - (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event { self.state=UIGestureRecognizerStateFailed; }
 - (void)reset { self.serial++; [super reset]; }
 @end
-static void invalidate(void) { hp_track(0,1); [pointer removeFromSuperview]; pointer=nil; }
+static void invalidate(void) { [templates removeAllObjects]; hp_track(0,1); [pointer removeFromSuperview]; pointer=nil; }
+static void editRole(UIViewController *parent,NSInteger role);
 @interface HPGallery : UIViewController
 @property(nonatomic, strong) NSArray<NSString *> *files;
 @property(nonatomic, strong) UIImageView *preview;
 @property(nonatomic, strong) UILabel *label;
 @property NSInteger index;
+@property(nonatomic,strong) UISegmentedControl *role;
 @end
 @implementation HPGallery
 - (void)show {
-    self.label.text=[NSString stringWithFormat:@"%ld / %ld",(long)self.index+1,(long)self.files.count];
+    NSInteger role=self.role.selectedSegmentIndex;
+    NSString *format=[[[[self.files[self.index] lastPathComponent] stringByDeletingPathExtension] componentsSeparatedByString:@"-"] lastObject];
+    if (![roles() containsObject:format]) format=@"Thư viện";
+    self.label.text=[NSString stringWithFormat:@"%ld/%ld · %@ · %@",(long)self.index+1,(long)self.files.count,roles()[role],format];
     loadImage(self.preview,self.files[self.index]);
 }
 - (void)prev { self.index=(self.index+self.files.count-1)%self.files.count; [self show]; }
 - (void)next { self.index=(self.index+1)%self.files.count; [self show]; }
 - (void)cancel { [self dismissViewControllerAnimated:YES completion:nil]; }
+- (void)defaults {
+    NSInteger role=self.role.selectedSegmentIndex;
+    [NSFileManager.defaultManager removeItemAtPath:rolePath(role) error:nil];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:[@"hpPoint-" stringByAppendingString:roles()[role]]];
+    invalidate(); self.label.text=@"Đã khôi phục kiểu mặc định";
+}
+- (void)edit { editRole(self,self.role.selectedSegmentIndex); }
 - (void)apply {
     NSData *bytes=[NSData dataWithContentsOfFile:self.files[self.index]];
-    if (self.preview.image && [bytes writeToFile:active() atomically:YES]) { invalidate(); [self cancel]; }
+    if (self.preview.image && [bytes writeToFile:rolePath(self.role.selectedSegmentIndex) atomically:YES]) {
+        invalidate(); self.label.text=@"Đã gán ảnh · Chọn Hitbox để chỉnh điểm bấm";
+    }
     else self.label.text=@"Không lưu được";
 }
 - (UIButton *)button:(NSString *)title action:(SEL)action {
@@ -209,12 +264,16 @@ static void invalidate(void) { hp_track(0,1); [pointer removeFromSuperview]; poi
     self.preview=[UIImageView new]; self.preview.contentMode=UIViewContentModeScaleAspectFit;
     self.preview.backgroundColor=UIColor.systemGrayColor;
     self.label=[UILabel new]; self.label.textAlignment=NSTextAlignmentCenter;
-    UIStackView *buttons=[[UIStackView alloc] initWithArrangedSubviews:@[[self button:@"‹ Trước" action:@selector(prev)],[self button:@"Chọn" action:@selector(apply)],[self button:@"Sau ›" action:@selector(next)],[self button:@"Đóng" action:@selector(cancel)]]];
+    self.role=[[UISegmentedControl alloc] initWithItems:@[@"Thường",@"Nút",@"Chữ",@"Cấm",@"↕",@"↔",@"Kéo"]];
+    self.role.selectedSegmentIndex=0;
+    [self.role addTarget:self action:@selector(show) forControlEvents:UIControlEventValueChanged];
+    self.label.adjustsFontSizeToFitWidth=YES;
+    UIStackView *buttons=[[UIStackView alloc] initWithArrangedSubviews:@[[self button:@"‹ Trước" action:@selector(prev)],[self button:@"Gán ảnh" action:@selector(apply)],[self button:@"Hitbox" action:@selector(edit)],[self button:@"Đặt lại" action:@selector(defaults)],[self button:@"Sau ›" action:@selector(next)],[self button:@"Đóng" action:@selector(cancel)]]];
     buttons.distribution=UIStackViewDistributionFillEqually;
-    UIStackView *stack=[[UIStackView alloc] initWithArrangedSubviews:@[self.label,self.preview,buttons]];
+    UIStackView *stack=[[UIStackView alloc] initWithArrangedSubviews:@[self.role,self.label,self.preview,buttons]];
     stack.axis=UILayoutConstraintAxisVertical; stack.spacing=8; stack.translatesAutoresizingMaskIntoConstraints=NO;
     [self.view addSubview:stack]; UILayoutGuide *safe=self.view.safeAreaLayoutGuide;
-    [NSLayoutConstraint activateConstraints:@[[stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],[stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],[stack.widthAnchor constraintEqualToAnchor:safe.widthAnchor multiplier:.85],[self.preview.heightAnchor constraintEqualToAnchor:safe.heightAnchor multiplier:.45],[buttons.heightAnchor constraintEqualToConstant:44]]];
+    [NSLayoutConstraint activateConstraints:@[[stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],[stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],[stack.widthAnchor constraintEqualToAnchor:safe.widthAnchor multiplier:.85],[self.preview.heightAnchor constraintEqualToAnchor:safe.heightAnchor multiplier:.36],[buttons.heightAnchor constraintEqualToConstant:44]]];
     [self show];
 }
 @end
@@ -231,6 +290,7 @@ static int pendingHotspot;
 @property(nonatomic,strong) UIView *dot;
 @property(nonatomic,strong) UILabel *readout;
 @property(nonatomic,strong) UIStackView *controls;
+@property NSInteger role;
 @property CGPoint point;
 @property CGRect area;
 @end
@@ -254,7 +314,11 @@ static int pendingHotspot;
     switch (b.tag) {
         case 1:p.x--;break; case 2:p.x++;break; case 3:p.y--;break; case 4:p.y++;break;
         case 5:p=CGPointZero;break;
-        case 6:pendingHotspot=1+(int)p.x+101*(int)p.y; [self dismissViewControllerAnimated:YES completion:nil];return;
+        case 6:
+            if (self.role) {
+                [NSUserDefaults.standardUserDefaults setInteger:1+(int)p.x+101*(int)p.y forKey:[@"hpPoint-" stringByAppendingString:roles()[self.role]]];
+                shownRole=-1;
+            } else pendingHotspot=1+(int)p.x+101*(int)p.y; [self dismissViewControllerAnimated:YES completion:nil];return;
         default:[self dismissViewControllerAnimated:YES completion:nil];return;
     }
     self.point=p; [self update];
@@ -272,7 +336,7 @@ static int pendingHotspot;
     [pad addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(movePoint:)]];
     [pad addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(movePoint:)]];
     self.image=[UIImageView new]; [self.view addSubview:self.image];
-    if (!loadImage(self.image,active())) self.image.image=[UIImage systemImageNamed:@"cursorarrow"];
+    if (!loadImage(self.image,rolePath(self.role))) self.image.image=[UIImage systemImageNamed:symbol(self.role)] ?: [UIImage systemImageNamed:@"cursorarrow"];
     self.dot=[[UIView alloc] initWithFrame:CGRectMake(0,0,22,22)]; self.dot.userInteractionEnabled=NO;
     self.dot.layer.cornerRadius=11; self.dot.layer.borderWidth=3; self.dot.layer.borderColor=UIColor.systemRedColor.CGColor;
     self.dot.layer.shadowColor=UIColor.blackColor.CGColor; self.dot.layer.shadowOpacity=1; self.dot.layer.shadowRadius=2;
@@ -300,8 +364,16 @@ static int pendingHotspot;
 }
 @end
 
+static void editRole(UIViewController *parent,NSInteger role) {
+    HPHotspot *editor=[HPHotspot new]; editor.role=role;
+    editor.point=role?rolePoint(role):CGPointZero;
+    editor.modalPresentationStyle=UIModalPresentationFullScreen;
+    [parent presentViewController:editor animated:YES completion:nil];
+}
 int hp_ui(int action,const char *path) {
+    if (action==6 && !NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{invalidate();}); return 1; }
     if (!NSThread.isMainThread) return 0;
+    if (action>=20 && action<=26) { desiredRole=action-20; return 1; }
     if (path) home=[NSString stringWithUTF8String:path];
     if (action==13) { int value=pendingHotspot; pendingHotspot=0; return value; }
     if (action>=1000 && action<=11200) {

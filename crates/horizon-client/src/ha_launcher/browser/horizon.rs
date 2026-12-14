@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Where the registry publishes its index (GitHub Pages of horizon-rust/horizon-mods).
-pub const INDEX_URL: &str = "https://horizon-rust.github.io/horizon-mods/index.json";
+pub const INDEX_URL: &str = horizon_client::mod_registry::INDEX_URL;
 /// The registry's pages on the website, `<SITE>/<id>`.
 const SITE: &str = "https://playhorizon.dev/mods";
 /// The report form of a project.
@@ -28,7 +28,7 @@ const FRESH: Duration = Duration::from_secs(600);
 /// Larger than any index should be.
 const MAX_INDEX: u64 = 16 << 20;
 /// The last index fetched, kept in the game folder for when the registry can't be reached.
-const CACHE: &str = "mod-browser/horizon-index.json";
+const CACHE: &str = horizon_client::mod_registry::CACHE;
 /// Players' ratings of every project (the registry service, crates/horizon-mod-registry).
 const RATINGS_URL: &str = "https://playhorizon.dev/api/mods/ratings";
 /// Where a player rates a project: the site's GitHub sign-in, which comes back to its page.
@@ -67,6 +67,13 @@ pub fn is_native_mod(id: &str) -> bool {
     known_index()
         .and_then(|index| Some(index.project(id)?.kind == index::Kind::NativeMod))
         .unwrap_or(false)
+}
+
+pub(crate) fn expire_index() {
+    // Keep the last known index for metadata and revocation checks during refresh.
+    if let Some((stamp, _)) = LOADED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        *stamp = Instant::now().checked_sub(FRESH).unwrap_or(*stamp);
+    }
 }
 
 /// The index: the one fetched in the last ten minutes, else fetched again (and kept in the game
@@ -111,7 +118,7 @@ pub fn index() -> Result<Arc<Index>, String> {
 /// every download is still checked against). On the branch this app was built from.
 fn fallback_location() -> String {
     let repo =
-        option_env!("HORIZON_IOS_REPO").unwrap_or("shopifygav222/horizon-pocket-edition-ios");
+        option_env!("HORIZON_IOS_REPO").unwrap_or("vetcuongje-boop/horizon-pocket-edition-ios");
     let branch = option_env!("HORIZON_IOS_BRANCH").unwrap_or("main");
     format!("https://raw.githubusercontent.com/{repo}/{branch}/packaging/ios/registry/index.json")
 }

@@ -82,25 +82,33 @@ pub fn current<T>(draw: impl FnOnce(&str) -> T) -> T {
 pub fn import(source: &Path) -> Option<()> {
     let data = read(source)?;
     frames(&data)?;
-    let target = path();
+    // UIKit stores each role separately, but the archive holds all variants.
+    let role = role_name(source);
+    let target = if let Some(role) = role {
+        path().with_file_name(format!("cursor-{role}.png"))
+    } else { path() };
     let folder = target.parent()?.join("cursors");
     fs::create_dir_all(&folder).ok()?;
     // Keep the previous cursor too, including PNGs from before the library existed.
     if let Some(old) = read(&target) {
         archive(&folder, &old)?;
     }
-    archive(&folder, &data)?;
+    archive_as(&folder, &data, role.unwrap_or("arrow"))?;
     let tmp = target.with_extension("png.tmp");
     fs::write(&tmp, data).ok()?;
     fs::rename(tmp, target).ok()
 }
 
 fn archive(dir: &Path, bytes: &[u8]) -> Option<()> {
+    archive_as(dir, bytes, "saved")
+}
+
+fn archive_as(dir: &Path, bytes: &[u8], role: &str) -> Option<()> {
     for entry in fs::read_dir(dir).ok()?.flatten() {
         if read(&entry.path()).as_deref() == Some(bytes) { return Some(()); }
     }
     let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
-    let file = dir.join(format!("{time}.cursor"));
+    let file = dir.join(format!("{time}-{role}.cursor"));
     fs::write(&file, bytes).ok()
 }
 
@@ -113,4 +121,30 @@ pub fn reset() -> bool {
         Ok(()) => true,
         Err(e) => e.kind() == std::io::ErrorKind::NotFound,
     }
+}
+
+// Match complete filename stems only: an arbitrary theme name remains an arrow.
+fn role_name(source: &Path) -> Option<&'static str> {
+    let stem = source.file_stem()?.to_str()?.to_ascii_lowercase();
+    let name = stem.strip_prefix("cursor-").unwrap_or(&stem);
+    match name {
+        "pointer" | "hand" | "link" | "pointing_hand" => Some("pointer"),
+        "text" | "ibeam" | "i-beam" => Some("text"),
+        "blocked" | "forbidden" | "not-allowed" | "not_allowed" => Some("blocked"),
+        "vertical" | "resize_ns" | "ns-resize" => Some("vertical"),
+        "horizontal" | "resize_ew" | "ew-resize" => Some("horizontal"),
+        "drag" | "move" | "grab" | "grabbing" => Some("drag"),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn pc_cursor_file_roles() {
+    for (file,role) in [("HAND.GIF","pointer"),("cursor-text.png","text"),
+        ("forbidden.png","blocked"),("resize_ns.gif","vertical"),
+        ("ew-resize.png","horizontal"),("move.gif","drag")] {
+        assert_eq!(role_name(Path::new(file)), Some(role));
+    }
+    assert_eq!(role_name(Path::new("dragon.gif")),None);
 }

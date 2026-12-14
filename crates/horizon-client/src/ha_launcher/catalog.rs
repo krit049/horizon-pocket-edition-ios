@@ -117,6 +117,7 @@ pub struct Config {
     pub cache_budget_mib: u32,
     #[serde(flatten)]
     pub device: crate::ha_launcher::device_preferences::Settings,
+    pub pack_source: crate::ha_launcher::shader_catalog::Origin,
     pub shader_source: crate::ha_launcher::shader_catalog::Origin,
     pub mod_source: crate::ha_launcher::shader_catalog::Origin,
     #[serde(default)]
@@ -1778,11 +1779,14 @@ impl Catalog {
         }
         self.scroll = 0.0;
         let source = match self.page {
-            Page::Packs => browser::SourceId::Modrinth,
+            Page::Packs => self.config.pack_source.source(),
             Page::Shaders => self.config.shader_source.source(),
             Page::Mods => self.config.mod_source.source(),
             _ => browser::SourceId::Horizon,
         };
+        if refresh && source == browser::SourceId::Horizon {
+            browser::horizon::expire_index();
+        }
         let key = (self.page, source, self.query.trim().to_owned(), self.offset);
         if let Some(items) = self.searches.request(key, refresh) {
             self.show_results(items);
@@ -1839,8 +1843,7 @@ impl Catalog {
             let result = if page == Page::Shaders && source == browser::SourceId::Modrinth {
                 query.everything = true;
                 browser::modrinth::search_shader_packs(&query)
-            } else if page == Page::Packs
-                || (page == Page::Mods && source == browser::SourceId::Modrinth)
+            } else if matches!(page, Page::Packs | Page::Mods) && source == browser::SourceId::Modrinth
             {
                 query.everything = true;
                 browser::modrinth::Modrinth.search(&query)

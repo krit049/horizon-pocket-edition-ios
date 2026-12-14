@@ -19,7 +19,45 @@ pub(super) enum Kind {
     UiScale,
     ControlProfile,
 }
+#[derive(Default)]
+struct Frame {
+    bounds: [f32; 4],
+    offset: [f32; 2],
+    grab: Option<(u64, f32, f32)>,
+    zoom: bool,
+    amount: f32,
+    tick: Option<std::time::Instant>,
+    floating: bool,
+    slide: f32,
+}
+
+impl Frame {
+    fn layout(&mut self, width: f32, height: f32, floating: bool) {
+        self.floating = floating;
+        if !floating {
+            self.bounds = [0., 0., width, height];
+            self.grab = None;
+            return;
+        }
+        let now = std::time::Instant::now();
+        let dt = self.tick.replace(now).map_or(0., |last| now.duration_since(last).as_secs_f32());
+        self.amount = if crate::ha_launcher::client::ui_theme::motion::reduced_motion() {
+            if self.zoom { 1. } else { 0. }
+        } else {
+            (self.amount + dt * if self.zoom { 5. } else { -5. }).clamp(0., 1.)
+        };
+        let rest = 1. - horizon_theme::QUICK.ease(self.amount);
+        let mx = ((width * 0.14).min((width - 500.) / 2.)).max(0.);
+        let my = ((height * 0.09).min((height - 330.) / 2.)).max(0.);
+        self.offset[0] = self.offset[0].clamp(-mx, mx);
+        self.offset[1] = self.offset[1].clamp(-my, my);
+        self.bounds = [(mx + self.offset[0]) * rest, (my + self.offset[1]) * rest,
+            width - 2. * mx * rest, height - 2. * my * rest];
+    }
+}
+
 pub(super) struct Chooser {
+    frame: Frame,
     title: &'static str,
     help: &'static str,
     device: Option<String>,
@@ -321,11 +359,33 @@ impl Launcher {
             choices,
             deletes,
             device,
+            frame: Frame::default(),
             scroll: 0.0,
         });
     }
 }
 impl Chooser {
+    pub(super) fn runtimes(vi: bool) -> Self {
+        use horizon_core::version as live;
+        // Release metadata only. Never negotiate 778 or write worlds using 5136
+        // with the 26.3 codec. https://github.com/misode/mcmeta/blob/26.4-summary/version.json
+        let active = format!("Rust {} • {}", live::VERSION_ID, if vi { "Đang dùng" } else { "Active" });
+        Self {
+            title: "Starling • Rust Runtime",
+            help: if vi { "Giao thức / Dữ liệu thế giới / Gói tài nguyên / Gói dữ liệu" }
+                  else { "Protocol / World data / Resource pack / Data pack" },
+            device: None,
+            choices: vec![
+                (active, format!("{} / {} / {}.{} / {}.{}", live::PROTOCOL_VERSION, live::DATA_VERSION,
+                    live::RESOURCE_PACK_FORMAT.0, live::RESOURCE_PACK_FORMAT.1,
+                    live::DATA_PACK_FORMAT.0, live::DATA_PACK_FORMAT.1), Action::Dismiss, true),
+                ((if vi { "26.4 • Chưa hỗ trợ" } else { "26.4 • Unsupported" }).into(),
+                    "778 / 5136 / 104.0 / 129.0".into(), Action::Dismiss, false),
+            ],
+            deletes: Vec::new(), scroll: 0., frame: Frame::default(),
+        }
+    }
+
     pub(super) fn confirm_delete(name: String) -> Self {
         Self {
             title: "Remove add-on?",
@@ -341,6 +401,7 @@ impl Chooser {
                 ("Cancel".into(), String::new(), Action::Dismiss, true),
             ],
             deletes: Vec::new(),
+            frame: Frame::default(),
             scroll: 0.0,
         }
     }
@@ -366,18 +427,48 @@ impl Chooser {
                 ),
             ],
             deletes: Vec::new(),
+            frame: Frame::default(),
             scroll: 0.0,
         }
     }
-    pub(super) fn navigation(&self, width: f32) -> Vec<([f32; 4], Action)> {
+    pub(super) fn zoom(&mut self) {
+        self.frame.zoom ^= true;
+        self.frame.grab = None;
+        self.frame.tick = Some(std::time::Instant::now());
+    }
+    pub(super) fn moving(&self) -> bool {
+        self.frame.floating && (self.frame.grab.is_some() ||
+            if self.frame.zoom { self.frame.amount < 1. } else { self.frame.amount > 0. })
+    }
+    pub(super) fn release(&mut self) { self.frame.grab = None; }
+    pub(super) fn title_input(&mut self, id: u64, x: f32, y: f32, start: bool, end: bool) -> bool {
+        let f = &mut self.frame;
+        let [left, top, width, _] = f.bounds;
+        if start && f.floating && !f.zoom && f.amount == 0. && f.grab.is_none()
+            && (left+16. .. left+width-128.).contains(&x)
+            && (top+14. .. top+68.).contains(&y) {
+            f.grab = Some((id, x-f.offset[0], y-f.offset[1]));
+        }
+        let Some((owner, dx, dy)) = f.grab else { return false; };
+        if owner == id {
+            if end { f.grab = None; } else { f.offset = [x-dx, y-dy]; }
+        }
+        true
+    }
+    pub(super) fn rail(&self) -> f32 {
+        let [x, _, w, _] = self.frame.bounds;
+        x + w - if self.frame.floating { 25. } else { 10. }
+    }
+    pub(super) fn navigation(&self) -> Vec<([f32; 4], Action)> {
+        let [x,y,width,_] = self.frame.bounds;
         self.choices
             .iter()
             .enumerate()
             .map(|(i, (_, _, action, _))| {
                 (
                     [
-                        32.0,
-                        137.0 + i as f32 * 84.0 - self.scroll,
+                        x + 32.0,
+                        y + 132.0 + self.frame.slide + i as f32 * 84.0 - self.scroll,
                         width - 64.0,
                         76.0,
                     ],
@@ -386,61 +477,72 @@ impl Chooser {
             })
             .collect()
     }
-    pub(super) fn viewport(&self, height: f32) -> [f32; 3] {
+    pub(super) fn viewport(&self) -> [f32; 3] {
+        let [_,y,_,height] = self.frame.bounds;
         [
-            137.0,
-            height - 100.0,
-            (self.choices.len() as f32 * 84.0 - (height - 237.0)).max(0.0),
+            y + 132.0 + self.frame.slide,
+            y + height - 94.0,
+            (self.choices.len() as f32 * 84.0 - (height - 226.0 - self.frame.slide)).max(0.0),
         ]
     }
     pub fn draw(&mut self, ui: &mut Ui, targets: &mut Vec<([f32; 4], Action)>, modal_anim: f32, desktop: bool) {
-        let (w, h) = (ui.w, ui.h);
+        self.frame.layout(ui.w, ui.h, desktop && ui.w >= 560. && ui.h >= 330.);
+        let [left, top_y, w, height] = self.frame.bounds;
+        let h = top_y + height;
         let vietnamese = ui.launcher_vi;
         let theme = crate::ha_launcher::client::ui_theme::active_theme();
-        let slide = (1.0 - modal_anim.clamp(0.0, 1.0)) * 16.0;
+        let slide = (1.0 - modal_anim.clamp(0.0, 1.0)) * if desktop { 6. } else { 16. };
+        self.frame.slide = slide;
         targets.clear();
         if desktop {
             use crate::ha_launcher::client::ui_theme::color::hex;
-            ui.rounded(0., 0., w, h, 0., hex(0x060517, 165));
-            ui.rounded(16., 14. + slide, w-32., h-30., 15., with_alpha(theme.surface, 0.96));
-            ui.border(16., 14. + slide, w-32., h-30., 15., theme.border);
-            button_rounded(ui, targets, [w-73., 25.+slide, 42., 36.], "×", Action::Dismiss, false, 8.);
+            ui.rounded(0., 0., ui.w, ui.h, 0., hex(0x060517, (165. * modal_anim) as u8));
+            ui.rounded(left+16., top_y+14. + slide, w-32., height-30., 15., with_alpha(theme.surface, 0.96));
+            ui.border(left+16., top_y+14. + slide, w-32., height-30., 15., theme.border);
+            if self.frame.floating {
+                button_rounded(ui, targets, [left+w-121., top_y+25.+slide, 42., 36.],
+                    if self.frame.zoom { "−" } else { "+" }, Action::WindowZoom, false, 8.);
+            }
+            button_rounded(ui, targets, [left+w-73., top_y+25.+slide, 42., 36.], "×", Action::Dismiss, false, 8.);
         } else {
             ui.draw_theme_background(0.0, 0.0, w, h, &theme);
         }
+        let margin = if desktop { 165. } else { 64. };
+        let title = ui.fit_text(Face::SemiBold, 24., self.title, (w-margin).max(60.));
+        let help = ui.fit_text(Face::Regular, 14., self.help, w-64.);
         ui.text(
             Face::SemiBold,
             24.0,
-            32.0,
-            32.0 + slide,
+            left + 32.0,
+            top_y + 32.0 + slide,
             theme.text_primary,
-            self.title,
+            &title,
         );
         ui.text(
             Face::Regular,
             14.0,
-            32.0,
-            74.0 + slide,
+            left + 32.0,
+            top_y + 74.0 + slide,
             theme.text_muted,
-            self.help,
+            &help,
         );
         if let Some(device) = &self.device {
-            ui.hint_line(32.0, 100.0 + slide, w - 64.0, device, theme.accent);
+            ui.hint_line(left + 32.0, top_y + 100.0 + slide, w - 64.0, device, theme.accent);
         }
-        let top = 132.0 + slide;
+        let top = top_y + 132.0 + slide;
         let bottom = h - 94.0;
         self.scroll = self.scroll.clamp(
             0.0,
             (self.choices.len() as f32 * 84.0 - (bottom - top)).max(0.0),
         );
-        ui.set_clip(Some([0.0, top, w, (bottom - top).max(1.0)]));
+        ui.set_clip(Some([left, top, w, (bottom - top).max(1.0)]));
         for (i, (label, detail, action, selected)) in self.choices.iter().enumerate() {
             let y = top + i as f32 * 84.0 - self.scroll;
             if y + 76.0 < top || y > bottom {
                 continue;
             }
             ui.rounded(
-                32.0,
+                left + 32.0,
                 y,
                 w - 64.0,
                 74.0,
@@ -452,7 +554,7 @@ impl Chooser {
                 },
             );
             ui.stroke_rounded(
-                32.0,
+                left + 32.0,
                 y,
                 w - 64.0,
                 74.0,
@@ -465,7 +567,7 @@ impl Chooser {
                 },
             );
             ui.stroke_rounded(
-                48.0,
+                left + 48.0,
                 y + 26.0,
                 22.0,
                 22.0,
@@ -478,30 +580,33 @@ impl Chooser {
                 },
             );
             if *selected {
-                ui.rounded(53.0, y + 31.0, 12.0, 12.0, 6.0, theme.accent);
+                ui.rounded(left + 53.0, y + 31.0, 12.0, 12.0, 6.0, theme.accent);
             }
+            let reserve = if self.deletes.get(i).is_some_and(Option::is_some) { 240. } else { 132. };
+            let label = ui.fit_text(Face::SemiBold, 17., label, (w-reserve).max(40.));
+            let detail = ui.fit_text(Face::Regular, 13., detail, (w-reserve).max(40.));
             ui.text(
                 Face::SemiBold,
                 17.0,
-                84.0,
+                left + 84.0,
                 y + 11.0,
                 theme.text_primary,
-                label,
+                &label,
             );
             ui.text(
                 Face::Regular,
                 13.0,
-                84.0,
+                left + 84.0,
                 y + 40.0,
                 theme.text_muted,
-                detail,
+                &detail,
             );
-            if let Some(c) = ui.clip_rect([32.0, y, w - 64.0, 74.0]) {
+            if let Some(c) = ui.clip_rect([left + 32.0, y, w - 64.0, 74.0]) {
                 targets.push((c, *action));
             }
             // After the card's own target: the last one under a finger wins.
             if let Some(delete) = self.deletes.get(i).copied().flatten() {
-                let r = [w - 48.0 - 96.0, y + 17.0, 96.0, 40.0];
+                let r = [left + w - 48.0 - 96.0, y + 17.0, 96.0, 40.0];
                 ui.rounded(r[0], r[1], r[2], r[3], 10.0, with_alpha(theme.danger, 0.16));
                 ui.border(r[0], r[1], r[2], r[3], 10.0, theme.danger);
                 ui.centered_fit(Face::Medium, 14.0, r, theme.danger, if ui.launcher_vi { "Xóa" } else { "Delete" });
@@ -514,7 +619,7 @@ impl Chooser {
         button_rounded(
             ui,
             targets,
-            [32.0, h - 74.0, 160.0, 44.0],
+            [left + 32.0, h - 74.0, 160.0, 44.0],
             if vietnamese { "Hủy" } else { "Cancel" },
             Action::Dismiss,
             false,

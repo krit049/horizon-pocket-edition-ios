@@ -399,6 +399,20 @@ impl Game<'_> {
         } else {
             Cursor::Arrow
         };
+        // The mobile overlay is a UIImageView, not winit's hardware cursor.
+        #[cfg(target_os = "ios")]
+        if self.mobile.ui.virtual_mouse {
+            let role = match effective {
+                Cursor::Ibeam => 2,
+                Cursor::NotAllowed => 3,
+                Cursor::ResizeNs => 4,
+                Cursor::ResizeEw => 5,
+                _ if self.settings.allow_cursor_changes && self.mobile.ui.mouse_held() => 6,
+                Cursor::PointingHand => 1,
+                Cursor::Arrow => 0,
+            };
+            horizon_gamecontroller::pocket::ui(20 + role, None);
+        }
         if effective == self.cursor_icon || !self.keyboard_mouse {
             return;
         }

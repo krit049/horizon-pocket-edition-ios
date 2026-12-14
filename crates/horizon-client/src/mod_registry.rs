@@ -52,7 +52,7 @@ pub fn location() -> String {
 /// every download is still checked against). On the branch this app was built from.
 fn fallback_location() -> String {
     let repo =
-        option_env!("HORIZON_IOS_REPO").unwrap_or("shopifygav222/horizon-pocket-edition-ios");
+        option_env!("HORIZON_IOS_REPO").unwrap_or("vetcuongje-boop/horizon-pocket-edition-ios");
     let branch = option_env!("HORIZON_IOS_BRANCH").unwrap_or("main");
     format!("https://raw.githubusercontent.com/{repo}/{branch}/packaging/ios/registry/index.json")
 }

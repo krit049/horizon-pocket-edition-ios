@@ -98,6 +98,8 @@ pub(crate) struct AnimState {
     pub last_has_modal: bool,
     pub nav_pill_y: f32,
     pub target_nav_y: f32,
+    pop_time: f32,
+    modal_time: f32,
     pub page_fade: f32,
     pub page_slide: f32,
     pub progress_smooth: f32,
@@ -119,6 +121,7 @@ impl Default for AnimState {
             last_has_modal: false,
             nav_pill_y: 62.0,
             target_nav_y: 62.0,
+            pop_time: 1., modal_time: 1.,
             page_fade: 1.0,
             page_slide: 0.0,
             progress_smooth: 0.0,
@@ -133,6 +136,11 @@ impl Default for AnimState {
     }
 }
 
+// Same hzl-pop as launcher/src/motion.rs, using the shared CSS curve evaluator.
+const PC_POP: horizon_theme::Motion = horizon_theme::Motion {
+    name: "pop", ms: 200, curve: [0.2, 0.7, 0.2, 1.],
+};
+
 impl AnimState {
     pub fn step(
         &mut self,
@@ -141,6 +149,7 @@ impl AnimState {
         target_nav_y: f32,
         has_modal: bool,
         sections: [bool; 3],
+        desktop: bool,
     ) {
         let now = std::time::Instant::now();
         let intro_t0 = *self.intro_start.get_or_insert(now);
@@ -152,12 +161,14 @@ impl AnimState {
         self.last_tick = now;
         self.target_nav_y = target_nav_y;
 
-        if crate::ha_launcher::client::ui_theme::motion::reduced_motion() {
+        if desktop_home::still() {
             self.intro_done = true;
             self.last_page = page;
             self.last_category = category;
             self.last_has_modal = has_modal;
             self.nav_pill_y = target_nav_y;
+            self.pop_time = 1.;
+            self.modal_time = 1.;
             self.page_fade = 1.0;
             self.page_slide = 0.0;
             self.modal_anim = if has_modal { 1.0 } else { 0.0 };
@@ -176,10 +187,12 @@ impl AnimState {
         if page_changed {
             self.last_page = page;
             self.last_category = category;
+            self.pop_time = 0.;
             self.page_fade = 0.0;
             self.page_slide = if category == SettingsCategory::Overview { -14.0 } else { 18.0 };
         }
         if modal_changed && has_modal {
+            self.modal_time = 0.;
             self.modal_anim = 0.0;
         }
 
@@ -197,10 +210,20 @@ impl AnimState {
         };
         let speed = 1.0 - (-17.0 * dt).exp();
         self.nav_pill_y += (target_nav_y - self.nav_pill_y) * (dt * 18.0).min(1.0);
-        self.page_fade = (self.page_fade + dt * 7.5).min(1.0);
-        self.page_slide *= 1.0 - speed;
-        let modal_target = if has_modal { 1.0 } else { 0.0 };
-        self.modal_anim += (modal_target - self.modal_anim) * (dt * 14.0).min(1.0);
+        if desktop {
+            self.pop_time = (self.pop_time + dt / PC_POP.secs()).min(1.);
+            self.page_fade = PC_POP.ease(self.pop_time);
+            self.page_slide = 6. * (1. - self.page_fade);
+            self.modal_time = (self.modal_time + dt / PC_POP.secs()).min(1.);
+            self.modal_anim = if has_modal { PC_POP.ease(self.modal_time) } else { 0. };
+        } else {
+            self.pop_time = 1.;
+            self.modal_time = 1.;
+            self.page_fade = (self.page_fade + dt * 7.5).min(1.0);
+            self.page_slide *= 1.0 - speed;
+            let modal_target = if has_modal { 1.0 } else { 0.0 };
+            self.modal_anim += (modal_target - self.modal_anim) * (dt * 14.0).min(1.0);
+        }
         self.theme_pulse = (self.theme_pulse + dt * 6.5).min(1.0);
         for i in 0..3 {
             let target = if sections[i] { 1.0 } else { 0.0 };
@@ -212,6 +235,7 @@ impl AnimState {
     pub fn trigger_page_transition(&mut self) {
         if !crate::ha_launcher::client::ui_theme::motion::reduced_motion() {
             self.last_tick = std::time::Instant::now();
+            self.pop_time = 0.;
             self.page_fade = 0.0;
             self.page_slide = 18.0;
         }
@@ -228,7 +252,7 @@ impl AnimState {
         if !self.intro_done {
             return true;
         }
-        if crate::ha_launcher::client::ui_theme::motion::reduced_motion() {
+        if desktop_home::still() {
             return false;
         }
         self.page_fade < 0.99
@@ -242,6 +266,8 @@ impl AnimState {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
+    RuntimeInfo,
+    WindowZoom,
     Page(Page),
     SettingsCat(SettingsCategory),
     Play,
@@ -404,6 +430,8 @@ pub(super) enum Action {
     #[cfg(target_os = "ios")]
     PickCursor,
     #[cfg(target_os = "ios")]
+    CursorRoles,
+    #[cfg(target_os = "ios")]
     PocketUi(i32),
     #[cfg(target_os = "ios")]
     ResetCursor,
@@ -546,6 +574,11 @@ pub(super) fn button_rounded(
     }
 }
 
+// Only animate the switch the user pressed, not the initial load or a profile change.
+thread_local! {
+    static SWITCH_PRESS: std::cell::Cell<Option<(Action, f32)>> = const { std::cell::Cell::new(None) };
+}
+
 fn toggle(
     ui: &mut Ui,
     targets: &mut Vec<([f32; 4], Action)>,
@@ -562,6 +595,10 @@ fn toggle(
         if on { my3_accent() } else { my3_muted() },
         if ui.launcher_vi { if on { "Bật" } else { "Tắt" } } else if on { "Enabled" } else { "Off" },
     );
+    let progress = SWITCH_PRESS.with(|press| match press.get() {
+        Some((a, t)) if a == action => horizon_theme::QUICK.ease(t),
+        _ => 1.,
+    });
     let track_x = x + w - 52.0;
     let track_y = y + (h - 26.0) * 0.5;
     ui.rounded(
@@ -573,7 +610,7 @@ fn toggle(
         if on { my3_accent() } else { my3_track() },
     );
     ui.rounded(
-        track_x + if on { 26.0 } else { 4.0 },
+        track_x + 4. + 22. * if on { progress } else { 1. - progress },
         track_y + 3.0,
         20.0,
         20.0,
@@ -1205,6 +1242,12 @@ impl Launcher {
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
         let desktop = self.catalog.config.desktop_shell;
         let glass = desktop && w >= 520. && h >= 300.;
+        SWITCH_PRESS.with(|press| {
+            let active = self.feedback.filter(|(_, start)| glass && !desktop_home::still()
+                && start.elapsed() < PC_POP.duration());
+            press.set(active.map(|(action, start)| (action,
+                (start.elapsed().as_secs_f32() / PC_POP.secs()).min(1.))));
+        });
         let glass_home = glass && self.catalog.page == Page::Play
             && !self.launching && self.worker.is_none() && !(self.catalog.downloading.is_some() && self.catalog.busy());
         if !glass { ui.draw_theme_background(0.0, 0.0, w, h, &active_th); }
@@ -1333,6 +1376,7 @@ impl Launcher {
             target_nav_y,
             has_any_modal,
             self.catalog.sections,
+            glass,
         );
 
         if !glass {
@@ -1385,6 +1429,7 @@ impl Launcher {
         };
         let compact = content_w < 430.0;
         let page = self.catalog.page;
+        let page_start = ui.batch.vertices.len();
         let slide_y = self.anim.page_slide;
 
         // When any catalog item (Mod, Pack, Shader) is downloading/installing, take the entire
@@ -1515,7 +1560,7 @@ impl Launcher {
             } else if glass_home {
                 self.list_targets.clear();
                 self.list_view = None;
-                desktop_home::draw(&mut ui, &mut self.targets, content_x, content_w, installed);
+                desktop_home::draw(&mut ui, &mut self.targets, content_x, content_w, installed, slide_y);
             } else {
                 let card_y = 66.0 + slide_y;
                 let card_h = if desktop { (h - 174.).clamp(132., 312.) } else { (h - 178.0).clamp(220.0, 280.0) };
@@ -1637,7 +1682,7 @@ impl Launcher {
                     tr("Resource Packs")
                 },
             );
-            if matches!(page, Page::Shaders | Page::Mods) {
+            if page.is_catalog() {
                 use crate::ha_launcher::shader_catalog::Origin;
                 let seg_w = 100.0;
                 for (i, origin) in [Origin::Horizon, Origin::Modrinth].into_iter().enumerate() {
@@ -1645,6 +1690,8 @@ impl Launcher {
                     let rect = [rx, header_y - 2.0, seg_w, 30.0];
                     let active = (if page == Page::Mods {
                         self.catalog.config.mod_source
+                    } else if page == Page::Packs {
+                        self.catalog.config.pack_source
                     } else {
                         self.catalog.config.shader_source
                     }) == origin;
@@ -2038,6 +2085,11 @@ impl Launcher {
             );
         }
 
+        if glass && self.anim.page_fade < 1. {
+            for v in ui.batch.vertices.iter_mut().skip(page_start) {
+                v.color = color::with_alpha(v.color, self.anim.page_fade);
+            }
+        }
         // Bottom status strip when not in a full-screen progress dialog.
         let in_progress_dialog = (page == Page::Play && self.worker.is_some())
             || (self.catalog.downloading.is_some() && self.catalog.busy());
@@ -2088,8 +2140,8 @@ impl Launcher {
         }
         if let Some(chooser) = &mut self.chooser {
             chooser.draw(&mut ui, &mut self.targets, self.anim.modal_anim, desktop);
-            self.list_targets = chooser.navigation(ui.w);
-            self.list_view = Some(chooser.viewport(ui.h));
+            self.list_targets = chooser.navigation();
+            self.list_view = Some(chooser.viewport());
         }
         if let Some([top, bottom, maximum]) = self.list_view
             && maximum > 0.0
@@ -2103,8 +2155,9 @@ impl Launcher {
             let height = bottom - top;
             let thumb = (height * height / (height + maximum)).max(20.0).min(height);
             let y = top + (height - thumb) * (scroll / maximum).clamp(0.0, 1.0);
-            ui.rounded(w - 10.0, top, 4.0, height, 2.0, my3_border());
-            ui.rounded(w - 10.0, y, 4.0, thumb, 2.0, my3_muted());
+            let rail = self.chooser.as_ref().map_or(w - 10., |c| c.rail());
+            ui.rounded(rail, top, 4.0, height, 2.0, my3_border());
+            ui.rounded(rail, y, 4.0, thumb, 2.0, my3_muted());
         }
         if self.catalog.fm_modal.is_some() {
             self.draw_fm_modal(&mut ui, w, h, ime_top_dp);
@@ -2257,7 +2310,7 @@ impl Launcher {
                 );
             }
         }
-        if !self.mouse_down
+        if !desktop_home::still() && !self.mouse_down
             && self.drag.is_none()
             && let Some((action, time)) = self.feedback
             && time.elapsed() < std::time::Duration::from_millis(160)
@@ -2269,7 +2322,7 @@ impl Launcher {
                 *w,
                 *h,
                 (*h * 0.42).clamp(10.0, 22.0),
-                crate::ha_launcher::client::hud::rgba(255, 255, 255, 36),
+                crate::ha_launcher::client::hud::rgba(255, 255, 255, (48. * (1. - horizon_theme::QUICK.ease((time.elapsed().as_secs_f32() / horizon_theme::QUICK.secs()).min(1.)))) as u8),
             );
         }
         crate::ha_launcher::documents::draw_ui(&mut ui);
@@ -4972,11 +5025,6 @@ impl Launcher {
                 ui.set_clip(None);
             }
             SettingsCategory::Controls => {
-                let count = 26;
-                let max_scroll = (74.0 + count as f32 * step_y - (list_bottom - list_top)).max(0.0);
-                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
-                self.list_view = Some([list_top, list_bottom, max_scroll]);
-
                 let style = touch_cfg.control_style;
                 let is_mcpe = style == crate::ha_launcher::client::touch::ControlStyle::Mcpe;
                 let is_goy = style == crate::ha_launcher::client::touch::ControlStyle::GoyControl;
@@ -5059,12 +5107,11 @@ impl Launcher {
 
                 let speed = touch_cfg.virtual_mouse_sensitivity;
                 let speed_label = format!("{:.0}%", speed * 100.0);
-                const CONTROL_ROWS: usize = if cfg!(target_os = "ios") { 39 } else { 34 };
                 let padding = format!("+{} ›", touch_cfg.pointer_padding);
                 let slop = format!("{} ›", 3 + touch_cfg.pointer_slop.min(9));
                 #[cfg(not(target_os = "ios"))]
                 let [hx, hy] = touch_cfg.pointer_hotspot.map(|v| format!("{}% ›", v.min(100)));
-                let rows: [(&str, &str, SettingControl<'_>); CONTROL_ROWS] = [
+                let rows: Vec<(&str, &str, SettingControl<'_>)> = vec![
                     (
                         if vi { "TÙY CHỈNH CHUỘT" } else { "CUSTOM MOUSE" },
                         if vi { "Con trỏ trong menu" } else { "Menu pointer" },
@@ -5074,7 +5121,9 @@ impl Launcher {
                     (
                         if vi { "Ảnh con trỏ PNG/GIF" } else { "Cursor PNG/GIF" },
                         match (CURSOR_RESULT.load(Ordering::Acquire), vi) {
-                            (1, true) => "Đã lưu. Bật chuột ảo rồi nhấn Chơi.",
+                            (5, true) => "Chỉ nhập được một phần. Tối đa 32 ảnh mỗi lần.",
+                            (5, false) => "Partial import. Select up to 32 files at once.",
+                            (1, true) => "Đã lưu. Xem thư viện để gán từng kiểu chuột.",
                             (1, false) => "Saved. Enable virtual mouse and press Play.",
                             (2, true) => "Không thể nhập. Chọn PNG/GIF tối đa 512×512, 2 MB.",
                             (2, false) => "Import failed. Choose a PNG/GIF up to 512×512, 2 MB.",
@@ -5088,7 +5137,11 @@ impl Launcher {
                         SettingControl::Button(if vi { "Chọn PNG/GIF" } else { "Pick PNG/GIF" }, Action::PickCursor, true),
                     ),
                     #[cfg(target_os = "ios")]
-                    ("Thư viện con trỏ", "Xem trước và chọn lại PNG/GIF đã lưu",
+                    (if vi { "Tự đổi kiểu chuột" } else { "Context cursors" },
+                     if vi { "Nhận dạng nút, ô nhập, thanh kéo và thao tác giữ chuột" } else { "Use the widget cursor for buttons, editing and dragging" },
+                     SettingControl::Toggle(opts.allow_cursor_changes,Action::CursorRoles)),
+                    #[cfg(target_os = "ios")]
+                    ("Thư viện con trỏ", "Tên ảnh: arrow, pointer, text, blocked, vertical, horizontal, drag · PNG/GIF",
                         SettingControl::Button("Xem ›", Action::PocketUi(5), true)),
                     #[cfg(target_os = "ios")]
                     ("Âm thanh Launcher", "Chạm, vuốt, cuộn và nhấn giữ",
@@ -5332,6 +5385,9 @@ impl Launcher {
                     ),
                 ];
 
+                let max_scroll = (74.0 + rows.len() as f32 * step_y - (list_bottom - list_top)).max(0.0);
+                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
+                self.list_view = Some([list_top, list_bottom, max_scroll]);
                 ui.set_clip(Some([
                     content_x - 2.0,
                     list_top,
@@ -6304,16 +6360,19 @@ impl Launcher {
                 }
             }
             #[cfg(target_os = "ios")]
+            Some(Action::CursorRoles) => self.modify_game_settings(|s| s.allow_cursor_changes ^= true),
+            #[cfg(target_os = "ios")]
             Some(Action::PickCursor) => {
                 CURSOR_RESULT.store(0, Ordering::Release);
                 if !horizon_gamecontroller::pick(
                     horizon_gamecontroller::Pick::Files,
                     Box::new(|paths| {
-                        if let Some(file) = paths.first() {
-                            let saved = crate::hud::custom_cursor::import(file).is_some();
-                            if saved { horizon_gamecontroller::pocket::ui(6, None); }
-                            CURSOR_RESULT.store(if saved { 1 } else { 2 }, Ordering::Release);
-                        }
+                        if paths.is_empty() { return; }
+                        let count = paths.iter().take(32)
+                            .filter(|file| crate::hud::custom_cursor::import(file).is_some()).count();
+                        if count > 0 { horizon_gamecontroller::pocket::ui(6, None); }
+                        let status = if count == paths.len() { 1 } else if count == 0 { 2 } else { 5 };
+                        CURSOR_RESULT.store(status, Ordering::Release);
                     }),
                 ) {
                     CURSOR_RESULT.store(2, Ordering::Release);
@@ -6455,7 +6514,11 @@ impl Launcher {
                 self.catalog.browse(&self.home);
             }
             Some(Action::ShaderSource(origin)) => {
-                self.catalog.config.shader_source = origin;
+                if self.catalog.page == Page::Packs {
+                    self.catalog.config.pack_source = origin;
+                } else {
+                    self.catalog.config.shader_source = origin;
+                }
                 self.catalog.config.save(&self.home)?;
                 self.catalog.offset = 0;
                 self.catalog.browse(&self.home);
@@ -6633,6 +6696,9 @@ impl Launcher {
                     self.catalog.status.clear();
                 }
                 self.catalog.page = page;
+                if !self.catalog.busy() && (page == Page::Installed || page.is_catalog()) {
+                    self.catalog.refresh(&self.home);
+                }
                 self.catalog.scroll = 0.0;
                 self.error = None;
                 self.catalog.offset = 0;
@@ -6797,6 +6863,12 @@ impl Launcher {
                     }
                 }
                 self.open_chooser(chooser::Kind::Profile);
+            }
+            Some(Action::WindowZoom) => {
+                if let Some(c) = &mut self.chooser { c.zoom(); }
+            }
+            Some(Action::RuntimeInfo) => {
+                self.chooser = Some(super::chooser::Chooser::runtimes(self.language_profile.is_some_and(|v| v.1)));
             }
             Some(Action::Dismiss) => {
                 self.setup_destination_open = false;
@@ -7513,12 +7585,18 @@ impl Launcher {
         let density = self.ui_density();
         let px = t.location.x as f32 / density;
         let py = t.location.y as f32 / density;
+        if self.chooser.as_mut().is_some_and(|c| c.title_input(t.id, px, py,
+            t.phase == TouchPhase::Started, matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled))) {
+            self.drag = None;
+            self.scroll_velocity = 0.;
+            return Ok(());
+        }
         match t.phase {
             TouchPhase::Started => {
                 // A new touch grabs the list: any glide stops dead.
                 self.scroll_velocity = 0.0;
                 self.drag_scrolled = false;
-                let hit_slider = SLIDER_TRACK_TARGETS.with(|list| {
+                let hit_slider = if self.chooser.is_some() { None } else { SLIDER_TRACK_TARGETS.with(|list| {
                     list.borrow()
                         .iter()
                         .rev()
@@ -7526,7 +7604,7 @@ impl Launcher {
                             (*x..*x + *w).contains(&px) && (*y..*y + *h).contains(&py)
                         })
                         .map(|(_, action, bar_x, bar_w)| (*action, *bar_x, *bar_w))
-                });
+                }) };
                 if let Some((action, bar_x, bar_w)) = hit_slider {
                     ACTIVE_SLIDER_DRAG.with(|c| c.set(Some((action, bar_x, bar_w))));
                     self.drag = None;
