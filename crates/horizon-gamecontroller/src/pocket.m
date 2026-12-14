@@ -170,9 +170,94 @@ static void installObserver(UIWindow *w) {
     g.cancelsTouchesInView=NO; g.delaysTouchesBegan=NO; g.delaysTouchesEnded=NO;
     [w addGestureRecognizer:g];
 }
+// Percentages use the image bounds, not the surrounding letterbox.
+static int pendingHotspot;
+@interface HPHotspot : UIViewController
+@property(nonatomic,strong) UIImageView *image;
+@property(nonatomic,strong) UIView *dot;
+@property(nonatomic,strong) UILabel *readout;
+@property(nonatomic,strong) UIStackView *controls;
+@property CGPoint point;
+@property CGRect area;
+@end
+@implementation HPHotspot
+- (UIButton *)key:(NSString *)title tag:(NSInteger)tag {
+    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem];
+    b.tag=tag; [b setTitle:title forState:UIControlStateNormal];
+    b.titleLabel.font=[UIFont boldSystemFontOfSize:17];
+    b.backgroundColor=UIColor.tertiarySystemFillColor; b.layer.cornerRadius=10;
+    [b addTarget:self action:@selector(press:) forControlEvents:UIControlEventTouchUpInside];
+    return b;
+}
+- (void)update {
+    CGFloat x=round(MAX(0,MIN(100,self.point.x))), y=round(MAX(0,MIN(100,self.point.y)));
+    self.point=CGPointMake(x,y);
+    self.dot.center=CGPointMake(self.area.origin.x+self.area.size.width*x/100,self.area.origin.y+self.area.size.height*y/100);
+    self.readout.text=[NSString stringWithFormat:@"X %.0f%%    Y %.0f%%",x,y];
+}
+- (void)press:(UIButton *)b {
+    CGPoint p=self.point;
+    switch (b.tag) {
+        case 1:p.x--;break; case 2:p.x++;break; case 3:p.y--;break; case 4:p.y++;break;
+        case 5:p=CGPointZero;break;
+        case 6:pendingHotspot=1+(int)p.x+101*(int)p.y; [self dismissViewControllerAnimated:YES completion:nil];return;
+        default:[self dismissViewControllerAnimated:YES completion:nil];return;
+    }
+    self.point=p; [self update];
+}
+- (void)movePoint:(UIGestureRecognizer *)g {
+    CGPoint p=[g locationInView:self.view]; CGRect r=self.area;
+    if (r.size.width<=0 || r.size.height<=0) return;
+    self.point=CGPointMake((p.x-r.origin.x)*100/r.size.width,(p.y-r.origin.y)*100/r.size.height);
+    [self update];
+}
+- (void)viewDidLoad {
+    [super viewDidLoad]; self.view.backgroundColor=UIColor.systemBackgroundColor;
+    UIView *pad=[UIView new]; pad.tag=77; pad.backgroundColor=UIColor.systemGrayColor;
+    pad.layer.cornerRadius=14; [self.view addSubview:pad];
+    [pad addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(movePoint:)]];
+    [pad addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(movePoint:)]];
+    self.image=[UIImageView new]; [self.view addSubview:self.image];
+    if (!loadImage(self.image,active())) self.image.image=[UIImage systemImageNamed:@"cursorarrow"];
+    self.dot=[[UIView alloc] initWithFrame:CGRectMake(0,0,22,22)]; self.dot.userInteractionEnabled=NO;
+    self.dot.layer.cornerRadius=11; self.dot.layer.borderWidth=3; self.dot.layer.borderColor=UIColor.systemRedColor.CGColor;
+    self.dot.layer.shadowColor=UIColor.blackColor.CGColor; self.dot.layer.shadowOpacity=1; self.dot.layer.shadowRadius=2;
+    self.dot.layer.shadowOffset=CGSizeZero; [self.view addSubview:self.dot];
+    UIView *center=[[UIView alloc] initWithFrame:CGRectMake(9,9,4,4)]; center.backgroundColor=UIColor.whiteColor;
+    center.layer.cornerRadius=2; [self.dot addSubview:center];
+    self.readout=[UILabel new]; self.readout.textAlignment=NSTextAlignmentCenter;
+    UILabel *title=[UILabel new]; title.text=@"Kéo vòng tròn đến điểm bấm"; title.adjustsFontSizeToFitWidth=YES; title.textAlignment=NSTextAlignmentCenter;
+    UIStackView *arrows=[[UIStackView alloc] initWithArrangedSubviews:@[[self key:@"←" tag:1],[self key:@"↑" tag:3],[self key:@"↓" tag:4],[self key:@"→" tag:2]]];
+    UIStackView *actions=[[UIStackView alloc] initWithArrangedSubviews:@[[self key:@"Hủy" tag:0],[self key:@"Lưu" tag:6]]];
+    for (UIStackView *row in @[arrows,actions]) {row.spacing=6;row.distribution=UIStackViewDistributionFillEqually;}
+    self.controls=[[UIStackView alloc] initWithArrangedSubviews:@[title,self.readout,arrows,[self key:@"Đặt lại hitbox" tag:5],actions]];
+    self.controls.axis=UILayoutConstraintAxisVertical; self.controls.spacing=6;
+    self.controls.distribution=UIStackViewDistributionFillEqually; [self.view addSubview:self.controls];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect b=CGRectInset(self.view.safeAreaLayoutGuide.layoutFrame,12,12);
+    CGRect pad,ctrl; BOOL wide=b.size.width>b.size.height;
+    CGRectDivide(b,&ctrl,&pad,wide?MIN(310,b.size.width*.44):MIN(260,b.size.height*.46),wide?CGRectMaxXEdge:CGRectMaxYEdge);
+    self.controls.frame=CGRectInset(ctrl,6,6); [self.view viewWithTag:77].frame=pad;
+    CGSize s=self.image.image.size; CGFloat scale=MIN((pad.size.width-36)/MAX(1,s.width),(pad.size.height-36)/MAX(1,s.height));
+    self.area=CGRectMake(CGRectGetMidX(pad)-s.width*scale/2,CGRectGetMidY(pad)-s.height*scale/2,s.width*scale,s.height*scale);
+    self.image.frame=self.area; [self update];
+}
+@end
+
 int hp_ui(int action,const char *path) {
     if (!NSThread.isMainThread) return 0;
     if (path) home=[NSString stringWithUTF8String:path];
+    if (action==13) { int value=pendingHotspot; pendingHotspot=0; return value; }
+    if (action>=1000 && action<=11200) {
+        UIViewController *root=window().rootViewController;
+        if (!root || root.presentedViewController) return 0;
+        HPHotspot *editor=[HPHotspot new];
+        editor.point=CGPointMake((action-1000)%101,(action-1000)/101);
+        editor.modalPresentationStyle=UIModalPresentationFullScreen;
+        [root presentViewController:editor animated:YES completion:nil]; return 1;
+    }
     if (action==1) return (int)preference(@"hpBank");
     if (action==2) return UIAccessibilityIsReduceMotionEnabled() ? 3 : (int)preference(@"hpMotion");
     if (action==10) {

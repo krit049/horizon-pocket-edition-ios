@@ -598,8 +598,18 @@ fn newest<'a>(
     p: &'a index::Project,
     level: Option<u32>,
 ) -> Result<&'a index::Version, String> {
+    // Native packages are compiled against this IPA's release catalog, not HEAD.
+    #[cfg(target_os = "ios")]
+    let pin = if p.kind == index::Kind::NativeMod {
+        use horizon_client::mod_builds;
+        Some(mod_builds::sdk_version(&p.id)
+            .or_else(|| mod_builds::older().get(&p.id).map(|m| m.version.as_str()))
+            .ok_or_else(|| format!("{}: bản iOS này chưa hỗ trợ build mod native này", p.name))?)
+    } else { None };
     let (mut taken_down, mut too_new) = (None, false);
     for v in p.versions.iter().filter(|v| v.game == GAME) {
+        #[cfg(target_os = "ios")]
+        if pin.is_some_and(|wanted| wanted != v.version.as_str()) { continue; }
         if let Some(r) = index.revoked(&p.id, &v.file.sha256) {
             taken_down.get_or_insert(r);
         } else if needs_newer(v, level) {
@@ -640,14 +650,20 @@ fn install_version(
     }
     let native = p.kind == index::Kind::NativeMod;
     let relative = match native {
-        true => format!("{}/{}.hnmod", native_mods_dir(), p.id),
+        true => {
+            let ext = if v.file.name.ends_with(".hnmod") { "hnmod" } else { "hmod" };
+            format!("{}/{}.{ext}", native_mods_dir(), p.id)
+        },
         false => relative(project.kind, &p.id, &v.file.name)?,
     };
     let mut list = installed::Installed::load(home);
     let ours = |e: &installed::Entry| e.source == SourceId::Horizon && e.project == p.id;
     let old = list.entries.iter().find(|e| ours(e)).cloned();
-    if old.as_ref().is_some_and(|o| o.version == v.version) {
-        return Ok(old.expect("checked"));
+    if let Some(entry) = old.as_ref().filter(|o| o.version == v.version && o.file == relative)
+        && index::check_file(index, p, v, &home.join(&relative)).is_ok()
+    {
+        if project.kind == Kind::Mod { java::set_enabled(home, &p.id, true)?; }
+        return Ok(entry.clone());
     }
     let target = home.join(&relative);
     let taken_by = list.entries.iter().find(|e| !ours(e) && e.file == relative);
@@ -676,9 +692,9 @@ fn install_version(
     let checked = index::check_file(index, p, v, &path).and_then(|trust| {
         // Only Rust and TOML sources, for the mod the index names: nothing in it runs here.
         match native {
-            true => index::native::Bundle::read(&path).and_then(|b| match b.manifest.id == p.id {
+            true => index::native::Any::read(&path).and_then(|b| match b.id() == p.id.as_str() {
                 true => Ok(trust),
-                false => Err(format!("it is {}, not {}", b.manifest.id, p.id)),
+                false => Err(format!("it is {}, not {}", b.id(), p.id)),
             }),
             false => Ok(trust),
         }
@@ -736,14 +752,15 @@ fn native_mods_dir() -> &'static str {
 /// keeps its `.hmod` until the player builds the game with the new version. The game runs it
 /// meanwhile and skips it once the native one is built in; removing the mod removes both.
 fn stays(native: bool, old: &str) -> bool {
-    native && old.ends_with(".hmod")
+    native && old.starts_with("horizon-mods/") && old.ends_with(".hmod")
 }
 
 /// The mod id of an installed mod (`horizon-mods/<id>`, `horizon-mods/<id>.hmod` or
 /// `horizon-native-mods/<id>.hnmod`).
 pub fn mod_id(entry: &installed::Entry) -> Option<&str> {
     if let Some(rest) = entry.file.strip_prefix(native_mods_dir()) {
-        return rest.strip_prefix('/')?.strip_suffix(".hnmod");
+        let name = rest.strip_prefix('/')?;
+        return name.strip_suffix(".hnmod").or_else(|| name.strip_suffix(".hmod"));
     }
     let rest = entry.file.strip_prefix(java::MODS_DIR)?.strip_prefix('/')?;
     Some(rest.strip_suffix(".hmod").unwrap_or(rest))

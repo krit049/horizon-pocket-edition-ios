@@ -22,7 +22,15 @@ pub fn source_only_mod(project: &Project) -> bool {
 /// into `horizon-native-mods/` as the in-game catalog does, then the game's Options > Mods Compile
 /// takes its library from Compile v2's store.
 pub fn native_unsupported(project: &Project) -> bool {
-    source_only_mod(project) && !native_mods_load()
+    #[cfg(target_os = "ios")]
+    {
+        use horizon_client::mod_builds;
+        source_only_mod(project) && !mod_builds::older().contains_key(&project.id)
+            && !(mod_builds::sdk_version(&project.id).is_some()
+                && mod_builds::buildable_known().contains(&project.id))
+    }
+    #[cfg(not(target_os = "ios"))]
+    { source_only_mod(project) && !native_mods_load() }
 }
 
 /// Whether this game's code is a set of Rust libraries that native mod libraries open beside: the
@@ -993,7 +1001,10 @@ impl Catalog {
             );
             let size_bytes = std::fs::metadata(&full_path).map(|m| m.len()).unwrap_or(0);
             let subtitle = format!(
-                "Mod Package ({})  •  {}  •  {}",
+                "{} ({})  •  {}  •  {}",
+                if cfg!(target_os = "ios") && e.file.starts_with("horizon-native-mods/") {
+                    "Native · kiểm tra Build trong game"
+                } else { "Mod Package" },
                 e.number,
                 format_file_size(size_bytes),
                 file_name
@@ -1902,7 +1913,7 @@ impl Catalog {
         };
 
         if native_unsupported(&project) {
-            self.status = "Native .hnmod mods are temporarily unsupported on Android. Built-in mods remain available.".into();
+            self.status = "Không có bản build tương thích cho mod native này.".into();
             return;
         }
         if self.busy() || self.download_label(&project).is_some() {
@@ -1968,6 +1979,7 @@ impl Catalog {
                             .any(|e| e.file.starts_with("horizon-native-mods"));
                         entries.len()
                     }
+                    #[cfg(not(target_os = "ios"))]
                     Err(first_err)
                         if project.kind == Kind::Mod
                             && project.source == browser::SourceId::Modrinth =>
@@ -1984,7 +1996,11 @@ impl Catalog {
                 return Err("Download cancelled".into());
             }
             Ok(Reply::Done(
-                if native {
+                if native && cfg!(target_os = "ios") {
+                    format!("{}: đã tải mã native, chưa chạy. Vào game → Options → Mods → Build rồi cài IPA mới.",project.title)
+                } else if cfg!(target_os = "ios") && project.kind == Kind::Mod && !native {
+                    format!("{}: đã cài. Đóng hẳn Starling rồi mở lại đúng profile để nạp mod.",project.title)
+                } else if native {
                     format!(
                         "Installed {count} item(s). In the game, Options > Mods > Compile plays \
                          the native mod."
@@ -2322,8 +2338,9 @@ impl Catalog {
     }
 }
 
+#[cfg(not(target_os = "ios"))]
 fn install_modrinth_jar_fallback(
-    source: &dyn Source,
+    source: &dyn browser::Source,
     project: &Project,
     home: &Path,
     progress: &dyn Fn(&str, f32),

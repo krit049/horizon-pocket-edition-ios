@@ -1850,7 +1850,9 @@ impl Launcher {
                 let text_max = (content_w - 190.0).max(80.0);
                 let title = ui.fit_text(Face::SemiBold, 15.0, &p.title, text_max);
                 let rich_summary = if crate::ha_launcher::catalog::native_unsupported(p) {
-                    "Native .hnmod temporarily unsupported on Android; built-in mods are available."
+                    "Không có bản build tương thích."
+                } else if cfg!(target_os = "ios") && crate::ha_launcher::catalog::source_only_mod(p) {
+                    "Native · Tải xong cần vào Options → Mods → Build và cài IPA mới."
                 } else {
                     self.catalog
                         .enriched_summaries
@@ -3296,7 +3298,7 @@ impl Launcher {
                     format!("Enable Built-in ({version})")
                 }
             } else if crate::ha_launcher::catalog::native_unsupported(&modal.project) {
-                "Native .hnmod temporarily unsupported on Android".to_owned()
+                "Không có bản build tương thích".to_owned()
             } else if let Some(state) = self.catalog.download_label(&modal.project) {
                 state
             } else {
@@ -3814,6 +3816,14 @@ impl Launcher {
         slide_y: f32,
         ime_top_dp: Option<f32>,
     ) {
+        #[cfg(target_os = "ios")]
+        {
+            let saved = horizon_gamecontroller::pocket::ui(13, None);
+            if saved > 0 {
+                let n = saved - 1;
+                self.modify_touch_settings(|t| t.pointer_hotspot = [(n%101) as u8, (n/101) as u8]);
+            }
+        }
         let game_home = self.catalog.config.game_home(&self.home);
         let opts =
             crate::ha_launcher::client::settings::Settings::load(&game_home.join("options.txt"));
@@ -4925,6 +4935,7 @@ impl Launcher {
                 const CONTROL_ROWS: usize = if cfg!(target_os = "ios") { 39 } else { 34 };
                 let padding = format!("+{} ›", touch_cfg.pointer_padding);
                 let slop = format!("{} ›", 3 + touch_cfg.pointer_slop.min(9));
+                #[cfg(not(target_os = "ios"))]
                 let [hx, hy] = touch_cfg.pointer_hotspot.map(|v| format!("{}% ›", v.min(100)));
                 let rows: [(&str, &str, SettingControl<'_>); CONTROL_ROWS] = [
                     (
@@ -4973,8 +4984,16 @@ impl Launcher {
                         SettingControl::Button(&padding, Action::PointerPadding, false)),
                     ("Dung sai nhấp", "Khoảng rê nhẹ vẫn được tính là một lần nhấn",
                         SettingControl::Button(&slop, Action::PointerSlop, false)),
+                    #[cfg(target_os = "ios")]
+                    ("Chỉnh hitbox chuột", "Chạm hoặc kéo vòng tròn trên ảnh, dùng mũi tên để chỉnh 1%",
+                        SettingControl::Button("Chỉnh ›", Action::Hotspot(0), true)),
+                    #[cfg(target_os = "ios")]
+                    ("Đặt lại hitbox", "Đưa điểm bấm về góc trên trái, giữ nguyên ảnh chuột",
+                        SettingControl::Button("Đặt lại", Action::Hotspot(1), false)),
+                    #[cfg(not(target_os = "ios"))]
                     ("Hotspot X", if vi { "Điểm nhấn từ trái sang phải" } else { "Click point from left" },
                         SettingControl::Button(&hx, Action::Hotspot(0), false)),
+                    #[cfg(not(target_os = "ios"))]
                     ("Hotspot Y", if vi { "Điểm nhấn từ trên xuống" } else { "Click point from top" },
                         SettingControl::Button(&hy, Action::Hotspot(1), false)),
                     (
@@ -6085,6 +6104,16 @@ impl Launcher {
                 self.modify_touch_settings(|t| t.pointer_slop = (t.pointer_slop.min(9) + 1) % 10);
             }
             Some(Action::Hotspot(axis)) => {
+                #[cfg(target_os = "ios")]
+                if axis == 1 {
+                    self.modify_touch_settings(|t| t.pointer_hotspot = [0; 2]);
+                } else {
+                    let home = self.catalog.config.game_home(&self.home);
+                    let [x,y] = crate::ha_launcher::client::touch::Settings::load_from(
+                        &home.join("horizon-touch.json")).pointer_hotspot.map(|v| i32::from(v.min(100)));
+                    horizon_gamecontroller::pocket::ui(1000+x+101*y, Some(&crate::logging::private_home()));
+                }
+                #[cfg(not(target_os = "ios"))]
                 self.modify_touch_settings(|t| {
                     let v = &mut t.pointer_hotspot[axis];
                     *v = if *v >= 100 { 0 } else { (*v + 5).min(100) };
