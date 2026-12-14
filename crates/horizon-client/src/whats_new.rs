@@ -196,7 +196,32 @@ const EARLIER_1_1_5: Earlier = Earlier {
     fixed: FIXED_1_1_5,
 };
 
+pub const VI_118: Notes = Notes {
+    version: "1.1.8",
+    controls: &["Chọn ảnh PNG hoặc GIF làm con trỏ trong phần Điều khiển."],
+    new: &[
+        "Horizon Pocket Edition nay mang tên Starling iOS.",
+        "Có hai bản cài: tiêu chuẩn và tích hợp mod.",
+        "Tùy chỉnh bộ đếm FPS và hiệu ứng chuyển trang của trình khởi chạy.",
+    ],
+    fixed: &["Khôi phục các mod cũ trong Catalog."],
+    earlier: &[],
+    mods_list: false,
+};
+
 const NOTES: &[Notes] = &[
+    Notes {
+        version: "1.1.8",
+        controls: &["Pick a PNG or GIF cursor in Controls."],
+        new: &[
+            "Horizon Pocket Edition is now Starling iOS.",
+            "Choose the standard edition or the edition with bundled mods.",
+            "Customize the FPS counter and launcher transitions.",
+        ],
+        fixed: &["Restored older mods in the Catalog."],
+        earlier: &[],
+        mods_list: false,
+    },
     Notes {
         version: "1.1.7",
         // This fork's own release: the unlocked frame cap, the Rec button, the pause Mods row.
@@ -599,6 +624,9 @@ mod tests {
 
     #[test]
     fn the_notes_show_once_for_an_update_and_for_a_new_install() {
+        assert!(due("1.1.8", Some("1.1.7")).is_some());
+        assert!(due("1.1.8", Some("1.1.8")).is_none());
+        assert_eq!(VI_118.version, notes("1.1.8").unwrap().version);
         let notes = due("1.1.0", None).expect("a new install");
         assert_eq!(notes.version, "1.1.0");
         assert!(due("1.1.0", Some("1.0.0")).is_some(), "an update");

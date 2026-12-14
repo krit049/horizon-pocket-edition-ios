@@ -208,6 +208,9 @@ impl Game<'_> {
         let card_w = (w - 48.0).min(CARD_W);
         let room = card_w - 2.0 * PAD - ITEM_INDENT;
         let mut lines = Vec::new();
+        let github = notes.version == "1.1.8";
+        let vi = github && self.settings.language == "vi_vn";
+        let notes = if vi { &whats_new::VI_118 } else { notes };
         let listing = notes.mods_list && card().mods;
         if listing {
             // The mods the release added, by name, each with its build time.
@@ -225,9 +228,9 @@ impl Game<'_> {
             lay_out(&ui, &mut lines, &[(MODS_HEADING, items.as_slice())], room);
         } else {
             let parts = [
-                ("Controls", notes.controls),
-                ("New", notes.new),
-                ("Fixed", notes.fixed),
+                (if vi { "Điều khiển" } else { "Controls" }, notes.controls),
+                (if vi { "Tính năng mới" } else { "New" }, notes.new),
+                (if vi { "Đã sửa" } else { "Fixed" }, notes.fixed),
             ];
             lay_out(&ui, &mut lines, &parts, room);
             // The releases before, the newest first, each under its own title.
@@ -258,7 +261,7 @@ impl Game<'_> {
         let (x, y) = ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0));
         ui.rounded(x, y, card_w, card_h, 14.0, color::bg());
         ui.border(x, y, card_w, card_h, 14.0, color::border());
-        let title = format!("What's new in {}", notes.version);
+        let title = if vi { format!("Có gì mới trong {}?", notes.version) } else { format!("What's new in {}", notes.version) };
         ui.text(
             Face::Semibold,
             TITLE[0],
@@ -324,8 +327,7 @@ impl Game<'_> {
             BUTTON[1],
         ];
         // "New mods", or "Back" from their list, at the card's other corner.
-        let mods_button = notes
-            .mods_list
+        let mods_button = (github || notes.mods_list)
             .then_some([x + PAD, button[1], BUTTON[0], BUTTON[1]]);
         // More is below what shows: said beside the button until the end is reached, between
         // the two buttons when there are two (where it fits).
@@ -339,7 +341,7 @@ impl Game<'_> {
         if let Some(b) = mods_button {
             ui.rounded(b[0], b[1], b[2], b[3], 12.0, color::hover());
             ui.border(b[0], b[1], b[2], b[3], 12.0, color::border());
-            let label = if listing { "Back" } else { "New mods" };
+            let label = if github { "GitHub" } else if listing { "Back" } else { "New mods" };
             ui.text_centered(
                 Face::Semibold,
                 18.0,
@@ -362,7 +364,7 @@ impl Game<'_> {
             button[0] + button[2] / 2.0,
             button[1] + (button[3] - 18.0) / 2.0 - 2.0,
             color::ON_ACCENT,
-            "Got it",
+            if vi { "Đã hiểu" } else { "Got it" },
         );
         ui.finish();
         let mut card = card();
@@ -447,6 +449,14 @@ impl Game<'_> {
                 // "New mods" or "Back": the other page, from its top.
                 if card.mods_finger == Some(touch.id) {
                     card.mods_finger = None;
+                    if on_mods && notes.version == "1.1.8" {
+                        drop(card);
+                        let url = format!("https://github.com/{}", horizon_client::ios_releases::REPOSITORY);
+                        if !horizon_gamecontroller::open_url(&url) {
+                            log::warn!("Could not open Starling iOS GitHub");
+                        }
+                        return true;
+                    }
                     if on_mods {
                         card.mods = !card.mods;
                         card.scroll = 0.0;
@@ -487,7 +497,7 @@ impl Game<'_> {
             return;
         };
         let hover = ui::hovered(self.cursor, x, y, w, 20.0);
-        let label = Text::literal("What's New");
+        let label = Text::literal(if self.settings.language == "vi_vn" { "Có gì mới?" } else { "What's New" });
         ui::button(batch, &self.gui.atlas, x, y, w, 20.0, &label, true, hover);
     }
 
