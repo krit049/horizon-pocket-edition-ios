@@ -408,6 +408,8 @@ pub fn clear_window() {
 }
 
 #[cfg(target_os = "ios")]
+pub(crate) static HAND_MOTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(target_os = "ios")]
 pub(crate) static SHOW_AI: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 #[cfg(target_os = "ios")]
 pub(crate) static SMOOTH_STREAMING: std::sync::atomic::AtomicBool =
@@ -433,6 +435,8 @@ pub fn game_started(folder: &Path, home: &Path) {
     }
     #[cfg(target_os = "ios")]
     {
+        HAND_MOTION.store(config.hand_motion, std::sync::atomic::Ordering::Relaxed);
+        client::ui_theme::motion::set_game_animations_disabled(config.disable_game_animations);
         SHOW_AI.store(config.show_ai_button, std::sync::atomic::Ordering::Relaxed);
         SMOOTH_STREAMING.store(config.fast_chunk_upload, std::sync::atomic::Ordering::Relaxed);
         crate::performance::configure_gpu_profile(

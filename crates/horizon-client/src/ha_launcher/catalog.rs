@@ -138,6 +138,7 @@ pub struct Config {
     pub disable_launcher_animations: bool,
     #[serde(default)]
     pub disable_game_animations: bool,
+    pub hand_motion: bool,
     pub simple_fps: bool,
     pub freeze_textures: bool,
     #[serde(default)]

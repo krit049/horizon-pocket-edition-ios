@@ -268,6 +268,8 @@ impl AnimState {
 pub(super) enum Action {
     RuntimeInfo,
     WindowZoom,
+    ParkWindow,
+    RestoreWindow(usize),
     Page(Page),
     SettingsCat(SettingsCategory),
     Play,
@@ -383,6 +385,8 @@ pub(super) enum Action {
     ToggleLauncherAnimations,
     ToggleOpenDirectly,
     ToggleGameAnimations,
+    #[cfg(target_os = "ios")]
+    HandMotion,
     CloseDiagnosticsSummary,
     OpenReportsFolder,
     // Experimental settings actions
@@ -2122,6 +2126,15 @@ impl Launcher {
             }
         }
 
+        if glass && !has_any_modal && !in_progress_dialog && !self.dock.is_empty() {
+            let step = (content_w / self.dock.len() as f32).min(160.);
+            ui.rounded(content_x, h-41., content_w, 41., 10., my3_surface());
+            for (i, (_, title)) in self.dock.iter().enumerate() {
+                button_rounded(&mut ui, &mut self.targets,
+                    [content_x + step*i as f32, h-39., step-3., 36.], title,
+                    Action::RestoreWindow(i), false, 9.);
+            }
+        }
         // Material You 3 Project Detail Modal (Versions, Modrinth Description, Gallery Screenshots)
         if self.catalog.project_modal.is_some() {
             self.draw_project_modal(&mut ui, w, h);
@@ -5624,6 +5637,10 @@ impl Launcher {
                     rows[7] = (if vi { "Tắt hoạt ảnh trong game" } else { "Disable In-Game Animations" }, if vi { "Ảnh tĩnh, tắt lắc camera và chuyển cảnh" } else { "Freeze textures and disable bobbing and transitions" }, SettingControl::Toggle(c.disable_game_animations, Action::ToggleGameAnimations));
                     rows.remove(8); // GPU profiling belongs in Diagnostics, not performance presets.
                     rows.insert(5,(if vi { "Bố trí FPS & bộ đếm" } else { "FPS and counters" }, if vi { "Kéo từng ô, chỉnh màu và kích thước. Lưu để bật Full Stats." } else { "Drag, resize and recolor counters. Save to enable Full Stats." }, SettingControl::Button(if vi { "Chỉnh HUD ›" } else { "Edit HUD ›" }, Action::PocketUi(14), true)));
+                    rows.push((if vi { "Chuyển động tay nâng cao" } else { "Expressive hands" },
+                        if vi { "Thêm độ nghiêng khi vung tay và đổi vật phẩm. Ưu tiên tư thế của mod." }
+                        else { "Swing and item swap arcs. Native mod poses take priority." },
+                        SettingControl::Toggle(c.hand_motion, Action::HandMotion)));
                     rows.push((if vi { "Tắt riêng hoạt ảnh texture" } else { "Freeze textures only" }, if vi { "Giữ nguyên chuyển động camera và menu" } else { "Keep camera and menu motion" }, SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
                     let particles = match (vi, opts.particles) {
                         (true, 0) => "Tất cả ›", (true, 1) => "Giảm ›", (true, _) => "Tối thiểu ›",
@@ -6864,6 +6881,20 @@ impl Launcher {
                 }
                 self.open_chooser(chooser::Kind::Profile);
             }
+            Some(Action::ParkWindow) => {
+                if let Some(c) = &self.chooser && let Some(kind) = c.kind {
+                    self.dock.retain(|(k,_)| *k != kind);
+                    if self.dock.len() >= 4 { self.dock.remove(0); }
+                    self.dock.push((kind, c.title));
+                    self.chooser = None;
+                }
+            }
+            Some(Action::RestoreWindow(i)) if i < self.dock.len() => {
+                // Rebuild choices from current profile, never replay stale delete targets.
+                let (kind, _) = self.dock.remove(i);
+                self.open_chooser(kind);
+            }
+            Some(Action::RestoreWindow(_)) => {}
             Some(Action::WindowZoom) => {
                 if let Some(c) = &mut self.chooser { c.zoom(); }
             }
@@ -6922,6 +6953,11 @@ impl Launcher {
                     "Launcher animations enabled."
                 }
                 .into();
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::HandMotion) => {
+                self.catalog.config.hand_motion ^= true;
+                self.catalog.config.save(&self.home)?;
             }
             Some(Action::ToggleGameAnimations) => {
                 let next = !self.catalog.config.disable_game_animations;

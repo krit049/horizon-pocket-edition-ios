@@ -7,6 +7,7 @@ use crate::ha_launcher::catalog::RendererMode;
 use crate::ha_launcher::client::android_display::DisplayOption;
 use crate::ha_launcher::client::ui_theme::{Face, Ui, color::with_alpha};
 
+#[derive(Clone, Copy, PartialEq)]
 pub(super) enum Kind {
     Display(DisplayOption),
     DisplayHz,
@@ -23,6 +24,9 @@ pub(super) enum Kind {
 struct Frame {
     bounds: [f32; 4],
     offset: [f32; 2],
+    screen: [f32; 2],
+    size: Option<[f32; 2]>,
+    resizing: bool,
     grab: Option<(u64, f32, f32)>,
     zoom: bool,
     amount: f32,
@@ -33,6 +37,7 @@ struct Frame {
 
 impl Frame {
     fn layout(&mut self, width: f32, height: f32, floating: bool) {
+        self.screen = [width, height];
         self.floating = floating;
         if !floating {
             self.bounds = [0., 0., width, height];
@@ -47,8 +52,9 @@ impl Frame {
             (self.amount + dt * if self.zoom { 5. } else { -5. }).clamp(0., 1.)
         };
         let rest = 1. - horizon_theme::QUICK.ease(self.amount);
-        let mx = ((width * 0.14).min((width - 500.) / 2.)).max(0.);
-        let my = ((height * 0.09).min((height - 330.) / 2.)).max(0.);
+        let [w,h] = self.size.unwrap_or([width*0.72, height*0.82]);
+        let mx = (width - w.clamp(500., width)) / 2.;
+        let my = (height - h.clamp(330., height)) / 2.;
         self.offset[0] = self.offset[0].clamp(-mx, mx);
         self.offset[1] = self.offset[1].clamp(-my, my);
         self.bounds = [(mx + self.offset[0]) * rest, (my + self.offset[1]) * rest,
@@ -58,7 +64,8 @@ impl Frame {
 
 pub(super) struct Chooser {
     frame: Frame,
-    title: &'static str,
+    pub(super) kind: Option<Kind>,
+    pub(super) title: &'static str,
     help: &'static str,
     device: Option<String>,
     choices: Vec<(String, String, Action, bool)>,
@@ -359,7 +366,7 @@ impl Launcher {
             choices,
             deletes,
             device,
-            frame: Frame::default(),
+            kind: Some(kind), frame: Frame::default(),
             scroll: 0.0,
         });
     }
@@ -382,7 +389,7 @@ impl Chooser {
                 ((if vi { "26.4 • Chưa hỗ trợ" } else { "26.4 • Unsupported" }).into(),
                     "778 / 5136 / 104.0 / 129.0".into(), Action::Dismiss, false),
             ],
-            deletes: Vec::new(), scroll: 0., frame: Frame::default(),
+            deletes: Vec::new(), scroll: 0., kind: None, frame: Frame::default(),
         }
     }
 
@@ -401,7 +408,7 @@ impl Chooser {
                 ("Cancel".into(), String::new(), Action::Dismiss, true),
             ],
             deletes: Vec::new(),
-            frame: Frame::default(),
+            kind: None, frame: Frame::default(),
             scroll: 0.0,
         }
     }
@@ -427,7 +434,7 @@ impl Chooser {
                 ),
             ],
             deletes: Vec::new(),
-            frame: Frame::default(),
+            kind: None, frame: Frame::default(),
             scroll: 0.0,
         }
     }
@@ -443,15 +450,28 @@ impl Chooser {
     pub(super) fn release(&mut self) { self.frame.grab = None; }
     pub(super) fn title_input(&mut self, id: u64, x: f32, y: f32, start: bool, end: bool) -> bool {
         let f = &mut self.frame;
-        let [left, top, width, _] = f.bounds;
+        let [left, top, width, height] = f.bounds;
         if start && f.floating && !f.zoom && f.amount == 0. && f.grab.is_none()
-            && (left+16. .. left+width-128.).contains(&x)
+            && (left+width-64. .. left+width-12.).contains(&x)
+            && (top+height-64. .. top+height-12.).contains(&y) {
+            f.resizing = true;
+            f.grab = Some((id, x-width, y-height));
+        }
+        if start && f.floating && !f.zoom && f.amount == 0. && f.grab.is_none()
+            && (left+16. .. left+width-176.).contains(&x)
             && (top+14. .. top+68.).contains(&y) {
+            f.resizing = false;
             f.grab = Some((id, x-f.offset[0], y-f.offset[1]));
         }
         let Some((owner, dx, dy)) = f.grab else { return false; };
         if owner == id {
-            if end { f.grab = None; } else { f.offset = [x-dx, y-dy]; }
+            if end { f.grab = None; } else if f.resizing {
+                let [sw, sh] = f.screen;
+                let w = (x-dx).clamp(500., (sw-left).max(500.));
+                let h = (y-dy).clamp(330., (sh-top).max(330.));
+                f.size = Some([w,h]);
+                f.offset = [left-(sw-w)/2., top-(sh-h)/2.];
+            } else { f.offset = [x-dx, y-dy]; }
         }
         true
     }
@@ -500,14 +520,24 @@ impl Chooser {
             ui.rounded(left+16., top_y+14. + slide, w-32., height-30., 15., with_alpha(theme.surface, 0.96));
             ui.border(left+16., top_y+14. + slide, w-32., height-30., 15., theme.border);
             if self.frame.floating {
+                if self.kind.is_some() {
+                    button_rounded(ui, targets, [left+w-169., top_y+25.+slide, 42., 36.],
+                        "_", Action::ParkWindow, false, 8.);
+                }
+                if !self.frame.zoom {
+                    for n in 0..3 {
+                        let len = 6. + n as f32 * 5.;
+                        ui.rounded(left+w-29.-len, h-30.-n as f32*5., len, 2., 1., theme.text_muted);
+                    }
+                }
                 button_rounded(ui, targets, [left+w-121., top_y+25.+slide, 42., 36.],
-                    if self.frame.zoom { "−" } else { "+" }, Action::WindowZoom, false, 8.);
+                    if self.frame.zoom { "↙" } else { "+" }, Action::WindowZoom, false, 8.);
             }
             button_rounded(ui, targets, [left+w-73., top_y+25.+slide, 42., 36.], "×", Action::Dismiss, false, 8.);
         } else {
             ui.draw_theme_background(0.0, 0.0, w, h, &theme);
         }
-        let margin = if desktop { 165. } else { 64. };
+        let margin = if desktop { 213. } else { 64. };
         let title = ui.fit_text(Face::SemiBold, 24., self.title, (w-margin).max(60.));
         let help = ui.fit_text(Face::Regular, 14., self.help, w-64.);
         ui.text(
@@ -625,5 +655,29 @@ impl Chooser {
             false,
             10.0,
         );
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn resize_anchors_top_left_and_ignores_second_finger() {
+        let mut c = Chooser::runtimes(false);
+        c.frame.layout(1000., 600., true);
+        let [x,y,w,h] = c.frame.bounds;
+        let (px,py) = (x+w-32., y+h-32.);
+        assert!(c.title_input(1,px,py,true,false));
+        assert!(c.title_input(2,0.,0.,false,true));
+        assert!(c.title_input(1,px-100.,py-50.,false,false));
+        assert!(c.title_input(1,px-100.,py-50.,false,true));
+        c.frame.layout(1000., 600., true);
+        for (got, expected) in c.frame.bounds.into_iter().zip([x,y,w-100.,h-50.]) {
+            assert!((got-expected).abs() < 0.001);
+        }
+        assert!(!c.moving());
+        c.frame.layout(390., 844., false);
+        assert_eq!(c.frame.bounds, [0.,0.,390.,844.]);
     }
 }
