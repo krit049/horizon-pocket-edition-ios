@@ -89,6 +89,8 @@ impl RendererMode {
 #[serde(default)]
 pub struct Config {
     pub profile: u32,
+    #[serde(default)]
+    pub desktop_shell: bool,
     /// Starling: the app opens straight into this instance, past the launcher; the Launcher
     /// button of the title screen and the pause menu comes back here.
     #[serde(default)]

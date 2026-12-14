@@ -340,6 +340,9 @@ pub(super) enum Action {
     ToggleVsync,
     ToggleUnlockFps,
     ToggleVietnamese,
+    DesktopShell,
+    WorldScalePreset,
+    DynamicScaleTarget,
     ToggleSmoothLighting,
     CycleClouds,
     ToggleMenuBlur,
@@ -1192,6 +1195,14 @@ impl Launcher {
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
 
+        let desktop = self.catalog.config.desktop_shell;
+        let sidebar_w = if desktop { (w * 0.21).clamp(126., 206.) }
+            else if w < 560.0 { 136.0 } else { 184.0 };
+        if desktop {
+            // Horizon PC Night: full-height plate, edge stroke, compact selected rows.
+            ui.rounded(0., 0., sidebar_w, h, 0., my3_surface());
+            ui.rounded(sidebar_w, 0., 1., h, 0., my3_border());
+        }
         // ---- Top Header Bar (brand lockup ... account pill) ----
         ui.horizon_logo(18.0, 12.0, 28.0);
         let account_name = self
@@ -1278,7 +1289,7 @@ impl Launcher {
             .push(([pill_x, pill_y, pill_w, pill_h], Action::Account));
 
         // ---- Left Vertical Navigation Rail + Smooth Gliding Active Pill ----
-        let sidebar_w = if w < 560.0 { 136.0 } else { 184.0 };
+
         ui.rounded(
             sidebar_w,
             56.0,
@@ -1315,7 +1326,7 @@ impl Launcher {
             self.anim.nav_pill_y,
             sidebar_w - 20.0,
             nav_h,
-            nav_h * 0.5,
+            if desktop { 4.0 } else { nav_h * 0.5 },
             my3_nav_active(),
         );
 
@@ -1324,6 +1335,9 @@ impl Launcher {
             let ny = nav_start_y + i as f32 * nav_step;
             let nw = sidebar_w - 20.0;
             let selected = *page == self.catalog.page;
+            if desktop && selected {
+                ui.rounded(nx, ny + 5., 3., nav_h - 10., 1., my3_accent());
+            }
             let fg = if selected { my3_accent() } else { my3_muted() };
             ui.icon(
                 page_icon(*page),
@@ -1479,9 +1493,10 @@ impl Launcher {
                 );
             } else {
                 let card_y = 66.0 + slide_y;
-                let card_h = (h - 178.0).clamp(220.0, 280.0);
-                ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());
-                ui.border(content_x, card_y, content_w, card_h, 20.0, my3_border());
+                let card_h = if desktop { (h - 174.).clamp(132., 312.) } else { (h - 178.0).clamp(220.0, 280.0) };
+                let radius = if desktop { 6. } else { 20. };
+                ui.rounded(content_x, card_y, content_w, card_h, radius, my3_surface());
+                ui.border(content_x, card_y, content_w, card_h, radius, my3_border());
 
                 ui.text(
                     Face::SemiBold,
@@ -1489,7 +1504,7 @@ impl Launcher {
                     content_x + 22.0,
                     card_y + 18.0,
                     my3_text(),
-                    if installed {
+                    if desktop { "Minecraft Java Edition" } else if installed {
                         tr("Ready to play")
                     } else if compact {
                         tr("Your Java worlds")
@@ -1504,12 +1519,20 @@ impl Launcher {
                     card_y + 52.0,
                     my3_muted(),
                     &format!(
-                        "Minecraft 26.3 • Profile {} • {}",
+                        "Minecraft 26.3 • {} {} • {}",
+                        if vi { "Hồ sơ" } else { "Profile" },
                         self.catalog.config.profile + 1,
                         self.catalog.config.renderer.label()
                     ),
                 );
 
+                if desktop && !self.launching && content_w >= 330.0 {
+                    let cell = (content_w - 60.) / 3.;
+                    for (i, dest) in [Page::Installed, Page::Mods, Page::Packs].into_iter().enumerate() {
+                        let rect = [content_x + 22. + i as f32 * (cell + 8.), card_y + card_h - 54., cell, 36.];
+                        button_rounded(&mut ui, &mut self.targets, rect, tr(dest.name()), Action::Page(dest), false, 4.);
+                    }
+                }
                 let btn_y = (h - 92.0).max(card_y + card_h + 12.0);
                 let play_w = content_w.min(256.0);
                 let is_launching = self.launching;
@@ -4202,16 +4225,16 @@ impl Launcher {
             }
             SettingsCategory::Launcher => {
                 let c = &self.catalog.config;
-                let count = 13;
+                let count = 14;
                 let extra_ime = if ime_top_dp.is_some() { 180.0 } else { 0.0 };
                 let max_scroll =
                     (count as f32 * step_y + extra_ime - (list_bottom - list_top)).max(0.0);
                 if self.catalog.editing == Some("server")
                     && let Some(ime_y) = ime_top_dp
                 {
-                    let server_y = list_top + 11.0 * step_y - self.catalog.scroll;
+                    let server_y = list_top + 12.0 * step_y - self.catalog.scroll;
                     if server_y + card_h > ime_y - 12.0 {
-                        self.catalog.scroll = (list_top + 11.0 * step_y + card_h - (ime_y - 16.0))
+                        self.catalog.scroll = (list_top + 12.0 * step_y + card_h - (ime_y - 16.0))
                             .clamp(0.0, max_scroll);
                     }
                 }
@@ -4239,11 +4262,16 @@ impl Launcher {
                 };
                 let game_anim_off = c.disable_game_animations || touch_cfg.disable_game_animations;
 
-                let rows: [(&str, &str, SettingControl<'_>); 13] = [
+                let rows: [(&str, &str, SettingControl<'_>); 14] = [
                     (
                         "APPEARANCE, DPI SCALING & MOTION",
                         "Material 3 Expressive theme studio, adaptive phone DPI scaling & animation toggles",
                         SettingControl::SectionHeader(c.theme.preset.label(), Icon::Settings),
+                    ),
+                    (
+                        if vi { "Bố cục Horizon PC" } else { "Horizon PC layout" },
+                        if vi { "Thanh bên và trang chủ máy tính. Tắt để về giao diện cảm ứng." } else { "Desktop sidebar and home. Switch off to restore the touch layout." },
+                        SettingControl::Toggle(c.desktop_shell, Action::DesktopShell),
                     ),
                     (
                         "Theme",
@@ -5398,6 +5426,8 @@ impl Launcher {
                     "Balanced Default"
                 };
 
+                #[cfg(target_os = "ios")]
+                let (scale_label, target_label): (String, String);
                 let mut rows = vec![
                     (
                         "PERFORMANCE PROFILES & GPU PIPELINE",
@@ -5479,7 +5509,17 @@ impl Launcher {
                         (true, 0) => "Tất cả ›", (true, 1) => "Giảm ›", (true, _) => "Tối thiểu ›",
                         (false, 0) => "All ›", (false, 1) => "Reduced ›", (false, _) => "Minimal ›",
                     };
+                    scale_label = format!("{}% ›", opts.horizon.resolution_scale);
+                    target_label = if opts.horizon.dynamic_resolution {
+                        format!("{} FPS ›", opts.horizon.target_fps)
+                    } else if vi { "Tắt ›".into() } else { "Off ›".into() };
                     rows.extend([
+                        (if vi { "Tỷ lệ hình ảnh 3D" } else { "World resolution" },
+                         if vi { "65 / 75 / 85 / 100%. Giữ tầm nhìn và HUD. Đây là mức sàn khi bật tự động." } else { "65 / 75 / 85 / 100%. Dynamic mode uses this as its floor." },
+                         SettingControl::Button(&scale_label, Action::WorldScalePreset, false)),
+                        (if vi { "Độ phân giải tự động" } else { "Dynamic resolution" },
+                         if vi { "Cần tỷ lệ dưới 100% và đo được thời gian GPU. Không khóa FPS." } else { "Requires scale below 100% and GPU timing. Not an FPS cap." },
+                         SettingControl::Button(&target_label, Action::DynamicScaleTarget, false)),
                         (if vi { "Mật độ hạt" } else { "Particles" },
                          if vi { "Giảm hiệu ứng hạt khi có nhiều chuyển động" } else { "Reduce particle effects in busy scenes" },
                          SettingControl::Button(particles, Action::CycleParticleLevel, false)),
@@ -5798,6 +5838,26 @@ impl Launcher {
                         _ => "fast".into(),
                     };
                 });
+            }
+            Some(Action::DesktopShell) => {
+                self.catalog.config.desktop_shell ^= true;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.scroll = 0.;
+            }
+            Some(action @ (Action::WorldScalePreset | Action::DynamicScaleTarget)) => {
+                let home = self.catalog.config.game_home(&self.home);
+                let mut g = crate::ha_launcher::client::graphics::Graphics::load(&home);
+                if matches!(action, Action::WorldScalePreset) {
+                    g.resolution_scale = match g.resolution_scale { 65 => 75, 75 => 85, 85 => 100, _ => 65 };
+                } else if !g.dynamic_resolution {
+                    g.dynamic_resolution = true;
+                    g.target_fps = 60;
+                } else if g.target_fps < 120 {
+                    g.target_fps = if g.target_fps < 90 { 90 } else { 120 };
+                } else {
+                    g.dynamic_resolution = false;
+                }
+                g.save(&home);
             }
             Some(Action::ToggleVietnamese) => {
                 self.language_profile = None;
