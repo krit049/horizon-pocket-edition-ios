@@ -4,7 +4,7 @@
   Horizon Pocket Edition, "Starling iOS" under its icon (packaging/ios/project.yml's HorizonPE target,
   IOS-SYNC.md): an iOS port of Horizon (Minecraft: Java Edition in Rust) based on Starling, Horizon's Android
   port, drawn with Metal. Its executable, HorizonPE, is the cross-compiled `horizon-ios-game` binary; its
-  bundle identifier is dev.horizon.pocketedition. A separate app from Horizon's iOS app (dev.horizon.game): both
+  bundle identifier is starling.ios.vetcuongje. A separate app from Horizon's iOS app (dev.horizon.game): both
   install side by side, and the setup brings Horizon's worlds over.
 
   There is no principal class, no nib and no storyboard, on purpose: winit's iOS backend passes its own

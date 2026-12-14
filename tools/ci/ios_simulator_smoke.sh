@@ -33,7 +33,7 @@ if [ "${1:-}" = --boot ]; then
 fi
 app=$1
 catalog_mods=${2:-}
-bundle=dev.horizon.pocketedition
+bundle=starling.ios.vetcuongje
 # The launcher's Play is driven itself (see above).
 autoplay=1
 echo "Simulator: $device"

@@ -36,7 +36,7 @@ developed on `starling-ios` until it moved to `main`.
 - **Name:** the app is Horizon Pocket Edition. `APP_NAME` (render crate, "Horizon PE" on iOS, "Starling" elsewhere)
   is the name the game says; the setup's titles (`game/starling/setup/mod.rs`), the Files-app folder hints (`options_ui.rs`,
   `pack_screen.rs`) and the iOS-only text follow it, and on iOS the language files' "Starling" reads "Horizon PE"
-  (`Language::load`), the credits excepted. The app is `HorizonPE.app`, bundle identifier `dev.horizon.pocketedition`, with the
+  (`Language::load`), the credits excepted. The app is `HorizonPE.app`, bundle identifier `starling.ios.vetcuongje`, with the
   executable, Xcode project, target and scheme all `HorizonPE` (`packaging/ios/project.yml`). Builds before the
   rename were `Starling.app`, `dev.horizon.starling`: another app to iOS, whose worlds move over in Files.
 

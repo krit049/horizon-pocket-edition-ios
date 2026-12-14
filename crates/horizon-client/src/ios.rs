@@ -23,7 +23,7 @@ static PLAY: AtomicBool = AtomicBool::new(false);
 static FAILURE: Mutex<Option<String>> = Mutex::new(None);
 
 /// The Keychain service of the key [`seal`] seals with.
-const SECRETS: &str = "dev.horizon.pocketedition.secrets";
+const SECRETS: &str = "starling.ios.vetcuongje.secrets";
 const SEAL_KEY: &str = "seal-key";
 /// ChaCha20-Poly1305's nonce, before each sealed text.
 const NONCE: usize = 12;
