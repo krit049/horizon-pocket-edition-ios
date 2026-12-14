@@ -6,6 +6,9 @@ license.workspace = true
 rust-version.workspace = true
 description = "The client's world data, rendering and screens: chunks, meshing, light, streaming, the renderer, the HUD, menus and settings; no gameplay"
 
+[target.'cfg(target_os = "ios")'.dependencies]
+image = { version = "0.25", default-features = false, features = ["gif"] }
+
 [dependencies]
 horizon-guest-stack = { path = "../horizon-guest-stack" }
 # The settings stores of the crates above the engine (docs/layers.md, "Platform registries").

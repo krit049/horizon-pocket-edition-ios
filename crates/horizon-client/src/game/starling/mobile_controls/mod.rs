@@ -501,9 +501,7 @@ impl Game<'_> {
         }
         self.mobile.controls.settings = self.settings.touch.clone();
         self.mobile.controls.sync_drawer();
-        self.settings.touch.virtual_mouse_hidden = true;
-        self.mobile.controls.settings.virtual_mouse_hidden = true;
-        self.mobile.ui.menu_direct_pointer = true;
+        self.mobile.ui.menu_direct_pointer = self.settings.touch.virtual_mouse_hidden;
         self.mobile.ui.goy_in_game_mouse = false;
         self.mobile
             .ui
@@ -762,6 +760,7 @@ impl Game<'_> {
             &self.gui.atlas,
             (self.cursor.0 + x, self.cursor.1 + y),
             self.mobile.controls.settings.virtual_mouse_pointer_scale,
+            self.mobile.controls.settings.pointer_hotspot,
         );
     }
 
@@ -838,6 +837,7 @@ impl Game<'_> {
                 &self.gui.atlas,
                 (self.cursor.0 + x, self.cursor.1 + y),
                 tc.settings.virtual_mouse_pointer_scale,
+                tc.settings.pointer_hotspot,
             );
         }
     }
@@ -1480,6 +1480,7 @@ impl Game<'_> {
                 }
                 if self.pad_in_menu() {
                     self.mobile.controls.settings.virtual_mouse_hidden ^= true;
+                    self.settings.touch.virtual_mouse_hidden = self.mobile.controls.settings.virtual_mouse_hidden;
                     self.mobile.ui.menu_direct_pointer =
                         self.mobile.controls.settings.virtual_mouse_hidden;
                     self.settings.touch = self.mobile.controls.settings.clone();
@@ -1689,10 +1690,16 @@ impl Game<'_> {
                 };
                 let _ = self.android_custom_mouse(button, false);
             }
+            self.mobile.ui.saved_virtual_cursor = Some(self.cursor);
             self.mobile.ui.virtual_mouse = false;
             return;
         }
         self.mobile.ui.virtual_mouse = true;
+        if let Some(position) = self.mobile.ui.saved_virtual_cursor.take() {
+            self.cursor = position;
+        } else {
+            self.mobile.ui.cursor_initialized = false;
+        }
         self.mobile.ui.mouse_buttons_pos = self.mobile.controls.settings.mouse_buttons_pos;
         if let Some(b) = self.gui_batch() {
             self.mobile
@@ -1705,7 +1712,7 @@ impl Game<'_> {
     pub(super) fn android_sync_pointer(&mut self) {
         self.mobile.ui.pointer_off = !self.mobile.controls.settings.virtual_mouse_enabled;
         let in_menu = self.pad_in_menu();
-        if let Some(b) = self.gui_batch() {
+        if self.mobile.ui.virtual_mouse && let Some(b) = self.gui_batch() {
             self.mobile
                 .ui
                 .sync_viewport_cursor(&mut self.cursor, [b.width, b.height]);
@@ -2558,7 +2565,9 @@ impl Game<'_> {
     fn android_menu_touch_release(&mut self, phase: TouchPhase) {
         if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
             self.ui.options.release_touch_focus();
-            self.cursor = (-1., -1.);
+            if !self.mobile.ui.virtual_mouse {
+                self.cursor = (-1., -1.);
+            }
         }
     }
     pub(super) fn android_menu_touch(
@@ -2777,7 +2786,7 @@ impl Game<'_> {
             [self.cursor.0, self.cursor.1],
             [b.width, b.height],
             self.mobile.controls.settings.virtual_mouse_sensitivity,
-            !self.mobile.ui.mouse_held(),
+            !self.mobile.ui.mouse_held() && !self.mobile.controls.settings.pointer_pri_only,
         );
         self.cursor = (position[0], position[1]);
         self.handle_window_event(
@@ -2816,7 +2825,7 @@ impl Game<'_> {
         if !self.pad_in_menu() {
             return;
         }
-        let Some(right) = self.mobile.ui.relative_click(true) else {
+        let Some(right) = self.mobile.ui.relative_click(!self.mobile.controls.settings.pointer_pri_only) else {
             return;
         };
         let button = if right {

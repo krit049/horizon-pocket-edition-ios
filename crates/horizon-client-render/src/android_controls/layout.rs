@@ -556,6 +556,10 @@ pub struct Settings {
     /// Rendered size of the virtual mouse pointer, where 1.0 is the default height.
     #[serde(default = "default_pointer_scale")]
     pub virtual_mouse_pointer_scale: f32,
+    #[serde(default)]
+    pub pointer_pri_only: bool,
+    #[serde(default)]
+    pub pointer_hotspot: [u8; 2],
     pub crosshair_gestures: bool,
     pub attack_button_look: bool,
     /// Horizon PE: a held Attack button keeps hitting what the crosshair is on, each time the
@@ -842,6 +846,8 @@ impl Default for Settings {
             resolution_scale_percent: default_res_scale(),
             virtual_mouse_sensitivity: 1.4,
             virtual_mouse_pointer_scale: default_pointer_scale(),
+            pointer_pri_only: false,
+            pointer_hotspot: [0; 2],
             crosshair_gestures: false,
             attack_button_look: true,
             hold_attack: true,

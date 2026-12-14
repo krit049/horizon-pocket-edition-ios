@@ -376,6 +376,8 @@ pub(super) enum Action {
     ToggleGyro,
     GyroSensDelta(f32),
     ToggleVirtualMouseEnabled,
+    TogglePriOnly,
+    Hotspot(usize),
     #[cfg(target_os = "ios")]
     PickCursor,
     #[cfg(target_os = "ios")]
@@ -4910,7 +4912,8 @@ impl Launcher {
 
                 let speed = touch_cfg.virtual_mouse_sensitivity;
                 let speed_label = format!("{:.0}%", speed * 100.0);
-                const CONTROL_ROWS: usize = if cfg!(target_os = "ios") { 31 } else { 29 };
+                const CONTROL_ROWS: usize = if cfg!(target_os = "ios") { 34 } else { 32 };
+                let [hx, hy] = touch_cfg.pointer_hotspot.map(|v| format!("{}% ›", v.min(100)));
                 let rows: [(&str, &str, SettingControl<'_>); CONTROL_ROWS] = [
                     (
                         if vi { "TÙY CHỈNH CHUỘT" } else { "CUSTOM MOUSE" },
@@ -4919,20 +4922,20 @@ impl Launcher {
                     ),
                     #[cfg(target_os = "ios")]
                     (
-                        if vi { "Ảnh con trỏ PNG" } else { "Cursor PNG" },
+                        if vi { "Ảnh con trỏ PNG/GIF" } else { "Cursor PNG/GIF" },
                         match (CURSOR_RESULT.load(Ordering::Acquire), vi) {
                             (1, true) => "Đã lưu. Bật chuột ảo rồi nhấn Chơi.",
                             (1, false) => "Saved. Enable virtual mouse and press Play.",
-                            (2, true) => "Không thể nhập. Chọn PNG tối đa 512×512, 2 MB.",
-                            (2, false) => "Import failed. Choose a PNG up to 512×512, 2 MB.",
+                            (2, true) => "Không thể nhập. Chọn PNG/GIF tối đa 512×512, 2 MB.",
+                            (2, false) => "Import failed. Choose a PNG/GIF up to 512×512, 2 MB.",
                             (3, true) => "Đã khôi phục con trỏ mặc định.",
                             (3, false) => "Default cursor restored.",
                             (4, true) => "Không thể khôi phục con trỏ.",
                             (4, false) => "Could not reset cursor.",
-                            (_, true) => "PNG ≤ 512×512, 2 MB. Điểm nhấn ở góc trên trái.",
-                            (_, false) => "PNG up to 512×512, 2 MB. Top-left hotspot.",
+                            (_, true) => "PNG/GIF ≤ 512×512, 2 MB. GIF ≤ 48 khung, 1 triệu pixel tổng.",
+                            (_, false) => "PNG/GIF up to 512×512, 2 MB. GIF ≤ 48 frames, 1 MP total.",
                         },
-                        SettingControl::Button(if vi { "Chọn PNG" } else { "Pick PNG" }, Action::PickCursor, true),
+                        SettingControl::Button(if vi { "Chọn PNG/GIF" } else { "Pick PNG/GIF" }, Action::PickCursor, true),
                     ),
                     #[cfg(target_os = "ios")]
                     (
@@ -4940,6 +4943,15 @@ impl Launcher {
                         if vi { "Xóa ảnh con trỏ đã nhập" } else { "Remove the imported cursor" },
                         SettingControl::Button(if vi { "Khôi phục" } else { "Reset" }, Action::ResetCursor, false),
                     ),
+                    (
+                        if vi { "Chỉ nhấp bằng PRI" } else { "PRI only" },
+                        if vi { "Tắt để chạm bất kỳ đâu trong menu để nhấp" } else { "Off: tap anywhere in menus to click" },
+                        SettingControl::Toggle(touch_cfg.pointer_pri_only, Action::TogglePriOnly),
+                    ),
+                    ("Hotspot X", if vi { "Điểm nhấn từ trái sang phải" } else { "Click point from left" },
+                        SettingControl::Button(&hx, Action::Hotspot(0), false)),
+                    ("Hotspot Y", if vi { "Điểm nhấn từ trên xuống" } else { "Click point from top" },
+                        SettingControl::Button(&hy, Action::Hotspot(1), false)),
                     (
                         if vi { "Tốc độ chuột ảo" } else { "Virtual Mouse Speed" },
                         if vi { "Điều chỉnh tốc độ di chuyển con trỏ" } else { "Adjust pointer speed" },
@@ -6014,9 +6026,19 @@ impl Launcher {
                 let reset = crate::hud::custom_cursor::reset();
                 CURSOR_RESULT.store(if reset { 3 } else { 4 }, Ordering::Release);
             }
+            Some(Action::TogglePriOnly) => {
+                self.modify_touch_settings(|t| t.pointer_pri_only ^= true);
+            }
+            Some(Action::Hotspot(axis)) => {
+                self.modify_touch_settings(|t| {
+                    let v = &mut t.pointer_hotspot[axis];
+                    *v = if *v >= 100 { 0 } else { *v + 10 };
+                });
+            }
             Some(Action::ToggleVirtualMouseEnabled) => {
                 self.modify_touch_settings(|t| {
                     t.virtual_mouse_enabled = !t.virtual_mouse_enabled;
+                    t.virtual_mouse_hidden = !t.virtual_mouse_enabled;
                 });
             }
             Some(Action::PointerSizeDelta(delta)) => {

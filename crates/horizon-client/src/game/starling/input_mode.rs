@@ -127,6 +127,7 @@ impl Game<'_> {
             &self.gui.atlas,
             (self.cursor.0 + x, self.cursor.1 + y),
             1.0,
+            self.mobile.controls.settings.pointer_hotspot,
         );
     }
 

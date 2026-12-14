@@ -1333,6 +1333,10 @@ impl Game<'_> {
             .and_then(|w| w.current_monitor())
             .and_then(|m| m.refresh_rate_millihertz())
             .map_or(60.0, |mhz| f64::from(mhz) / 1000.0);
+        if self.settings.horizon.unlock_fps && limit >= 260 {
+            Self::prefer_display_rate(highest);
+            return true;
+        }
         let generated = self.settings.horizon.frame_generation
             != horizon_client::graphics::FrameGeneration::Off;
         let (counting, scene, pack) = self.cap_pacing_frame();

@@ -720,8 +720,10 @@ impl Game<'_> {
         let wanted: BTreeSet<String> = folder.keys().cloned().collect();
         // The folder's version of a mod is the one asked for: it is the newer.
         let mut build = built_catalog_mods();
-        build.retain(|id, _| !off.contains(id));
-        build.extend(folder);
+        // Disabled is a runtime preference, not an uninstall request.
+        for (id, version) in folder {
+            build.entry(id).or_insert(version);
+        }
         build.retain(|id, version| {
             if let Some(pin) = mod_builds::sdk_version(id) {
                 if version.as_str() != pin {
@@ -738,12 +740,9 @@ impl Game<'_> {
         (wanted, build, untaken)
     }
 
-    /// The release a build is made of: the newest of this edition the update check found, else
-    /// this app's own. A build with the mods is how an app that has some is updated.
+    /// Adding mods must not implicitly upgrade the edition or change the UI.
     fn build_tag(&self) -> Option<String> {
-        let version = self
-            .newer_release_version()
-            .or_else(|| crate::android::app_version().map(|(version, _)| version))?;
+        let (version, _) = crate::android::app_version()?;
         Some(mod_builds::tag(
             horizon_client::ios_releases::EDITION,
             &version,
@@ -756,7 +755,6 @@ impl Game<'_> {
         let built = built_mods();
         let catalog = built_catalog_mods();
         let (wanted, build, untaken) = self.wanted_mods();
-        let update = self.newer_release_version();
         let state = shared(&self.native_builds);
         let pending = state.pending.clone();
         if built.is_empty() && wanted.is_empty() && untaken.is_empty() && pending.is_none() {
@@ -866,7 +864,6 @@ impl Game<'_> {
             .filter(|id| !asked.contains(id.as_str()))
             .cloned()
             .collect();
-        let ids: Vec<String> = asked.iter().map(|id| (*id).to_owned()).collect();
         if !untaken.is_empty() {
             let one = untaken.len() == 1;
             title(&mut game, "Can't be built");
@@ -882,65 +879,24 @@ impl Game<'_> {
                 ),
             );
         }
-        let to_do = missing || !leftover.is_empty();
         if building {
             // Said above.
-        } else if to_do && build.is_empty() {
-            title(&mut game, "Nothing to build");
-            text(
-                &mut game,
-                format!(
-                    "Every added mod is off, so none of them runs. To take them out of the app, \
-                     install the normal {name} release."
-                ),
-            );
+        } else if !leftover.is_empty() {
+            warning(&mut game, format!("Cannot preserve these mods: {}", listed(&leftover)));
         } else if build.len() > mod_builds::MOST_MODS {
             title(&mut game, "Too many mods");
             warning(
                 &mut game,
                 format!(
-                    "A build takes at most {} mods, and {} are turned on. Turn some off.",
+                    "A build takes at most {} mods, but preserving the current selection requires {}.",
                     mod_builds::MOST_MODS,
                     build.len()
                 ),
             );
-        } else if to_do || (update.is_some() && !build.is_empty()) {
-            match (&update, missing) {
-                (Some(new), _) => {
-                    title(&mut game, "Update available");
-                    text(
-                        &mut game,
-                        format!(
-                            "{name} {new} is out. This app has mods built in, so it updates \
-                             with a build: {new} with {}.",
-                            listed(&ids)
-                        ),
-                    );
-                }
-                (None, true) => {
-                    title(&mut game, "Build needed");
-                    text(
-                        &mut game,
-                        format!("Not in this app yet: {}.", listed(&fresh)),
-                    );
-                    text(&mut game, mod_builds::build_note(!full.is_empty()));
-                }
-                (None, false) => {
-                    title(&mut game, "Build needed");
-                    let (verb, them) = if leftover.len() == 1 {
-                        ("is", "it")
-                    } else {
-                        ("are", "them")
-                    };
-                    text(
-                        &mut game,
-                        format!(
-                            "{} {verb} off but still in this app. Tap Build to take {them} out.",
-                            listed(&leftover)
-                        ),
-                    );
-                }
-            }
+        } else if missing {
+            title(&mut game, "Build needed");
+            text(&mut game, format!("Not in this app yet: {}.", listed(&fresh)));
+            text(&mut game, mod_builds::build_note(!full.is_empty()));
             // Before Build is tapped: which mod makes this build the long one.
             if !full.is_empty() {
                 let names: Vec<String> = full.iter().map(title_of).collect();
@@ -1074,6 +1030,11 @@ impl Game<'_> {
     /// to tell the player when it can't be asked.
     fn start_build(&mut self) -> Option<(String, bool)> {
         let (_, build, _) = self.wanted_mods();
+        for (id, version) in built_catalog_mods() {
+            if !build.contains(&mod_builds::named(&id, &version)) {
+                return Some((format!("Không thể giữ {id}@{version}. Đã dừng Build."), true));
+            }
+        }
         if build.is_empty() || build.len() > mod_builds::MOST_MODS {
             return None;
         }

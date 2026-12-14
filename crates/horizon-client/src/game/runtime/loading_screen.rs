@@ -1027,7 +1027,7 @@ impl Loading {
                     &loaded.pack,
                     &gui,
                     filtering,
-                    (self.settings.vsync, self.settings.horizon.present_mode),
+                    self.settings.horizon.presentation(self.settings.vsync),
                 )?;
                 renderer
             }

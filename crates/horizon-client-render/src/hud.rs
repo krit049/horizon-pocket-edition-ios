@@ -2067,9 +2067,9 @@ impl HudAtlas {
         let touch = builtin_touch_sprites(&images);
         images.extend(touch);
         #[cfg(target_os = "ios")]
-        if let Some(cursor) = custom_cursor::load() {
-            images.retain(|image| image.0 != custom_cursor::SPRITE);
-            images.push(cursor);
+        {
+            images.retain(|image| !image.0.starts_with(custom_cursor::SPRITE));
+            images.extend(custom_cursor::load());
         }
         images.extend(android_utility_sprites(&images));
         // The title screen's "JAVA EDITION" banner reads "RUST EDITION".

@@ -79,6 +79,7 @@ pub struct TouchUi {
     pub pointer_off: bool,
     /// Whether the virtual pointer has been spawned at the playable viewport center at least once.
     pub cursor_initialized: bool,
+    pub saved_virtual_cursor: Option<(f32, f32)>,
     /// Last observed playable viewport `(width, height)` in GUI coordinates for proportional resize handling.
     pub last_viewport: Option<(f32, f32)>,
     /// Manual in-game virtual pointer override when toggled via GoyControl's `mouse.virtual.toggle` button.
@@ -152,6 +153,7 @@ impl Default for TouchUi {
             menu_direct_pointer: true,
             pointer_off: false,
             cursor_initialized: false,
+            saved_virtual_cursor: None,
             last_viewport: None,
             goy_in_game_mouse: false,
             open_anim: Cell::new(0.0),
@@ -550,7 +552,7 @@ fn mouse_grip_touch_rect(w: f32, h: f32, pos: Option<[f32; 2]>) -> [f32; 4] {
 /// Faithful Windows 11-style standard arrow pointer (`aero_arrow`) with sub-pixel
 /// vector geometry, crisp dark outline, pure white body, subtle contact shadow,
 /// and exact tip hotspot at `(cursor.0, cursor.1)` clamped cleanly to the screen bounds.
-pub fn draw_pointer(batch: &mut HudBatch, atlas: &HudAtlas, cursor: (f32, f32), scale: f32) {
+pub fn draw_pointer(batch: &mut HudBatch, atlas: &HudAtlas, cursor: (f32, f32), scale: f32, _hotspot: [u8; 2]) {
     let scale = if scale.is_finite() {
         scale.clamp(0.5, 2.0)
     } else {
@@ -563,19 +565,15 @@ pub fn draw_pointer(batch: &mut HudBatch, atlas: &HudAtlas, cursor: (f32, f32), 
     let x = cursor.0.clamp(0.0, (sw - 3.0 * scale).max(0.0));
     let y = cursor.1.clamp(0.0, (sh - 3.0 * scale).max(0.0));
     #[cfg(target_os = "ios")]
-    if let Some(rect) = atlas.sprites.get(crate::hud::custom_cursor::SPRITE) {
+    if crate::hud::custom_cursor::current(|name| {
+        let Some(rect) = atlas.sprites.get(name) else { return false };
         let factor = h / rect.w.max(rect.h).max(1) as f32;
-        batch.sprite_scaled(
-            atlas,
-            crate::hud::custom_cursor::SPRITE,
-            x,
-            y,
-            rect.w as f32 * factor,
-            rect.h as f32 * factor,
-            u32::MAX,
-        );
-        return;
-    }
+        let (w, height) = (rect.w as f32 * factor, rect.h as f32 * factor);
+        let [hx, hy] = _hotspot.map(|v| f32::from(v.min(100)) / 100.0);
+        batch.sprite_scaled(atlas, name, cursor.0 - hx * w, cursor.1 - hy * height,
+                            w, height, u32::MAX);
+        true
+    }) { return; }
     let pt = |dx: f32, dy: f32| -> [f32; 2] {
         [(x + dx * s).clamp(0.0, sw), (y + dy * s).clamp(0.0, sh)]
     };

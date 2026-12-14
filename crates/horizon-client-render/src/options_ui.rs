@@ -5974,9 +5974,9 @@ impl OptionsUi {
                     s.mods.toggle(i);
                     events.push(Event::Changed);
                     events.push(Event::ModToggled(i));
-                    // Horizon PE: the list was made once with the mods' states, so it is made
-                    // again (the selection and the search start over) to show them as they are.
-                    self.mods_screen = None;
+                    if let Some(page) = &mut self.mods_screen {
+                        page.update_toggle(&s.mods, i);
+                    }
                 }
                 Do::BuildPage => {
                     // The Build page is made fresh from the installed mods on every draw.

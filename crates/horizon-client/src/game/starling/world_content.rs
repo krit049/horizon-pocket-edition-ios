@@ -86,7 +86,7 @@ fn ids(value: &serde_json::Value) -> BTreeSet<String> {
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|v| v.as_str().map(str::to_owned))
+        .filter_map(|v| v.as_str().filter(|id| !id.trim().is_empty()).map(str::to_owned))
         .collect()
 }
 
@@ -286,7 +286,14 @@ fn decide(
         return Entry::Missing(set.difference(installed).cloned().collect());
     }
     if next.is_some_and(|n| n.world == folder && n.content == set) {
-        Entry::Missing(set.difference(running).cloned().collect())
+        // Restart can leave extra content registered. Never report a missing
+        // mod unless one of the world's required IDs really is absent.
+        if set.is_subset(running) {
+            keep();
+            Entry::Open
+        } else {
+            Entry::Missing(set.difference(running).cloned().collect())
+        }
     } else {
         Entry::Restart(set)
     }
@@ -536,6 +543,10 @@ mod tests {
             decide("w", create.clone(), &none, None, Some(&next), || {}),
             Entry::Missing(create.clone())
         );
+        assert_eq!(
+            decide("w", create.clone(), &set(&["create", "extra"]), None, Some(&next), || {}),
+            Entry::Open
+        );
         // Another world after that start is a restart of its own.
         assert_eq!(
             decide("v", create.clone(), &none, None, Some(&next), || {}),
@@ -646,7 +657,7 @@ mod tests {
 
     #[test]
     fn ids_take_strings_only() {
-        let value = serde_json::json!(["create", 3, "farmersdelight"]);
+        let value = serde_json::json!(["create", 3, "", "  ", "farmersdelight"]);
         assert_eq!(ids(&value), set(&["create", "farmersdelight"]));
     }
 }
