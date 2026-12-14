@@ -19,6 +19,9 @@ thread_local! {
     static SLIDER_TRACK_TARGETS: std::cell::RefCell<Vec<([f32; 4], Action, f32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+#[cfg(target_os = "ios")]
+static CURSOR_RESULT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 /// Centralized dynamic theme accessors backed by `crate::ha_launcher::client::ui_theme::active_theme()`.
 #[inline]
 fn my3_bg() -> u32 {
@@ -373,6 +376,10 @@ pub(super) enum Action {
     ToggleGyro,
     GyroSensDelta(f32),
     ToggleVirtualMouseEnabled,
+    #[cfg(target_os = "ios")]
+    PickCursor,
+    #[cfg(target_os = "ios")]
+    ResetCursor,
     PointerSizeDelta(f32),
     CycleJoystickZone,
     ToggleTouchVibrate,
@@ -4903,11 +4910,35 @@ impl Launcher {
 
                 let speed = touch_cfg.virtual_mouse_sensitivity;
                 let speed_label = format!("{:.0}%", speed * 100.0);
-                let rows: [(&str, &str, SettingControl<'_>); 29] = [
+                const CONTROL_ROWS: usize = if cfg!(target_os = "ios") { 31 } else { 29 };
+                let rows: [(&str, &str, SettingControl<'_>); CONTROL_ROWS] = [
                     (
                         if vi { "TÙY CHỈNH CHUỘT" } else { "CUSTOM MOUSE" },
                         if vi { "Con trỏ trong menu" } else { "Menu pointer" },
                         SettingControl::SectionHeader(if vi { "CHUỘT" } else { "MOUSE" }, Icon::Gamepad),
+                    ),
+                    #[cfg(target_os = "ios")]
+                    (
+                        if vi { "Ảnh con trỏ PNG" } else { "Cursor PNG" },
+                        match (CURSOR_RESULT.load(Ordering::Acquire), vi) {
+                            (1, true) => "Đã lưu. Bật chuột ảo rồi nhấn Chơi.",
+                            (1, false) => "Saved. Enable virtual mouse and press Play.",
+                            (2, true) => "Không thể nhập. Chọn PNG tối đa 512×512, 2 MB.",
+                            (2, false) => "Import failed. Choose a PNG up to 512×512, 2 MB.",
+                            (3, true) => "Đã khôi phục con trỏ mặc định.",
+                            (3, false) => "Default cursor restored.",
+                            (4, true) => "Không thể khôi phục con trỏ.",
+                            (4, false) => "Could not reset cursor.",
+                            (_, true) => "PNG ≤ 512×512, 2 MB. Điểm nhấn ở góc trên trái.",
+                            (_, false) => "PNG up to 512×512, 2 MB. Top-left hotspot.",
+                        },
+                        SettingControl::Button(if vi { "Chọn PNG" } else { "Pick PNG" }, Action::PickCursor, true),
+                    ),
+                    #[cfg(target_os = "ios")]
+                    (
+                        if vi { "Con trỏ mặc định" } else { "Default cursor" },
+                        if vi { "Xóa ảnh con trỏ đã nhập" } else { "Remove the imported cursor" },
+                        SettingControl::Button(if vi { "Khôi phục" } else { "Reset" }, Action::ResetCursor, false),
                     ),
                     (
                         if vi { "Tốc độ chuột ảo" } else { "Virtual Mouse Speed" },
@@ -5962,6 +5993,26 @@ impl Launcher {
                 self.modify_touch_settings(|t| {
                     t.gyro_sensitivity = (t.gyro_sensitivity + delta).clamp(0.10, 3.0);
                 });
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::PickCursor) => {
+                CURSOR_RESULT.store(0, Ordering::Release);
+                if !horizon_gamecontroller::pick(
+                    horizon_gamecontroller::Pick::Files,
+                    Box::new(|paths| {
+                        if let Some(file) = paths.first() {
+                            let saved = crate::hud::custom_cursor::import(file).is_some();
+                            CURSOR_RESULT.store(if saved { 1 } else { 2 }, Ordering::Release);
+                        }
+                    }),
+                ) {
+                    CURSOR_RESULT.store(2, Ordering::Release);
+                }
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::ResetCursor) => {
+                let reset = crate::hud::custom_cursor::reset();
+                CURSOR_RESULT.store(if reset { 3 } else { 4 }, Ordering::Release);
             }
             Some(Action::ToggleVirtualMouseEnabled) => {
                 self.modify_touch_settings(|t| {

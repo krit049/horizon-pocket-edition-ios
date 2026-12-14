@@ -490,6 +490,9 @@ fn walk(source: &ResourceSource, directory: &str, out: &mut Vec<String>) {
 fn decode_resource(source: &ResourceSource, name: &str) -> Result<(u32, u32, Vec<u8>)> {
     decode_bytes(&source.read(name)?)
 }
+#[cfg(target_os = "ios")]
+pub mod custom_cursor;
+
 /// A packed atlas image: sprite name, size and RGBA pixels.
 type PackedImage = (String, u32, u32, Vec<u8>);
 /// A frame of an animated strip at `x, y`, nearest-resampled to the longer
@@ -2063,6 +2066,11 @@ impl HudAtlas {
         // The menus' atlas too: the touch layout editor works before a world.
         let touch = builtin_touch_sprites(&images);
         images.extend(touch);
+        #[cfg(target_os = "ios")]
+        if let Some(cursor) = custom_cursor::load() {
+            images.retain(|image| image.0 != custom_cursor::SPRITE);
+            images.push(cursor);
+        }
         images.extend(android_utility_sprites(&images));
         // The title screen's "JAVA EDITION" banner reads "RUST EDITION".
         if let Some(edition) = images

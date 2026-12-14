@@ -561,7 +561,7 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                         h(
                             H::UnlockFps,
                             None,
-                            "No FPS cap in game or menus; heat still slows it down.",
+                            "No game or menu FPS cap. Requests VSync off when supported.",
                         ),
                     ],
                 ),

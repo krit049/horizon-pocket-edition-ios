@@ -1098,7 +1098,7 @@ pub struct Graphics {
     /// or behind other windows, and half the worker threads. Off by default;
     /// it changes when frames are drawn, never what they show or the ticks.
     pub battery: bool,
-    /// Unlock FPS: no frame cap in game or menus (heat still slows it down).
+    /// Unlock FPS: no software frame cap in game or menus.
     /// Off by default.
     pub unlock_fps: bool,
     /// Performance mode (Performance graphics): Battery Saver, Balanced or Performance.

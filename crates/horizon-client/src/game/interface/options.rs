@@ -1274,7 +1274,7 @@ impl Game<'_> {
             has_screen: self.title.is_some() || self.screen != super::Screen::Playing,
             has_overlay: false,
         };
-        // Unlock FPS: no cap anywhere, menus included; heat still slows it down below.
+        // Unlock FPS: 260 is the unlimited sentinel, not a 260 FPS ceiling.
         let unlock = self.settings.horizon.unlock_fps;
         let limit = if unlock {
             260
@@ -1288,8 +1288,7 @@ impl Game<'_> {
                 .horizon
                 .battery_limit(limit, self.title.is_none(), self.focused)
         };
-        // A phone that runs hot draws fewer frames until it cools (`thermal_relief`): applied
-        // here, as Battery Mode's, so the option itself stays what the player chose.
+        // Thermal relief is disabled on PE. OS throttling is independent of this limiter.
         let limit = self.thermal.fps(limit);
         // Starling: a phone's menu over the world draws at most 60 frames a second
         // (`menu_frame_cap`). No `cfg` here: dynamic_fps_for_rust hooks this function, and

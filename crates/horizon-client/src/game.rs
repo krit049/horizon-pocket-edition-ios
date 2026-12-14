@@ -10865,10 +10865,13 @@ impl Game<'_> {
                         self.frames += 1;
                         self.fps_frames += 1;
                         horizon_client::crash::debug_crash_tick();
-                        if self.fps_at.elapsed() >= Duration::from_secs(1) {
-                            self.fps = self.fps_frames as f32 / self.fps_at.elapsed().as_secs_f32();
+                        // Count only rendered frames, using the same boundary for both samples.
+                        let sample_end = Instant::now();
+                        let sample = sample_end.duration_since(self.fps_at);
+                        if sample >= Duration::from_secs(1) {
+                            self.fps = self.fps_frames as f32 / sample.as_secs_f32();
                             self.fps_frames = 0;
-                            self.fps_at = Instant::now();
+                            self.fps_at = sample_end;
                         }
                         if self.options.frames.is_some_and(|f| self.frames >= f)
                             || self
