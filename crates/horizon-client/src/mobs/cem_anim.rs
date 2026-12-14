@@ -11,7 +11,7 @@
 
 #[path = "cem_anim_trace.rs"]
 mod trace;
-pub use trace::start as start_trace;
+pub use trace::{hand_pose as trace_hand_pose, start as start_trace};
 
 use super::{Mob, Part, anim::Poses, anim::State};
 use horizon_core::use_animation::UseAnimation;

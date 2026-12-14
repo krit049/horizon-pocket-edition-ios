@@ -9,6 +9,8 @@ use crate::ha_launcher::client::{
 mod display_settings;
 #[path = "desktop_home.rs"]
 mod desktop_home;
+#[path = "log_console.rs"]
+pub(super) mod log_console;
 use crate::ha_launcher::game::Renderer;
 use std::sync::atomic::Ordering;
 use winit::{
@@ -389,6 +391,8 @@ pub(super) enum Action {
     HandMotion,
     #[cfg(target_os = "ios")]
     CameraDamping,
+    LogTab(usize),
+    TraceAnimation,
     CloseDiagnosticsSummary,
     OpenReportsFolder,
     // Experimental settings actions
@@ -1370,7 +1374,7 @@ impl Launcher {
             .position(|p| *p == self.catalog.page)
             .unwrap_or(0);
         let target_nav_y = nav_start_y + selected_idx as f32 * nav_step;
-        let has_any_modal = self.catalog.project_modal.is_some()
+        let has_any_modal = self.diagnostics_modal_open || self.catalog.project_modal.is_some()
             || self.catalog.fm_modal.is_some()
             || self.chooser.is_some()
             || self.login.visible
@@ -2178,7 +2182,8 @@ impl Launcher {
             self.draw_fm_modal(&mut ui, w, h, ime_top_dp);
         }
         if self.diagnostics_modal_open {
-            self.draw_diagnostics_summary_modal(&mut ui, w, h);
+            if self.console.tab == 0 { self.draw_diagnostics_summary_modal(&mut ui, w, h); }
+            else { self.draw_console(&mut ui); }
         }
         if self.setup_destination_open {
             self.targets.clear();
@@ -3925,7 +3930,8 @@ impl Launcher {
 
         // Bottom Action Buttons: Close | Open Reports | Export ZIP
         let btn_y = my + mh - 46.0;
-        let bw3 = (gw - 16.0) / 3.0;
+        let bw3 = (gw - 24.0) / 4.0;
+        button(ui, &mut self.targets, [gx + (bw3 + 8.)*3.,btn_y,bw3,36.], "Console",Action::LogTab(1),true);
         button(
             ui,
             &mut self.targets,
@@ -5817,7 +5823,7 @@ impl Launcher {
         if crate::ha_launcher::documents::busy() {
             return Ok(());
         }
-        if self.catalog.busy()
+        if self.catalog.busy() && !self.diagnostics_modal_open
             && !matches!(
                 action,
                 Some(
@@ -6921,7 +6927,14 @@ impl Launcher {
                         self.catalog.status
                     );
                 }
+                self.console.select(if self.catalog.config.desktop_shell && self.catalog.page == Page::Play {1} else {0}, &self.catalog.config.game_home(&self.home));
                 self.diagnostics_modal_open = true;
+            }
+            Some(Action::LogTab(tab)) => {
+                self.console.select(tab, &self.catalog.config.game_home(&self.home));
+            }
+            Some(Action::TraceAnimation) => {
+                self.console.toggle(&self.catalog.config.game_home(&self.home))?;
             }
             Some(Action::CloseDiagnosticsSummary) => {
                 self.diagnostics_modal_open = false;
@@ -7644,7 +7657,7 @@ impl Launcher {
                 // A new touch grabs the list: any glide stops dead.
                 self.scroll_velocity = 0.0;
                 self.drag_scrolled = false;
-                let hit_slider = if self.chooser.is_some() { None } else { SLIDER_TRACK_TARGETS.with(|list| {
+                let hit_slider = if self.diagnostics_modal_open || self.chooser.is_some() { None } else { SLIDER_TRACK_TARGETS.with(|list| {
                     list.borrow()
                         .iter()
                         .rev()
@@ -7672,7 +7685,9 @@ impl Launcher {
                     if let Some(drag) = &mut self.drag {
                         let delta = drag.update(t.location.x, t.location.y, density_f64);
                         if drag.moved {
-                            if let Some(chooser) = &mut self.chooser {
+                            if self.diagnostics_modal_open {
+                                self.console.scroll(delta);
+                            } else if let Some(chooser) = &mut self.chooser {
                                 chooser.scroll = (chooser.scroll + delta).max(0.0);
                             } else if let Some(modal) = &mut self.catalog.project_modal {
                                 modal.scroll = (modal.scroll + delta).max(0.0);

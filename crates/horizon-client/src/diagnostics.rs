@@ -244,7 +244,7 @@ pub fn redact(text: &str) -> String {
     static PRIVATE: OnceLock<regex::Regex> = OnceLock::new();
     static ADDRESS: OnceLock<regex::Regex> = OnceLock::new();
     static DOMAIN: OnceLock<regex::Regex> = OnceLock::new();
-    let private = PRIVATE.get_or_init(|| regex::Regex::new(r"(?i)access.?token|refresh.?token|authorization|bearer |password|client.?secret|xbl3\.0|chat message|connecting to|joining server|player name|username").unwrap());
+    let private = PRIVATE.get_or_init(|| regex::Regex::new(r"(?i)api.?key|access.?token|refresh.?token|authorization|bearer |password|client.?secret|xbl3\.0|chat message|connecting to|joining server|player name|username").unwrap());
     let address = ADDRESS.get_or_init(|| regex::Regex::new(r#"(?i)https?://[^\s\"<>]+|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?::[0-9]+)?|/data/(?:user|user_de)/[^\s\"<>]+|/storage/emulated/[^\s\"<>]+|[a-z]:\\Users\\[^\\\s]+"#).unwrap());
     let domain = DOMAIN.get_or_init(|| {
         regex::Regex::new(r"(?i)\b(?:[a-z0-9_-]+\.)+[a-z]{2,}\b|\[[a-f0-9:]+\](?::[0-9]+)?")
@@ -332,6 +332,15 @@ pub(crate) fn export_from(home: &Path, player: &Path) -> Result<PathBuf, String>
                 }
             }
         }
+        let fa = player.join("logs/FA");
+        if fs::symlink_metadata(&fa).is_ok_and(|m| m.is_dir()) {
+            for name in ["animation.log", "previous.log"] {
+                let file = fa.join(name);
+                if fs::symlink_metadata(&file).is_ok_and(|m| m.is_file()) {
+                    files.push((file, format!("FA-{name}")));
+                }
+            }
+        }
         let launcher_logs = home.join("launcher/logs");
         for name in ["latest.log", "previous.log"] {
             let file = launcher_logs.join(name);
@@ -350,7 +359,7 @@ pub(crate) fn export_from(home: &Path, player: &Path) -> Result<PathBuf, String>
                 | "previous-run.log"
                 | "previous-error.txt"
                 | "launcher-latest.log"
-                | "launcher-previous.log" => 1,
+                | "FA-animation.log" | "launcher-previous.log" => 1,
                 n if n.starts_with("horizon-performance-") => 2,
                 _ => 3,
             };
@@ -510,6 +519,8 @@ mod tests {
             fs::create_dir_all(&logs).unwrap();
             fs::write(logs.join("latest.log"), text).unwrap();
         }
+        fs::create_dir_all(home.join("logs/FA")).unwrap();
+        fs::write(home.join("logs/FA/animation.log"), "hand=main").unwrap();
         fs::write(home.join("account.json"), b"secret-account").unwrap();
         fs::write(dir.join("account.json"), b"secret-account").unwrap();
         fs::write(
@@ -530,6 +541,7 @@ mod tests {
         assert!(zip.by_name("account.json").is_err());
         assert!(zip.by_name("exit-1.trace").is_err());
         for (name, expected) in [
+            ("FA-animation.log", "hand=main"),
             ("latest.log", "Game started"),
             ("launcher-latest.log", "Launcher opened"),
         ] {

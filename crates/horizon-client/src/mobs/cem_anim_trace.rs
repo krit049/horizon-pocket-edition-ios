@@ -7,7 +7,7 @@ const LIMIT: u64 = 2 * 1024 * 1024;
 
 pub fn start(home: &std::path::Path) {
     let dir = home.join("logs/FA");
-    if !dir.is_dir() || TRACE.get().is_some() { return; }
+    if !dir.is_dir() || dir.join(".disabled").exists() || TRACE.get().is_some() { return; }
     let (tx, rx) = sync_channel::<String>(128);
     let result = std::thread::Builder::new().name("FA trace".into()).spawn(move || {
         let path = dir.join("animation.log");
@@ -82,4 +82,21 @@ pub(super) fn sample(anim: &Animation, m: &Mob, s: &State, frame: &Frame) {
     if fly && glide { line.push_str(" WARN=flight_overlap"); }
     if frame.frame_time > 0.1 && !paused { line.push_str(" WARN=frame_gap"); }
     emit(line);
+}
+
+/// Sample final first-person poses even when no custom entity model is installed.
+pub fn hand_pose(off: bool, swing: f32, equip: f32, pose: [f32; 7], native: bool) {
+    if !enabled() { return; }
+    thread_local! {
+        static HANDS: Cell<[Option<Instant>; 2]> = const { Cell::new([None; 2]) };
+    }
+    let mut last = HANDS.get();
+    let slot = usize::from(off);
+    let now = Instant::now();
+    if last[slot].is_some_and(|t| now.duration_since(t).as_millis() < 100) { return; }
+    last[slot] = Some(now);
+    HANDS.set(last);
+    let side = if off { "off" } else { "main" };
+    let flag = if pose.iter().all(|v| v.is_finite()) { "" } else { " WARN=nonfinite" };
+    emit(format!("hand={side} swing={swing:.3} equip={equip:.3} native_pose={native} xyz_deg_scale={pose:.3?}{flag}"));
 }

@@ -71,6 +71,7 @@ pub(super) struct Launcher {
     wardrobe: wardrobe::Wardrobe,
     pub(super) launching: bool,
     pub(super) launch_pending_tick: bool,
+    console: pages::log_console::Console,
     pub(super) diagnostics_modal_open: bool,
     focus: Option<usize>,
     diagnostic_export: Option<mpsc::Receiver<std::result::Result<String, String>>>,
@@ -225,6 +226,7 @@ impl Launcher {
             login: login::Login::new(),
             launching: false,
             launch_pending_tick: false,
+            console: Default::default(),
             diagnostics_modal_open: false,
             focus: None,
             diagnostic_export: None,
@@ -625,7 +627,9 @@ impl ApplicationHandler for Launcher {
                     winit::event::MouseScrollDelta::LineDelta(_, y) => y * 42.0,
                     winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / self.ui_density(),
                 };
-                if let Some(chooser) = &mut self.chooser {
+                if self.diagnostics_modal_open {
+                    self.console.scroll(-y);
+                } else if let Some(chooser) = &mut self.chooser {
                     chooser.scroll = (chooser.scroll - y).max(0.0);
                 } else {
                     self.catalog.scroll = (self.catalog.scroll - y).max(0.0);
