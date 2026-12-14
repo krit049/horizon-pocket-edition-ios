@@ -35,6 +35,10 @@ pub struct FrameGraph {
     pub dynamic_scale: Option<u32>,
 }
 impl FrameGraph {
+    #[cfg(target_os = "ios")]
+    pub fn recent_ms(&self) -> impl Iterator<Item = f32> + '_ {
+        self.frames.iter().rev().take(64).map(|f| f.0)
+    }
     pub fn record(&mut self, frame_ms: f32, cpu_ms: f32, gpu_ms: Option<f32>) {
         let gpu = gpu_ms.unwrap_or_else(|| self.frames.back().map_or(0.0, |f| f.2));
         if self.frames.len() == HISTORY {

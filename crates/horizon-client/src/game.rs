@@ -10727,6 +10727,10 @@ impl Game<'_> {
                                 row["gpu_passes"] = r.diagnostic_pass_times();
                             }
                         }
+                        #[cfg(target_os = "ios")]
+                        if crate::ha_launcher::METAL_HUD.load(std::sync::atomic::Ordering::Relaxed) {
+                            self.stats_overlay.metal_gpu_samples(&r.gpu_times);
+                        }
                         r.gpu_times.clear();
                         self.platform_frame_hint(rendered, cpu);
                     }

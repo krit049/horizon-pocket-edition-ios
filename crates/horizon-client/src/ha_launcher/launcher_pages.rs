@@ -388,6 +388,8 @@ pub(super) enum Action {
     ToggleOpenDirectly,
     ToggleGameAnimations,
     #[cfg(target_os = "ios")]
+    MetalHud,
+    #[cfg(target_os = "ios")]
     HandMotion,
     #[cfg(target_os = "ios")]
     CameraDamping,
@@ -5644,6 +5646,7 @@ impl Launcher {
                     );
                     rows[7] = (if vi { "Tắt hoạt ảnh trong game" } else { "Disable In-Game Animations" }, if vi { "Ảnh tĩnh, tắt lắc camera và chuyển cảnh" } else { "Freeze textures and disable bobbing and transitions" }, SettingControl::Toggle(c.disable_game_animations, Action::ToggleGameAnimations));
                     rows.remove(8); // GPU profiling belongs in Diagnostics, not performance presets.
+                    rows.insert(5,("Starling Metal HUD", if vi { "FPS, Present, thời gian GPU, bộ nhớ Metal và nhiệt. Thay bảng FPS khi chơi." } else { "FPS, present rate, GPU time, Metal memory and thermal state. Replaces the regular overlay." }, SettingControl::Toggle(c.metal_hud, Action::MetalHud)));
                     rows.insert(5,(if vi { "Bố trí FPS & bộ đếm" } else { "FPS and counters" }, if vi { "Kéo từng ô, chỉnh màu và kích thước. Lưu để bật Full Stats." } else { "Drag, resize and recolor counters. Save to enable Full Stats." }, SettingControl::Button(if vi { "Chỉnh HUD ›" } else { "Edit HUD ›" }, Action::PocketUi(14), true)));
                     rows.push((if vi { "Chuyển động tay nâng cao" } else { "Expressive hands" },
                         if vi { "Thêm độ nghiêng khi vung tay và đổi vật phẩm. Ưu tiên tư thế của mod." }
@@ -6978,6 +6981,11 @@ impl Launcher {
                 let c = &mut self.catalog.config;
                 c.camera_damping = (c.camera_damping.min(3) + 1) % 4;
                 c.save(&self.home)?;
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::MetalHud) => {
+                self.catalog.config.metal_hud ^= true;
+                self.catalog.config.save(&self.home)?;
             }
             #[cfg(target_os = "ios")]
             Some(Action::HandMotion) => {

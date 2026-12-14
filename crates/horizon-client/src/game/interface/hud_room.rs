@@ -279,6 +279,13 @@ impl Game<'_> {
     }
 
     pub(super) fn draw_performance_overlays(&mut self, batch: &mut HudBatch) {
+        #[cfg(target_os = "ios")]
+        if crate::ha_launcher::METAL_HUD.load(std::sync::atomic::Ordering::Relaxed) {
+            let area = HudArea::begin(batch, self.hud_safe_insets(batch));
+            self.draw_metal_hud(batch);
+            area.finish(batch);
+            return;
+        }
         let hud = self.hud_safe_insets(batch);
         #[cfg(any(target_os = "android", target_os = "ios"))]
         if self.title.is_some() || self.screen != Screen::Playing {

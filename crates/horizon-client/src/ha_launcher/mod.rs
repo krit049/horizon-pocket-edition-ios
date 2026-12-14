@@ -410,6 +410,8 @@ pub fn clear_window() {
 #[cfg(target_os = "ios")]
 pub(crate) static CAMERA_DAMPING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 #[cfg(target_os = "ios")]
+pub(crate) static METAL_HUD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(target_os = "ios")]
 pub(crate) static HAND_MOTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 #[cfg(target_os = "ios")]
 pub(crate) static SHOW_AI: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -438,6 +440,7 @@ pub fn game_started(folder: &Path, home: &Path) {
     #[cfg(target_os = "ios")]
     {
         CAMERA_DAMPING.store(config.camera_damping.min(3), std::sync::atomic::Ordering::Relaxed);
+        METAL_HUD.store(config.metal_hud, std::sync::atomic::Ordering::Relaxed);
         HAND_MOTION.store(config.hand_motion, std::sync::atomic::Ordering::Relaxed);
         client::ui_theme::motion::set_game_animations_disabled(config.disable_game_animations);
         SHOW_AI.store(config.show_ai_button, std::sync::atomic::Ordering::Relaxed);

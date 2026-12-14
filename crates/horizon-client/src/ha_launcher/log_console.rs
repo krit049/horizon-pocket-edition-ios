@@ -16,11 +16,15 @@ pub(crate) struct Console {
 fn tail(path: &std::path::Path) -> std::io::Result<Vec<String>> {
     let mut file = std::fs::File::open(path)?;
     let start = file.metadata()?.len().saturating_sub(65536);
-    file.seek(SeekFrom::Start(start))?;
+    // Inspect the preceding byte so a line starting exactly at the boundary survives.
+    file.seek(SeekFrom::Start(start.saturating_sub(1)))?;
     let mut bytes = Vec::new();
-    file.take(65536).read_to_end(&mut bytes)?;
-    let text = String::from_utf8_lossy(&bytes);
-    let mut lines: Vec<_> = text.lines().skip(usize::from(start != 0)).rev().take(240)
+    file.take(65536 + u64::from(start != 0)).read_to_end(&mut bytes)?;
+    let complete = if start == 0 { &bytes[..] } else {
+        bytes.iter().position(|&b| b == b'\n').map_or(&[][..], |i| &bytes[i + 1..])
+    };
+    let text = String::from_utf8_lossy(complete);
+    let mut lines: Vec<_> = text.lines().rev().take(240)
         .map(|line| crate::ha_launcher::diagnostics::redact(line).chars().take(512).collect::<String>())
         .collect();
     lines.reverse();

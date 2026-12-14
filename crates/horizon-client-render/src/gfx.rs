@@ -13127,6 +13127,8 @@ impl Renderer {
                 startup_step(format_args!("presenting the first frame"));
             }
             self.queue.present(surface_frame);
+            #[cfg(target_os = "ios")]
+            SURFACE_PRESENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if self.hdr.is_some()
                 && let Some(marker) = self.hdr_marker.take()
             {
@@ -13224,6 +13226,8 @@ impl Renderer {
                 self.window.pre_present_notify();
             }
             self.queue.present(surface_frame);
+            #[cfg(target_os = "ios")]
+            SURFACE_PRESENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if reconfigure {
                 self.configure_surface();
             }
@@ -16423,3 +16427,7 @@ impl Drop for CancelOnDrop {
         self.0.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
+
+/// Surface submissions, not compositor callbacks. Offscreen frames don't count.
+#[cfg(target_os = "ios")]
+pub static SURFACE_PRESENTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

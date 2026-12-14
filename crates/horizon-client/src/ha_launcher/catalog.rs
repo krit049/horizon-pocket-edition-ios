@@ -139,6 +139,7 @@ pub struct Config {
     #[serde(default)]
     pub disable_game_animations: bool,
     pub hand_motion: bool,
+    pub metal_hud: bool,
     pub camera_damping: u8,
     pub simple_fps: bool,
     pub freeze_textures: bool,

@@ -1357,6 +1357,7 @@ pub mod pocket {
         fn hp_track(token: u64, gain: f32);
         fn hp_cursor(x: f32, y: f32, size: f32, hx: f32, hy: f32) -> i32;
         fn hp_process_time() -> f64;
+        fn hp_metrics(out: *mut u64);
         fn hp_cores() -> i32;
         fn hp_machine(out: *mut c_char, len: usize);
         fn hp_stats(data: *mut u8, poll: i32) -> i32;
@@ -1418,6 +1419,12 @@ pub mod pocket {
             };
             format!("iPhone {model} ({id})")
         })
+    }
+    pub fn metal_metrics() -> [u64; 5] {
+        let mut values = [u64::MAX; 5];
+        // SAFETY: hp_metrics writes at most five uint64_t values synchronously.
+        unsafe { hp_metrics(values.as_mut_ptr()) };
+        values
     }
     pub fn stats(data: &mut [u8; 50], poll: bool) -> bool {
         // SAFETY: hp_stats copies exactly 50 bytes synchronously on the main thread.

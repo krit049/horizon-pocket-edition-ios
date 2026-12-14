@@ -19,6 +19,8 @@ const GPU_MEMORY_EVERY: Duration = Duration::from_secs(1);
 #[derive(Default)]
 pub(super) struct Perf {
     system: Sampler,
+    #[cfg(target_os = "ios")]
+    metal: MetalPanel,
     panel: Vec<(String, u32)>,
     sampled: Option<(Instant, u8)>,
     #[cfg(target_os = "ios")]
@@ -154,5 +156,100 @@ impl Game<'_> {
             }
             _ => Ok(None),
         }
+    }
+}
+
+#[cfg(target_os = "ios")]
+#[derive(Default)]
+struct MetalPanel {
+    last: Option<(Instant, u64, f64)>,
+    rows: Vec<String>,
+    gpu_sum: f64,
+    gpu_count: u32,
+    budget: f32,
+}
+
+#[cfg(target_os = "ios")]
+impl Perf {
+    pub(super) fn metal_gpu_samples(&mut self, times: &[f32]) {
+        for &ms in times {
+            if ms.is_finite() && ms > 0. {
+                self.metal.gpu_sum += f64::from(ms);
+                self.metal.gpu_count += 1;
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "ios")]
+impl Game<'_> {
+    pub(super) fn draw_metal_hud(&mut self, batch: &mut HudBatch) {
+        use horizon_client::ui_theme::{Face, color::hex};
+        use horizon_gamecontroller::pocket;
+        let panel = &mut self.stats_overlay.metal;
+        let now = Instant::now();
+        if panel.last.is_none_or(|(at, ..)| now.duration_since(at) >= Duration::from_millis(500)) {
+            let [allocated, footprint, thermal, hz, power] = pocket::metal_metrics();
+            let (cpu, cores) = pocket::process_sample();
+            let count = horizon_client_render::gfx::SURFACE_PRESENTS.load(std::sync::atomic::Ordering::Relaxed);
+            let mut present = "--".to_owned();
+            let mut load = "--".to_owned();
+            if let Some((at, prev, before)) = panel.last.replace((now, count, cpu)) {
+                let dt = now.duration_since(at).as_secs_f64();
+                if dt <= 2. {
+                    present = format!("{:.0}/s", count.wrapping_sub(prev) as f64 / dt);
+                    if cores > 0 && before >= 0. && cpu >= before {
+                        load = format!("{:.0}%", (100. * (cpu-before) / dt / f64::from(cores)).min(100.));
+                    }
+                }
+            }
+            let gpu = if panel.gpu_count > 0 {
+                format!("{:.2}ms", panel.gpu_sum / f64::from(panel.gpu_count))
+            } else { "--".into() };
+            panel.gpu_count = 0;
+            panel.gpu_sum = 0.;
+            let mib = |n: u64| if n == u64::MAX { "--".into() } else { format!("{}", n >> 20) };
+            let heat = match thermal { 0 => "Nominal", 1 => "Fair", 2 => "Serious", 3 => "Critical", _ => "--" };
+            let display = if hz > 0 && hz <= 240 { format!("{hz}Hz max") } else { "--".into() };
+            panel.budget = if hz > 0 && hz <= 240 { 1000. / hz as f32 } else { 0. };
+            let rows = &mut panel.rows;
+            rows.clear();
+            if let Some(r) = &self.renderer {
+                rows.push(format!("{:?} · {} · {display}", r.info.backend, r.info.name));
+                let scale = self.frame_graph.dynamic_scale.unwrap_or(self.settings.horizon.resolution_scale);
+                rows.push(format!("{}×{} · 3D {scale}% · RD {}",r.config.width,r.config.height,self.streaming.radius));
+            }
+            if let Some(f) = self.frame_graph.summary() {
+                rows.push(format!("Engine {:.0} fps · Present {present}", f.fps));
+                rows.push(format!("1% low {:.0} · Frame {:.2}ms", f.low_1pct_fps,f.frame_ms));
+                rows.push(format!("CPU {:.2}ms · GPU {gpu}",f.cpu_ms));
+            }
+            rows.push(format!("App CPU {load} · RAM {} MiB",mib(footprint)));
+            rows.push(format!("Metal {} MiB · {} draws",mib(allocated), self.renderer.as_ref().map_or(0, |r| r.section_draw_calls)));
+            rows.push(format!("Thermal {heat}{}", if power == 1 { " · Low Power" } else { "" }));
+        }
+        let mut ui = Ui::new(&self.gui.atlas, batch, (-1.,-1.));
+        let w = (ui.w-16.).clamp(80.,238.);
+        let x = ui.w-w-8.;
+        let y = 28.;
+        let line = ((ui.h-y-48.) / panel.rows.len().max(1) as f32).clamp(9.,14.);
+        let graph = y+9.+line*panel.rows.len() as f32;
+        ui.rounded(x,y,w,graph-y+32.,9.,hex(0x080e18,222));
+        for (i,text) in panel.rows.iter().enumerate() {
+            let tint = if i==0 { 0x70dcff } else if text.contains("Critical") || text.contains("Serious") { 0xff9367 } else { 0xe6f0ff };
+            let size = line*0.78;
+            let label = ui.fit_text(Face::Mono,size,text,w-16.);
+            ui.text(Face::Mono,size,x+8.,y+5.+line*i as f32,hex(tint,255),&label);
+        }
+        let step = (w-16.)/64.;
+        let base = graph+24.;
+        let scale = 24. / (panel.budget*2.).max(33.34);
+        for (i,ms) in self.frame_graph.recent_ms().enumerate() {
+            let height = (ms*scale).clamp(1.,24.);
+            let tint = if panel.budget > 0. && ms > panel.budget*1.1 { 0xff9960 } else { 0x5cdeb8 };
+            ui.fill(x+w-8.-step*(i+1) as f32,base-height,step*0.85,height,hex(tint,220));
+        }
+        if panel.budget > 0. { ui.fill(x+8.,base-panel.budget*scale,w-16.,1.,hex(0xffffff,155)); }
+        ui.finish();
     }
 }

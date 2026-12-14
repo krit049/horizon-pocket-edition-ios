@@ -5,6 +5,23 @@
 #import <ImageIO/ImageIO.h>
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
+#import <Metal/Metal.h>
+#import <mach/mach.h>
+
+// Public APIs only; no private Metal HUD switch or GPU counter entitlement.
+void hp_metrics(uint64_t *out) {
+    static id<MTLDevice> device;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ device = MTLCreateSystemDefaultDevice(); });
+    if (device) out[0] = device.currentAllocatedSize;
+    task_vm_info_data_t vm = {0};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &count) == KERN_SUCCESS
+        && count >= TASK_VM_INFO_REV1_COUNT) out[1] = vm.phys_footprint;
+    out[2] = (uint64_t)NSProcessInfo.processInfo.thermalState;
+    if (NSThread.isMainThread) out[3] = (uint64_t)UIScreen.mainScreen.maximumFramesPerSecond;
+    out[4] = NSProcessInfo.processInfo.lowPowerModeEnabled ? 1 : 0;
+}
 
 static UIWindow *window(void) {
     for (UIScene *s in UIApplication.sharedApplication.connectedScenes)
