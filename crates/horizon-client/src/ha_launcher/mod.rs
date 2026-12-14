@@ -367,10 +367,22 @@ pub fn play(installed: bool) -> Result<(), String> {
 static LAUNCHER_NEXT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The title screen's and the pause menu's Launcher button, before the game quits.
+#[cfg(target_os = "ios")]
+pub static SAVE_TO_LAUNCHER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn back_to_launcher() {
     let _ = std::fs::write(horizon_client::logging::private_home().join(OPEN), b"");
     LAUNCHER_NEXT.store(true, std::sync::atomic::Ordering::Relaxed);
 }
+
+#[cfg(target_os = "ios")]
+pub fn consume_launcher(private: &Path) {
+    LAUNCHER_NEXT.store(false, std::sync::atomic::Ordering::Relaxed);
+    let _ = std::fs::remove_file(private.join(OPEN));
+}
+
+#[cfg(target_os = "ios")]
+pub static RETURNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Whether the game's end starts the launcher.
 pub fn launcher_next() -> bool {

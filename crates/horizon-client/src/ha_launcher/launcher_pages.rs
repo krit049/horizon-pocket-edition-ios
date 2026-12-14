@@ -175,7 +175,7 @@ impl AnimState {
             self.last_page = page;
             self.last_category = category;
             self.page_fade = 0.0;
-            self.page_slide = 18.0;
+            self.page_slide = if category == SettingsCategory::Overview { -14.0 } else { 18.0 };
         }
         if modal_changed && has_modal {
             self.modal_anim = 0.0;
@@ -189,10 +189,14 @@ impl AnimState {
             raw_dt
         };
 
-        let speed = (dt * 14.0).min(1.0);
+        #[cfg(target_os = "ios")]
+        let dt = dt * match horizon_gamecontroller::pocket::ui(2, None) {
+            1 => 1.7, 2 => 0.6, 3 => 1000.0, _ => 1.0,
+        };
+        let speed = 1.0 - (-17.0 * dt).exp();
         self.nav_pill_y += (target_nav_y - self.nav_pill_y) * (dt * 18.0).min(1.0);
         self.page_fade = (self.page_fade + dt * 7.5).min(1.0);
-        self.page_slide *= (1.0 - speed).max(0.0);
+        self.page_slide *= 1.0 - speed;
         let modal_target = if has_modal { 1.0 } else { 0.0 };
         self.modal_anim += (modal_target - self.modal_anim) * (dt * 14.0).min(1.0);
         self.theme_pulse = (self.theme_pulse + dt * 6.5).min(1.0);
@@ -378,8 +382,12 @@ pub(super) enum Action {
     ToggleVirtualMouseEnabled,
     TogglePriOnly,
     Hotspot(usize),
+    PointerPadding,
+    PointerSlop,
     #[cfg(target_os = "ios")]
     PickCursor,
+    #[cfg(target_os = "ios")]
+    PocketUi(i32),
     #[cfg(target_os = "ios")]
     ResetCursor,
     PointerSizeDelta(f32),
@@ -4912,7 +4920,9 @@ impl Launcher {
 
                 let speed = touch_cfg.virtual_mouse_sensitivity;
                 let speed_label = format!("{:.0}%", speed * 100.0);
-                const CONTROL_ROWS: usize = if cfg!(target_os = "ios") { 34 } else { 32 };
+                const CONTROL_ROWS: usize = if cfg!(target_os = "ios") { 39 } else { 34 };
+                let padding = format!("+{} ›", touch_cfg.pointer_padding);
+                let slop = format!("{} ›", 3 + touch_cfg.pointer_slop.min(9));
                 let [hx, hy] = touch_cfg.pointer_hotspot.map(|v| format!("{}% ›", v.min(100)));
                 let rows: [(&str, &str, SettingControl<'_>); CONTROL_ROWS] = [
                     (
@@ -4938,6 +4948,15 @@ impl Launcher {
                         SettingControl::Button(if vi { "Chọn PNG/GIF" } else { "Pick PNG/GIF" }, Action::PickCursor, true),
                     ),
                     #[cfg(target_os = "ios")]
+                    ("Thư viện con trỏ", "Xem trước và chọn lại PNG/GIF đã lưu",
+                        SettingControl::Button("Xem ›", Action::PocketUi(5), true)),
+                    #[cfg(target_os = "ios")]
+                    ("Âm thanh giao diện", "Chạm, vuốt, cuộn và nhấn giữ",
+                        SettingControl::Button(["Mộc", "Pha lê", "Trầm", "Chuông", "Mềm", "Tắt"][(horizon_gamecontroller::pocket::ui(1,None) as usize).min(5)], Action::PocketUi(3), false)),
+                    #[cfg(target_os = "ios")]
+                    ("Hiệu ứng chuyển trang", "Tốc độ đóng và mở giao diện",
+                        SettingControl::Button(["Vừa", "Nhanh", "Chậm", "Tắt"][(horizon_gamecontroller::pocket::ui(2,None) as usize).min(3)], Action::PocketUi(4), false)),
+                    #[cfg(target_os = "ios")]
                     (
                         if vi { "Con trỏ mặc định" } else { "Default cursor" },
                         if vi { "Xóa ảnh con trỏ đã nhập" } else { "Remove the imported cursor" },
@@ -4948,6 +4967,10 @@ impl Launcher {
                         if vi { "Tắt để chạm bất kỳ đâu trong menu để nhấp" } else { "Off: tap anywhere in menus to click" },
                         SettingControl::Toggle(touch_cfg.pointer_pri_only, Action::TogglePriOnly),
                     ),
+                    ("Hitbox PRI / RMB", "Mở rộng vùng nhận chạm hai bên và dưới nút chuột",
+                        SettingControl::Button(&padding, Action::PointerPadding, false)),
+                    ("Dung sai nhấp", "Khoảng rê nhẹ vẫn được tính là một lần nhấn",
+                        SettingControl::Button(&slop, Action::PointerSlop, false)),
                     ("Hotspot X", if vi { "Điểm nhấn từ trái sang phải" } else { "Click point from left" },
                         SettingControl::Button(&hx, Action::Hotspot(0), false)),
                     ("Hotspot Y", if vi { "Điểm nhấn từ trên xuống" } else { "Click point from top" },
@@ -6007,6 +6030,10 @@ impl Launcher {
                 });
             }
             #[cfg(target_os = "ios")]
+            Some(Action::PocketUi(action)) => {
+                horizon_gamecontroller::pocket::ui(action, Some(&crate::logging::private_home()));
+            }
+            #[cfg(target_os = "ios")]
             Some(Action::PickCursor) => {
                 CURSOR_RESULT.store(0, Ordering::Release);
                 if !horizon_gamecontroller::pick(
@@ -6014,6 +6041,7 @@ impl Launcher {
                     Box::new(|paths| {
                         if let Some(file) = paths.first() {
                             let saved = crate::hud::custom_cursor::import(file).is_some();
+                            if saved { horizon_gamecontroller::pocket::ui(6, None); }
                             CURSOR_RESULT.store(if saved { 1 } else { 2 }, Ordering::Release);
                         }
                     }),
@@ -6024,15 +6052,22 @@ impl Launcher {
             #[cfg(target_os = "ios")]
             Some(Action::ResetCursor) => {
                 let reset = crate::hud::custom_cursor::reset();
+                horizon_gamecontroller::pocket::ui(6,None);
                 CURSOR_RESULT.store(if reset { 3 } else { 4 }, Ordering::Release);
             }
             Some(Action::TogglePriOnly) => {
                 self.modify_touch_settings(|t| t.pointer_pri_only ^= true);
             }
+            Some(Action::PointerPadding) => {
+                self.modify_touch_settings(|t| t.pointer_padding = (t.pointer_padding.min(12) + 2) % 14);
+            }
+            Some(Action::PointerSlop) => {
+                self.modify_touch_settings(|t| t.pointer_slop = (t.pointer_slop.min(9) + 1) % 10);
+            }
             Some(Action::Hotspot(axis)) => {
                 self.modify_touch_settings(|t| {
                     let v = &mut t.pointer_hotspot[axis];
-                    *v = if *v >= 100 { 0 } else { *v + 10 };
+                    *v = if *v >= 100 { 0 } else { (*v + 5).min(100) };
                 });
             }
             Some(Action::ToggleVirtualMouseEnabled) => {

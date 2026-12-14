@@ -559,6 +559,10 @@ pub struct Settings {
     #[serde(default)]
     pub pointer_pri_only: bool,
     #[serde(default)]
+    pub pointer_padding: u8,
+    #[serde(default)]
+    pub pointer_slop: u8,
+    #[serde(default)]
     pub pointer_hotspot: [u8; 2],
     pub crosshair_gestures: bool,
     pub attack_button_look: bool,
@@ -847,6 +851,8 @@ impl Default for Settings {
             virtual_mouse_sensitivity: 1.4,
             virtual_mouse_pointer_scale: default_pointer_scale(),
             pointer_pri_only: false,
+            pointer_padding: 0,
+            pointer_slop: 0,
             pointer_hotspot: [0; 2],
             crosshair_gestures: false,
             attack_button_look: true,

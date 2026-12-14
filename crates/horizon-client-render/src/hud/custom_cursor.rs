@@ -83,12 +83,32 @@ pub fn import(source: &Path) -> Option<()> {
     let data = read(source)?;
     frames(&data)?;
     let target = path();
+    let folder = target.parent()?.join("cursors");
+    fs::create_dir_all(&folder).ok()?;
+    // Keep the previous cursor too, including PNGs from before the library existed.
+    if let Some(old) = read(&target) {
+        archive(&folder, &old)?;
+    }
+    archive(&folder, &data)?;
     let tmp = target.with_extension("png.tmp");
     fs::write(&tmp, data).ok()?;
     fs::rename(tmp, target).ok()
 }
 
+fn archive(dir: &Path, bytes: &[u8]) -> Option<()> {
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        if read(&entry.path()).as_deref() == Some(bytes) { return Some(()); }
+    }
+    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
+    let file = dir.join(format!("{time}.cursor"));
+    fs::write(&file, bytes).ok()
+}
+
 pub fn reset() -> bool {
+    if let Some(old) = read(&path()) {
+        let folder = crate::logging::private_home().join("cursors");
+        if fs::create_dir_all(&folder).is_err() || archive(&folder, &old).is_none() { return false; }
+    }
     match fs::remove_file(path()) {
         Ok(()) => true,
         Err(e) => e.kind() == std::io::ErrorKind::NotFound,

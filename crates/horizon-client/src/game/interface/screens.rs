@@ -528,9 +528,11 @@ impl Game<'_> {
             // The world saves and the game ends as Quit does; the app starts again in the
             // launcher (android::finish_and_exit).
             31 => {
-                #[cfg(any(target_os = "android", target_os = "ios"))]
+                #[cfg(target_os = "android")]
                 crate::ha_launcher::back_to_launcher();
-                self.begin_closing_save(true)?;
+                self.begin_closing_save(!cfg!(target_os = "ios"))?;
+                #[cfg(target_os = "ios")]
+                crate::ha_launcher::SAVE_TO_LAUNCHER.store(true, std::sync::atomic::Ordering::Release);
             }
             id @ ADDED_PAGES.. => {
                 let page = usize::from(id - ADDED_PAGES);

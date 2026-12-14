@@ -335,6 +335,10 @@ impl Game<'_> {
                 }
             }
             other => {
+                #[cfg(target_os = "ios")]
+                if other.is_err() {
+                    crate::ha_launcher::SAVE_TO_LAUNCHER.store(false, std::sync::atomic::Ordering::Release);
+                }
                 if let Err(error) = &other
                     && let Some(reply) = save.reply.take()
                 {

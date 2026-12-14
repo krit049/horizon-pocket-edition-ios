@@ -79,6 +79,8 @@ pub struct TouchUi {
     pub pointer_off: bool,
     /// Whether the virtual pointer has been spawned at the playable viewport center at least once.
     pub cursor_initialized: bool,
+    pointer_padding: f32,
+    pointer_slop: f32,
     pub saved_virtual_cursor: Option<(f32, f32)>,
     /// Last observed playable viewport `(width, height)` in GUI coordinates for proportional resize handling.
     pub last_viewport: Option<(f32, f32)>,
@@ -153,6 +155,8 @@ impl Default for TouchUi {
             menu_direct_pointer: true,
             pointer_off: false,
             cursor_initialized: false,
+            pointer_padding: 0.,
+            pointer_slop: 3.,
             saved_virtual_cursor: None,
             last_viewport: None,
             goy_in_game_mouse: false,
@@ -719,6 +723,8 @@ impl TouchUi {
         _touch_active: bool,
         _captured: bool,
     ) -> bool {
+        self.pointer_padding = f32::from(controls.settings.pointer_padding.min(12));
+        self.pointer_slop = 3. + f32::from(controls.settings.pointer_slop.min(9));
         self.pointer_off = !controls.settings.virtual_mouse_enabled;
         self.virtual_mouse_available = controls.settings.virtual_mouse_enabled;
         self.keyboard_button = controls.settings.keyboard_button;
@@ -1030,7 +1036,7 @@ impl TouchUi {
         if (touch.cursor[0] - cursor[0]).abs() > 1.0 || (touch.cursor[1] - cursor[1]).abs() > 1.0 {
             touch.cursor = cursor;
         }
-        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 3.0;
+        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > self.pointer_slop;
         let position = [0, 1].map(|i| {
             let max_bound = (size[i] - 1.0).max(0.0);
             (touch.cursor[i] + (point[i] - touch.last[i]) * sens).clamp(0.0, max_bound)
@@ -1172,7 +1178,9 @@ impl TouchUi {
                     return Some(Action::MouseGrip);
                 }
                 for ([x, y, width, height], right) in mouse_button_touch_rects(w, h, pos) {
-                    if (x..=x + width).contains(&p[0]) && (y..=y + height).contains(&p[1]) {
+                    let pad = self.pointer_padding;
+                    let bottom = y + height + if right { pad } else { 0. };
+                    if (x-pad..=x+width+pad).contains(&p[0]) && (y..=bottom).contains(&p[1]) {
                         return Some(Action::MouseButton(right));
                     }
                 }
@@ -9297,6 +9305,19 @@ mod tests {
         assert!(ui.direct_pointer(1, [280., 180.], TouchPhase::Ended, false));
         assert!(!ui.direct_pointer(1, [280., 180.], TouchPhase::Moved, false));
     }
+    #[test]
+    fn pointer_slop_keeps_small_jitter_but_respects_pri_only() {
+        let mut ui = TouchUi::default();
+        ui.pointer_slop = 8.;
+        for clicks in [true, false] {
+            let p = [100., 100.];
+            let size = [400., 240.];
+            ui.relative_touch(1, p, TouchPhase::Started, p, size, 1., clicks);
+            ui.relative_touch(1, [105., 100.], TouchPhase::Ended, p, size, 1., clicks);
+            assert_eq!(ui.relative_click(true), clicks.then_some(false));
+        }
+    }
+
     #[test]
     fn virtual_mouse_moves_relatively_and_dragging_never_clicks() {
         let mut ui = TouchUi::default();

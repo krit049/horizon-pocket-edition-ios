@@ -174,6 +174,7 @@ pub fn main() {
         folder,
         private,
         handler: None,
+        parked: None,
         phase,
         started: false,
         closing: false,
@@ -200,6 +201,7 @@ struct App {
     private: PathBuf,
     /// The launcher or game the start made, while it runs.
     handler: Option<Box<dyn ApplicationHandler>>,
+    parked: Option<Box<dyn ApplicationHandler>>,
     phase: Phase,
     /// The first start happened (at the first `resumed`).
     started: bool,
@@ -216,7 +218,9 @@ impl App {
     fn start_launcher(&mut self, event_loop: &ActiveEventLoop) {
         let (folder, private) = (self.folder.clone(), self.private.clone());
         // The launcher's log is its own, so the game's last one stays for the diagnostics.
-        horizon_client::logging::init(&private.join("launcher"), "Launcher");
+        if self.parked.is_none() {
+            horizon_client::logging::init(&private.join("launcher"), "Launcher");
+        }
         log::info!(
             "Horizon: iOS, launcher over game folder {}, private files {}",
             folder.display(),
@@ -234,6 +238,7 @@ impl App {
             launcher.resumed(event_loop);
         });
         self.handler = Some(launcher);
+        horizon_gamecontroller::pocket::ui(9, Some(&self.private));
     }
 
     /// Starling's start, as the desktop binary's `main` makes it, up to the game it hands over.
@@ -311,10 +316,23 @@ impl App {
         self.handler = Some(game);
     }
 
+    fn resume_parked(&mut self, event_loop: &ActiveEventLoop) {
+        horizon_client::ha_launcher::clear_window();
+        horizon_client::ha_launcher::acknowledge_play(&self.private);
+        // Do not start the performance recorder or register engine hooks twice.
+        horizon_client::ha_launcher::RETURNED.store(true, std::sync::atomic::Ordering::Release);
+        self.phase = Phase::Game;
+        self.handler = self.parked.take();
+        horizon_gamecontroller::pocket::ui(8, Some(&self.private));
+        if let Some(game) = self.handler.as_mut() {
+            on_game_stack(|| game.resumed(event_loop));
+        }
+    }
+
     /// After each callback: a launcher or game that asked to end (Quit, the exit question),
     /// to start again, or to hand over (Play, the Launcher button) ends here, saving what
     /// it holds, as the desktop's does when its loop returns. Play starts the game in this
-    /// process; going back and restarts still take a new one (a notice to open the app again).
+    /// process; returning to the same instance resumes the parked game.
     fn after_callback(&mut self, event_loop: &ActiveEventLoop) {
         // The Simulator's smoke check drives Play itself (nothing taps there): once the
         // launcher drew, press it, and the game's start is read too.
@@ -332,7 +350,26 @@ impl App {
         let play = horizon_client::ios::take_play_request();
         let to_launcher = matches!(self.phase, Phase::Game)
             && horizon_client::ha_launcher::launcher_next();
-        if !exit && !restart && !play && !to_launcher {
+        if to_launcher {
+            // Keep process-global hooks and the renderer alive. Only the title
+            // may hand over; an open world first completes its normal save.
+            horizon_client::ha_launcher::consume_launcher(&self.private);
+            horizon_gamecontroller::pocket::ui(7, Some(&self.private));
+            self.parked = self.handler.take();
+            if let Some(game) = self.parked.as_mut() {
+                on_game_stack(|| game.suspended(event_loop));
+            }
+            self.phase = Phase::Launcher;
+            self.start_launcher(event_loop);
+            if self.handler.is_none() || winit::platform::ios::take_exit_request() {
+                if let Some(mut launcher) = self.handler.take() {
+                    on_game_stack(|| launcher.exiting(event_loop));
+                }
+                self.resume_parked(event_loop);
+            }
+            return;
+        }
+        if !exit && !restart && !play {
             return;
         }
         if let Some(mut handler) = self.handler.take() {
@@ -351,26 +388,7 @@ impl App {
                 horizon_client::diagnostics::finish();
             }
         }
-        if to_launcher {
-            // The Launcher button (the pause menu): the world is saved first, and the next
-            // start is the launcher's.
-            log::info!("Horizon: the game ended into the launcher: asking to reopen the app");
-            log::logger().flush();
-            let shown = horizon_gamecontroller::notice(
-                &horizon_client::lang::get_or("pocket.launcher.title", "Opening the launcher"),
-                &horizon_client::lang::get_or(
-                    "pocket.launcher.message",
-                    "Your game is saved. %s has to start again for the launcher, and iOS lets no \
-                     app open itself: tap OK, then open %s again.",
-                )
-                .replace("%s", name),
-                &horizon_client::lang::get_or("gui.ok", "OK"),
-            );
-            if !shown {
-                std::process::exit(0);
-            }
-            self.closing = true;
-        } else if play {
+        if play {
             // Play in the launcher: the launcher is done (dropped above), and the game starts
             // now, in this process and on this loop. None of the game's once-a-process start
             // ran yet (that is start_game's), so unlike a restart this needs no new process.
@@ -386,6 +404,15 @@ impl App {
                     return;
                 }
             };
+            if self.parked.is_some() {
+                if instance != self.home {
+                    // Never repoint a running engine's workers at another save directory.
+                    self.play_reopen();
+                    return;
+                }
+                self.resume_parked(event_loop);
+                return;
+            }
             self.home = instance;
             // As the start did for a game start: the game's folder is the current one, and the
             // game reads it from the environment. Standard error stays the launcher's
@@ -535,6 +562,7 @@ impl App {
     fn resumed_inner(&mut self, event_loop: &ActiveEventLoop) {
         if !self.started {
             self.started = true;
+            horizon_gamecontroller::pocket::ui(9, Some(&self.private));
             // A 120 Hz screen runs an app at 60 unless the app asks for more.
             if let Some(rate) = horizon_gamecontroller::request_high_frame_rate() {
                 log::info!("Horizon: asked iOS for {rate} frames a second");
@@ -597,6 +625,9 @@ impl App {
 
     fn exiting_inner(&mut self, event_loop: &ActiveEventLoop) {
         crate::ai_control::on_app_exit();
+        if let Some(mut game) = self.parked.take() {
+            on_game_stack(|| game.exiting(event_loop));
+        }
         if let Some(mut game) = self.handler.take() {
             on_game_stack(|| game.exiting(event_loop));
         }
@@ -605,6 +636,9 @@ impl App {
     fn memory_warning_inner(&mut self, event_loop: &ActiveEventLoop) {
         log::warn!("Horizon: iOS is short of memory: freeing what the game does not use");
         horizon_threads::release_free_memory();
+        if let Some(game) = self.parked.as_mut() {
+            on_game_stack(|| game.memory_warning(event_loop));
+        }
         self.with_handler(event_loop, |game| game.memory_warning(event_loop));
     }
 }

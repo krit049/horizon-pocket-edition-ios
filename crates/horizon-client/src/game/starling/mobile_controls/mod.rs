@@ -518,6 +518,28 @@ impl Game<'_> {
     }
     pub(in crate::game) fn mobile_frame(&mut self, events: &dyn super::event_loop::EventLoopCtl) {
         self.mobile_init();
+        #[cfg(target_os = "ios")]
+        {
+            use std::sync::atomic::Ordering;
+            if self.title.is_some() && self.pending_save.is_none()
+                && crate::ha_launcher::SAVE_TO_LAUNCHER.swap(false, Ordering::AcqRel) {
+                crate::ha_launcher::back_to_launcher();
+            }
+            if crate::ha_launcher::RETURNED.swap(false, Ordering::AcqRel) {
+                let path = Self::game_dir().join("horizon-touch.json");
+                self.settings.touch = horizon_client::android_controls::Settings::load_from(&path);
+                self.mobile.controls.settings = self.settings.touch.clone();
+                self.mobile.ui.menu_direct_pointer = self.settings.touch.virtual_mouse_hidden;
+                self.mobile.controls.sync_drawer();
+                self.settings.horizon = horizon_client::graphics::Graphics::load(&Self::game_dir());
+                self.apply_ui_settings();
+            }
+            let menu = self.pad_in_menu();
+            horizon_gamecontroller::pocket::ui(if menu {9} else {10}, None);
+            if !self.mobile.ui.virtual_mouse || self.ui.hide_gui || !self.has_touch() {
+                horizon_gamecontroller::pocket::cursor(0.,0.,0.,[0;2]);
+            }
+        }
         self.mobile.ui.hub_visible = self.mobile.controls.settings.show_control_hub;
         self.mobile.ui.pause_in_background = self.settings.file.bool("pauseOnLostFocus");
         self.mobile.ui.utility_offset_y = if self.screen == Screen::Playing
@@ -754,6 +776,7 @@ impl Game<'_> {
         {
             return;
         }
+        if self.native_pointer(b) { return; }
         let [x, y] = self.interface_origin();
         horizon_client::android_control_ui::draw_pointer(
             b,
@@ -762,6 +785,15 @@ impl Game<'_> {
             self.mobile.controls.settings.virtual_mouse_pointer_scale,
             self.mobile.controls.settings.pointer_hotspot,
         );
+    }
+
+    #[cfg(target_os = "ios")]
+    fn native_pointer(&self, b: &HudBatch) -> bool {
+        let [x, y] = self.interface_origin();
+        let cfg = &self.mobile.controls.settings;
+        let size = (b.height * 0.052).clamp(12., 15.5) * cfg.virtual_mouse_pointer_scale;
+        horizon_gamecontroller::pocket::cursor((self.cursor.0+x)/b.width.max(1.),
+            (self.cursor.1+y)/b.height.max(1.), size/b.height.max(1.), cfg.pointer_hotspot)
     }
 
     pub(in crate::game) fn mobile_draw(&self, b: &mut HudBatch) {
@@ -832,6 +864,8 @@ impl Game<'_> {
         self.mobile.ui.draw_keyboard(b, &self.gui.atlas);
         if self.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
+            #[cfg(target_os = "ios")]
+            if self.native_pointer(b) { return; }
             ui::draw_pointer(
                 b,
                 &self.gui.atlas,
@@ -2266,12 +2300,16 @@ impl Game<'_> {
                 // As the pause menu's Launcher row: a world saves and the game ends as Quit does,
                 // and the app starts again in the launcher (ha_launcher).
                 InGameMenuAction::OpenLauncher => {
-                    #[cfg(any(target_os = "android", target_os = "ios"))]
+                    #[cfg(target_os = "android")]
                     crate::ha_launcher::back_to_launcher();
                     if self.title.is_some() || self.player.is_none() {
+                        #[cfg(target_os = "ios")]
+                        crate::ha_launcher::back_to_launcher();
                         events.exit();
                     } else {
-                        self.begin_closing_save(true)?;
+                        self.begin_closing_save(!cfg!(target_os = "ios"))?;
+                        #[cfg(target_os = "ios")]
+                        crate::ha_launcher::SAVE_TO_LAUNCHER.store(true, std::sync::atomic::Ordering::Release);
                     }
                 }
                 InGameMenuAction::OpenLogs => {
@@ -2789,6 +2827,9 @@ impl Game<'_> {
             !self.mobile.ui.mouse_held() && !self.mobile.controls.settings.pointer_pri_only,
         );
         self.cursor = (position[0], position[1]);
+        // Submit on the touch callback, not just when the next world frame is drawn.
+        #[cfg(target_os = "ios")]
+        if !self.ui.hide_gui { self.native_pointer(&b); }
         self.handle_window_event(
             events,
             id,

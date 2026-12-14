@@ -1220,6 +1220,10 @@ impl ApplicationHandler for App {
             }
         }
     }
+    #[cfg(target_os = "ios")]
+    fn memory_warning(&mut self, event_loop: &ActiveEventLoop) {
+        if let App::Ready(game) = self { game.memory_warning(event_loop); }
+    }
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         match self {
             App::Loading(loading) => loading.suspended(),

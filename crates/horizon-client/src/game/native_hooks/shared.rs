@@ -100,6 +100,10 @@ impl Game<'_> {
         if self.screen == Screen::Options {
             self.ui.options.discard_draw();
         }
+        #[cfg(target_os = "ios")]
+        if self.window.is_some() {
+            horizon_gamecontroller::pocket::ui(if screen == Screen::Playing {12} else {11}, None);
+        }
         self.apply_screen_with_mod_book(screen, owner);
     }
     /// Whether a change of screen asks the screen hooks: a mod listens to

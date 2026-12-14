@@ -615,6 +615,8 @@ pub fn fit_hotbar(room: &HotbarRoom) -> HotbarFit {
 pub struct Own {
     pointer_hotspot: [u8; 2],
     pointer_pri_only: bool,
+    pointer_padding: u8,
+    pointer_slop: u8,
     virtual_mouse_hidden: bool,
     mouse_buttons_pos: Option<[f32; 2]>,
     hotbar_mm: f32,
@@ -633,6 +635,8 @@ impl super::layout::Settings {
         Own {
             pointer_hotspot: self.pointer_hotspot,
             pointer_pri_only: self.pointer_pri_only,
+            pointer_padding: self.pointer_padding,
+            pointer_slop: self.pointer_slop,
             virtual_mouse_hidden: self.virtual_mouse_hidden,
             mouse_buttons_pos: self.mouse_buttons_pos,
             hotbar_mm: self.hotbar_mm,
@@ -650,6 +654,8 @@ impl super::layout::Settings {
     pub fn keep_own(&mut self, own: Own) {
         self.pointer_hotspot = own.pointer_hotspot;
         self.pointer_pri_only = own.pointer_pri_only;
+        self.pointer_padding = own.pointer_padding;
+        self.pointer_slop = own.pointer_slop;
         self.virtual_mouse_hidden = own.virtual_mouse_hidden;
         self.mouse_buttons_pos = own.mouse_buttons_pos;
         self.hotbar_mm = own.hotbar_mm;

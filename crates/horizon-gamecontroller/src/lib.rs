@@ -1347,3 +1347,22 @@ mod tests {
         assert_eq!(housing_insets([0, 48, 0, 40], 0, 60), [0; 4]);
     }
 }
+
+#[cfg(target_os = "ios")]
+pub mod pocket {
+    use std::ffi::{CString, c_char};
+    unsafe extern "C" {
+        fn hp_cursor(x: f32, y: f32, size: f32, hx: f32, hy: f32) -> i32;
+        fn hp_ui(action: i32, path: *const c_char) -> i32;
+    }
+    pub fn cursor(x: f32, y: f32, size: f32, hotspot: [u8; 2]) -> bool {
+        let [a,b] = hotspot.map(|v| f32::from(v.min(100))/100.0);
+        // SAFETY: UIKit is guarded by a main-thread check; all arguments are values.
+        unsafe { hp_cursor(x, y, size, a, b) != 0 }
+    }
+    pub fn ui(action: i32, path: Option<&std::path::Path>) -> i32 {
+        let path = path.and_then(|p| CString::new(p.as_os_str().as_encoded_bytes()).ok());
+        // SAFETY: the C string lives through the call and is copied before returning.
+        unsafe { hp_ui(action, path.as_ref().map_or(std::ptr::null(), |p| p.as_ptr())) }
+    }
+}
