@@ -35,6 +35,7 @@ pub(crate) mod gallery_ios;
 #[cfg(target_os = "ios")]
 pub(crate) use gallery_ios as gallery;
 pub(crate) mod launcher;
+mod vi;
 #[cfg(target_os = "android")]
 pub(crate) mod native_ime;
 #[cfg(target_os = "ios")]

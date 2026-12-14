@@ -328,6 +328,8 @@ impl Login {
         editing: Option<&str>,
         modal_anim: f32,
     ) {
+        let vi = ui.launcher_vi;
+        let tr = |s: &'static str| crate::ha_launcher::vi::label(vi, s);
         targets.clear();
         let modal_t = modal_anim.clamp(0.2, 1.0);
         let scale_in = 0.95 + 0.05 * modal_t;
@@ -382,7 +384,7 @@ impl Login {
             )
         } else if self.offline {
             (
-                "Offline profile",
+                tr("Offline profile"),
                 "A local name for single-player and LAN".into(),
             )
         } else {
@@ -521,7 +523,7 @@ impl Login {
                 ui,
                 targets,
                 [x + 20.0, footer_y, w - 40.0, 42.0],
-                "Close",
+                tr("Close"),
                 Action::CloseLogin,
                 false,
             );
@@ -532,7 +534,7 @@ impl Login {
             let row_h = ((footer_y - content_y - 26.0) / 4.0).clamp(36.0, 56.0);
             let offline_current = self.profile.is_none();
             let offline_label = if offline_name.trim().is_empty() {
-                "Offline player"
+                tr("Offline player")
             } else {
                 offline_name
             };
@@ -541,7 +543,7 @@ impl Login {
                 targets,
                 [x + 20.0, content_y, w - 40.0, row_h],
                 offline_label,
-                "Offline profile",
+                tr("Offline profile"),
                 offline_current,
                 Action::SelectOffline,
             );
@@ -594,7 +596,7 @@ impl Login {
                 ui,
                 targets,
                 [after, footer_y, add_w, 38.0],
-                "Add account",
+                tr("Add account"),
                 Action::AddAccount,
                 false,
             );
@@ -602,7 +604,7 @@ impl Login {
                 ui,
                 targets,
                 [after + add_w + 8.0, footer_y, rest - add_w - 8.0, 38.0],
-                "Done",
+                tr("Done"),
                 Action::CloseLogin,
                 true,
             );
@@ -613,24 +615,24 @@ impl Login {
             for (i, (name, label, value, secret, placeholder)) in [
                 (
                     "ely_username",
-                    "Username or email",
+                    tr("Username or email"),
                     self.username.as_str(),
                     false,
-                    "Username or email",
+                    tr("Username or email"),
                 ),
                 (
                     "ely_password",
-                    "Password",
+                    tr("Password"),
                     self.password.as_str(),
                     true,
-                    "Password",
+                    tr("Password"),
                 ),
                 (
                     "ely_otp",
-                    "Two-factor code",
+                    tr("Two-factor code"),
                     self.otp.as_str(),
                     true,
-                    "Optional",
+                    tr("Optional"),
                 ),
             ]
             .into_iter()
@@ -660,7 +662,7 @@ impl Login {
                     ui,
                     targets,
                     [x + 20.0, footer_y, w - 40.0, 42.0],
-                    "Done editing",
+                    tr("Done editing"),
                     Action::FinishNameEdit,
                     true,
                 );
@@ -683,9 +685,9 @@ impl Login {
                 targets,
                 [x + 20.0, footer_y, w - 40.0, 42.0],
                 if self.pending() {
-                    "Signing in..."
+                    tr("Signing in...")
                 } else {
-                    "Sign in to Ely.by"
+                    tr("Sign in to Ely.by")
                 },
                 Action::SubmitEly,
                 true,
@@ -694,7 +696,7 @@ impl Login {
                 ui,
                 targets,
                 [x + 20.0, footer_y - 48.0, w - 40.0, 36.0],
-                "Back to accounts",
+                tr("Back to accounts"),
                 Action::Account,
                 false,
             );
@@ -708,9 +710,9 @@ impl Login {
                 content_y,
                 w - 40.0,
                 58.0,
-                "Player name",
+                tr("Player name"),
                 offline_name,
-                "Enter a name",
+                tr("Enter a name"),
                 focused,
             );
             targets.push(([x + 20.0, content_y, w - 40.0, 58.0], Action::Field("name")));
@@ -727,7 +729,7 @@ impl Login {
                 x + 20.0,
                 content_y + 88.0,
                 w - 40.0,
-                "This name is local; it is not an online identity.",
+                tr("This name is local; it is not an online identity."),
                 login_muted(),
             );
             if focused {
@@ -735,7 +737,7 @@ impl Login {
                     ui,
                     targets,
                     [x + 20.0, footer_y, w - 40.0, 42.0],
-                    "Done editing",
+                    tr("Done editing"),
                     Action::FinishNameEdit,
                     true,
                 );
@@ -745,7 +747,7 @@ impl Login {
                 ui,
                 targets,
                 [x + 20.0, footer_y, w - 40.0, 42.0],
-                "Use offline account",
+                tr("Use offline account"),
                 Action::SelectOffline,
                 true,
             );
@@ -753,7 +755,7 @@ impl Login {
                 ui,
                 targets,
                 [x + 20.0, footer_y - 48.0, w - 40.0, 36.0],
-                "Back to accounts",
+                tr("Back to accounts"),
                 Action::Account,
                 false,
             );
@@ -798,9 +800,9 @@ impl Login {
             card[1] + 60.0,
             login_muted(),
             if self.signed_in {
-                "Microsoft · Connected"
+                tr("Microsoft · Connected")
             } else {
-                "Microsoft · Not connected"
+                tr("Microsoft · Not connected")
             },
         );
 
@@ -822,7 +824,7 @@ impl Login {
                 x + 34.0,
                 row_y + 12.0,
                 login_muted(),
-                "SIGN-IN CODE",
+                tr("SIGN-IN CODE"),
             );
             ui.text(
                 Face::SemiBold,
@@ -838,7 +840,7 @@ impl Login {
                 ui,
                 targets,
                 [x + 20.0, row_y, half, 38.0],
-                "Copy code",
+                tr("Copy code"),
                 Action::CopyLoginCode,
                 false,
             );
@@ -846,21 +848,21 @@ impl Login {
                 ui,
                 targets,
                 [x + 32.0 + half, row_y, half, 38.0],
-                "Open browser",
+                tr("Open browser"),
                 Action::LoginLink,
                 false,
             );
             row_y += 46.0;
         } else {
             let text = if self.signed_in {
-                "Your account is saved on this device. Sessions renew automatically."
+                tr("Your account is saved on this device. Sessions renew automatically.")
             } else {
-                "You sign in inside Microsoft's browser; this app never sees your password."
+                tr("You sign in inside Microsoft's browser; this app never sees your password.")
             };
             row_y = paragraph(ui, x + 20.0, row_y, w - 40.0, text, login_muted(), 2) + 8.0;
         }
         let message = if matches!(&self.state, Some(SignInState::Starting)) {
-            "Requesting a sign-in code..."
+            tr("Requesting a sign-in code...")
         } else {
             self.message.as_str()
         };
@@ -872,19 +874,19 @@ impl Login {
                 ui,
                 targets,
                 [x + 20.0, row_y, w - 40.0, 30.0],
-                "Request Minecraft API approval",
+                tr("Request Minecraft API approval"),
                 Action::ReviewApp,
                 false,
             );
         }
         let (label, action) = if matches!(&self.state, Some(SignInState::Code(_))) {
-            ("Copy code and open browser", Action::LoginLink)
+            (tr("Copy code and open browser"), Action::LoginLink)
         } else if self.pending() {
-            ("Restart browser sign-in", Action::SignIn)
+            (tr("Restart browser sign-in"), Action::SignIn)
         } else if self.signed_in {
-            ("Switch Microsoft account", Action::SignIn)
+            (tr("Switch Microsoft account"), Action::SignIn)
         } else {
-            ("Sign in with browser", Action::SignIn)
+            (tr("Sign in with browser"), Action::SignIn)
         };
         button(
             ui,
@@ -899,16 +901,16 @@ impl Login {
             ui,
             targets,
             [x + 20.0, footer_y - 48.0, half, 38.0],
-            "Device code",
+            tr("Device code"),
             Action::DeviceSignIn,
             false,
         );
         let (second_label, second_action) = if self.pending() {
-            ("Cancel", Action::CancelLogin)
+            (tr("Cancel"), Action::CancelLogin)
         } else if self.profile.is_some() {
-            ("Sign out", Action::SignOut)
+            (tr("Sign out"), Action::SignOut)
         } else {
-            ("Back", Action::Account)
+            (tr("Back"), Action::Account)
         };
         button(
             ui,

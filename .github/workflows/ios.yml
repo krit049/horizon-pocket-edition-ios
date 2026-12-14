@@ -499,13 +499,30 @@ jobs:
         run: |
           set -euo pipefail
           app=game/Payload/HorizonPE.app
-          codesign --force --sign - --timestamp=none --entitlements packaging/ios/HorizonPE.entitlements "$app"
+          # Only the ad-hoc TrollStore build uses this stable private access group.
+          # Normal signing must use the provisioning profile's App ID prefix.
+          python3 - "$app/Info.plist" "$RUNNER_TEMP/trollstore.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], 'rb') as f:
+              bundle = plistlib.load(f)['CFBundleIdentifier']
+          with open('packaging/ios/HorizonPE.entitlements', 'rb') as f:
+              ent = plistlib.load(f)
+          identity = 'STARLING18.' + bundle
+          ent['application-identifier'] = identity
+          ent['keychain-access-groups'] = [identity]
+          with open(sys.argv[2], 'wb') as f:
+              plistlib.dump(ent, f)
+          PY
+          codesign --force --sign - --timestamp=none --entitlements "$RUNNER_TEMP/trollstore.plist" "$app"
           codesign --verify --strict "$app"
           codesign -d --entitlements :- "$app" > "$RUNNER_TEMP/memory.plist"
           python3 - "$RUNNER_TEMP/memory.plist" <<'PY'
           import plistlib, sys
           with open(sys.argv[1], 'rb') as f:
               signed = plistlib.load(f)
+          expected = 'STARLING18.starling.ios.vetcuongje'
+          if signed.get('application-identifier') != expected or signed.get('keychain-access-groups') != [expected]:
+              raise SystemExit('Missing or incorrect TrollStore Keychain identity')
           for key in ('increased-memory-limit', 'extended-virtual-addressing'):
               if signed.get('com.apple.developer.kernel.' + key) is not True:
                   raise SystemExit('Missing memory entitlement: ' + key)

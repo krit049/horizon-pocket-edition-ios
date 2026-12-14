@@ -756,6 +756,7 @@ impl Cache {
 /// launcher's logical pixels, scaled so the screen reads like the launcher's
 /// 1040x700 window at any size.
 pub struct Ui<'a> {
+    pub launcher_vi: bool,
     pub atlas: &'a HudAtlas,
     pub batch: &'a mut HudBatch,
     /// The screen in dp.
@@ -775,6 +776,7 @@ impl<'a> Ui<'a> {
         let (pw, ph) = (batch.width * scale, batch.height * scale);
         let density = (pw / 1040.0).min(ph / 700.0).clamp(1.0, 4.0);
         Self {
+            launcher_vi: false,
             atlas,
             w: pw / density,
             h: ph / density,

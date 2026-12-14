@@ -24,6 +24,13 @@ static FAILURE: Mutex<Option<String>> = Mutex::new(None);
 
 /// The Keychain service of the key [`seal`] seals with.
 const SECRETS: &str = "starling.ios.vetcuongje.secrets";
+// Only keep the numeric status, never key bytes or account identifiers.
+static KEYCHAIN_STATUS: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+pub(crate) fn keychain_status() -> i32 {
+    KEYCHAIN_STATUS.load(Ordering::Relaxed)
+}
+
 const SEAL_KEY: &str = "seal-key";
 /// ChaCha20-Poly1305's nonce, before each sealed text.
 const NONCE: usize = 12;
@@ -435,19 +442,27 @@ fn open_link(url: &str) -> bool {
 /// The key the Keychain keeps for this device only, made at the first seal.
 fn seal_key() -> Option<[u8; 32]> {
     match horizon_gamecontroller::keychain_get(SECRETS, SEAL_KEY) {
-        Ok(Some(key)) if key.len() == 32 => key.try_into().ok(),
+        Ok(Some(key)) if key.len() == 32 => {
+            KEYCHAIN_STATUS.store(0, Ordering::Relaxed);
+            key.try_into().ok()
+        }
         Ok(_) => {
             let mut key = [0u8; 32];
             getrandom::fill(&mut key).ok()?;
             match horizon_gamecontroller::keychain_set(SECRETS, SEAL_KEY, &key) {
-                Ok(()) => Some(key),
+                Ok(()) => {
+                    KEYCHAIN_STATUS.store(0, Ordering::Relaxed);
+                    Some(key)
+                }
                 Err(status) => {
+                    KEYCHAIN_STATUS.store(status, Ordering::Relaxed);
                     log::warn!("Horizon: the Keychain kept no key (OSStatus {status})");
                     None
                 }
             }
         }
         Err(status) => {
+            KEYCHAIN_STATUS.store(status, Ordering::Relaxed);
             log::warn!("Horizon: the Keychain gave no key (OSStatus {status})");
             None
         }

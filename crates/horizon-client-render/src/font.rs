@@ -18,6 +18,28 @@ use std::{cell::RefCell, collections::HashMap, sync::Arc};
 /// `FontDescription.DEFAULT`.
 pub const DEFAULT: &str = "minecraft:default";
 
+// Last resort for packs which omit Vietnamese and the Unicode provider.
+fn vietnamese_base(c: char) -> Option<char> {
+    match c {
+        'à' | 'á' | 'ã' | 'ả' | 'ạ' | 'ă' | 'ằ' | 'ắ' | 'ẵ' | 'ẳ' | 'ặ' | 'â' | 'ầ' | 'ấ' | 'ẫ' | 'ẩ' | 'ậ' => Some('a'),
+        'è' | 'é' | 'ẽ' | 'ẻ' | 'ẹ' | 'ê' | 'ề' | 'ế' | 'ễ' | 'ể' | 'ệ' => Some('e'),
+        'ì' | 'í' | 'ĩ' | 'ỉ' | 'ị' => Some('i'),
+        'ò' | 'ó' | 'õ' | 'ỏ' | 'ọ' | 'ô' | 'ồ' | 'ố' | 'ỗ' | 'ổ' | 'ộ' | 'ơ' | 'ờ' | 'ớ' | 'ỡ' | 'ở' | 'ợ' => Some('o'),
+        'ù' | 'ú' | 'ũ' | 'ủ' | 'ụ' | 'ư' | 'ừ' | 'ứ' | 'ữ' | 'ử' | 'ự' => Some('u'),
+        'ỳ' | 'ý' | 'ỹ' | 'ỷ' | 'ỵ' => Some('y'),
+        'À' | 'Á' | 'Ã' | 'Ả' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẵ' | 'Ẳ' | 'Ặ' | 'Â' | 'Ầ' | 'Ấ' | 'Ẫ' | 'Ẩ' | 'Ậ' => Some('A'),
+        'È' | 'É' | 'Ẽ' | 'Ẻ' | 'Ẹ' | 'Ê' | 'Ề' | 'Ế' | 'Ễ' | 'Ể' | 'Ệ' => Some('E'),
+        'Ì' | 'Í' | 'Ĩ' | 'Ỉ' | 'Ị' => Some('I'),
+        'Ò' | 'Ó' | 'Õ' | 'Ỏ' | 'Ọ' | 'Ô' | 'Ồ' | 'Ố' | 'Ỗ' | 'Ổ' | 'Ộ' | 'Ơ' | 'Ờ' | 'Ớ' | 'Ỡ' | 'Ở' | 'Ợ' => Some('O'),
+        'Ù' | 'Ú' | 'Ũ' | 'Ủ' | 'Ụ' | 'Ư' | 'Ừ' | 'Ứ' | 'Ữ' | 'Ử' | 'Ự' => Some('U'),
+        'Ỳ' | 'Ý' | 'Ỹ' | 'Ỷ' | 'Ỵ' => Some('Y'),
+        'đ' => Some('d'),
+        'Đ' => Some('D'),
+        _ => None,
+    }
+}
+
+
 /// A glyph ready to draw: atlas UVs and its box relative to the pen
 /// position (GlyphBitmap left/top/right/bottom), in GUI pixels.
 #[derive(Clone, Copy, Debug, Default)]
@@ -829,14 +851,25 @@ impl Font {
         let Cache { sets, region, .. } = &mut *cache;
         // FontManager.getFontSetRaw: a font that doesn't exist draws every
         // character as the missing glyph.
-        let Some((_, set)) = sets.iter_mut().find(|(k, _)| k == id) else {
+        let Some(index) = sets.iter().position(|(k, _)| k == id) else {
             return self.missing;
         };
-        if let Some(g) = set.glyphs.get(&c) {
+        if let Some(g) = sets[index].1.glyphs.get(&c) {
             return *g;
         }
         let was_full = std::mem::replace(&mut region.full, false);
-        let found = self.resolve(set, region, c, false);
+        let mut found = self.resolve(&mut sets[index].1, region, c, false);
+        if found.is_none() && !region.full && id == DEFAULT
+            && let Some(base) = vietnamese_base(c)
+        {
+            if let Some((_, unicode)) = sets.iter_mut().find(|(k, _)| k == "minecraft:uniform") {
+                found = self.resolve(unicode, region, c, false);
+            }
+            if found.is_none() && !region.full {
+                found = self.resolve(&mut sets[index].1, region, base, false);
+            }
+        }
+        let set = &mut sets[index].1;
         // No room: the missing glyph for now, not remembered, so the
         // character is tried again once `begin_frame` cleared the region.
         let overflowed = std::mem::replace(&mut region.full, was_full);

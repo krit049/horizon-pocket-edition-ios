@@ -118,6 +118,7 @@ pub(super) fn export_diagnostics() {
         })
     {
         EXPORTING.store(false, Ordering::Relaxed);
+        *NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some("starling.diagnostics.failed");
         log::warn!("Cannot start diagnostic export: {error}");
     }
 }
@@ -160,6 +161,13 @@ pub(super) fn status() -> Vec<String> {
             "starling.diagnostics.stopped"
         }),
     ];
+    #[cfg(target_os = "ios")]
+    {
+        let status = crate::ios::keychain_status();
+        if status != 0 {
+            lines.insert(0, format!("Keychain OSStatus: {status}"));
+        }
+    }
     lines.push(lang::get(if crate::performance::gpu_profile() {
         "starling.diagnostics.gpu_on"
     } else {
@@ -175,7 +183,11 @@ pub(super) fn status() -> Vec<String> {
                 // which a player can't reach (#401).
                 #[cfg(any(target_os = "android", target_os = "ios"))]
                 if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-                    let _ = crate::android::share_diagnostic(name);
+                    if !crate::android::share_diagnostic(name) {
+                        log::warn!("Could not share diagnostics: {}", path.display());
+                        *NOTICE.lock().unwrap_or_else(|e| e.into_inner()) =
+                            Some("starling.diagnostics.failed");
+                    }
                 }
             }
             Err(error) => {
@@ -186,9 +198,9 @@ pub(super) fn status() -> Vec<String> {
         }
     }
     if EXPORTING.load(Ordering::Relaxed) {
-        lines.push(lang::get("starling.diagnostics.exporting"));
+        lines.insert(0, lang::get("starling.diagnostics.exporting"));
     } else if let Some(key) = *NOTICE.lock().unwrap_or_else(|e| e.into_inner()) {
-        lines.push(lang::get(key));
+        lines.insert(0, lang::get(key));
     }
     lines
 }

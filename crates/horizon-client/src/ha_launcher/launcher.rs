@@ -30,6 +30,7 @@ use winit::{
 };
 
 pub(super) struct Launcher {
+    language_profile: Option<(usize, bool)>,
     home: PathBuf,
     app_version: String,
     controller_edges: crate::ha_launcher::client::gamepad::Edges,
@@ -184,6 +185,7 @@ impl Launcher {
         let mut wardrobe = wardrobe::Wardrobe::new(&home);
         wardrobe.open(&catalog.config.name, &catalog.config.microsoft_client_id);
         Self {
+            language_profile: None,
             wardrobe,
             home,
             app_version: crate::android::app_version()

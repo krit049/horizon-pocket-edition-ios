@@ -583,7 +583,11 @@ fn draw_setting_card(
     subtitle: &str,
     right_control: SettingControl<'_>,
 ) {
+    let vi = ui.launcher_vi;
+    let title = crate::ha_launcher::vi::label(vi, title);
+    let subtitle = crate::ha_launcher::vi::label(vi, subtitle);
     if let SettingControl::SectionHeader(badge, icon) = right_control {
+        let badge = crate::ha_launcher::vi::label(vi, badge);
         ui.rounded(x, y + 6.0, w, h - 10.0, 16.0, my3_surface());
         ui.border(x, y + 6.0, w, h - 10.0, 16.0, my3_border());
         ui.rounded(x + 12.0, y + 13.0, 34.0, 34.0, 11.0, my3_accent_soft());
@@ -651,7 +655,12 @@ fn draw_setting_card(
         );
     }
 
-    let text_max = (w - 236.0).max(90.0);
+    let reserve = match &right_control {
+        SettingControl::Toggle(..) => 148.0,
+        SettingControl::Button(..) => 176.0_f32.min(w * 0.44) + 42.0,
+        _ => 236.0,
+    };
+    let text_max = (w - reserve).max(48.0);
     let fitted_title = ui.fit_text(Face::SemiBold, 15.0, title, text_max);
     ui.text(
         Face::SemiBold,
@@ -682,7 +691,7 @@ fn draw_setting_card(
             let bw = 176.0f32.min(w * 0.44);
             let rect = [x + w - bw - 14.0, y + (h - 38.0) * 0.5, bw, 38.0];
             list_targets.push((rect, action));
-            button(ui, targets, rect, label, action, accent);
+            button(ui, targets, rect, crate::ha_launcher::vi::label(vi, label), action, accent);
         }
         SettingControl::TextField {
             label,
@@ -1156,6 +1165,15 @@ impl Launcher {
 
         let mut b = HudBatch::scratch([r.config.width, r.config.height]);
         let mut ui = Ui::mobile(&gui.atlas, &mut b, (0.0, 0.0));
+        let profile = self.catalog.config.profile as usize;
+        if self.language_profile.map(|v| v.0) != Some(profile) {
+            let home = self.catalog.config.game_home(&self.home);
+            let opts = crate::ha_launcher::client::settings::Settings::load(&home.join("options.txt"));
+            self.language_profile = Some((profile, opts.language == "vi_vn"));
+        }
+        ui.launcher_vi = self.language_profile.is_some_and(|v| v.1);
+        let vi = ui.launcher_vi;
+        let tr = |s: &'static str| crate::ha_launcher::vi::label(vi, s);
         // Keep ui.w and ui.h synchronized with Launcher::ui_density(). When the soft keyboard is
         // active, compute ime_top_dp and bias scroll offsets / modal Y positions instead of shrinking ui.h.
         let ime_top_dp = if self.catalog.editing.is_some() {
@@ -1264,8 +1282,8 @@ impl Launcher {
             my3_border(),
         );
         let nav_start_y = 62.0;
-        let nav_step = ((h - nav_start_y - 14.0) / 6.0).clamp(36.0, 48.0);
-        let nav_h = (nav_step - 5.0).clamp(32.0, 41.0);
+        let nav_step = ((h - nav_start_y - 14.0) / Page::ALL.len() as f32).clamp(26.0, 48.0);
+        let nav_h = (nav_step - 3.0).clamp(24.0, 41.0);
         let selected_idx = Page::ALL
             .iter()
             .position(|p| *p == self.catalog.page)
@@ -1300,7 +1318,7 @@ impl Launcher {
             let ny = nav_start_y + i as f32 * nav_step;
             let nw = sidebar_w - 20.0;
             let selected = *page == self.catalog.page;
-            let fg = if selected { my3_text() } else { my3_muted() };
+            let fg = if selected { my3_accent() } else { my3_muted() };
             ui.icon(
                 page_icon(*page),
                 nx + 14.0,
@@ -1308,7 +1326,7 @@ impl Launcher {
                 17.0,
                 fg,
             );
-            let label = ui.fit_text(Face::Medium, 13.5, page.name(), nw - 42.0);
+            let label = ui.fit_text(Face::Medium, 13.5, tr(page.name()), nw - 42.0);
             ui.text(
                 Face::Medium,
                 13.5,
@@ -1374,7 +1392,7 @@ impl Launcher {
                 &self.catalog.transfer.speed_label(),
                 &self.catalog.transfer.eta_label(done_mib, total_mib),
                 step_idx,
-                &["Resolve", "Download", "Verify", "Install"],
+                &["Resolve", tr("Download"), tr("Verify"), tr("Install")],
                 smooth_frac,
                 self.anim.shimmer_phase,
                 &stage,
@@ -1432,19 +1450,19 @@ impl Launcher {
                     content_x,
                     content_w,
                     h,
-                    "Getting your game ready",
+                    tr("Getting your game ready"),
                     &sub_left,
                     &sub_right,
                     &self.install_transfer.speed_label(),
                     &self.install_transfer.eta_label(done_mib, total_mib),
                     current,
                     &[
-                        "Manifest",
-                        "Metadata",
-                        "Client JAR",
-                        "Verify",
-                        "Extract",
-                        "Ready",
+                        tr("Manifest"),
+                        tr("Metadata"),
+                        tr("Client JAR"),
+                        tr("Verify"),
+                        tr("Extract"),
+                        tr("Ready"),
                     ],
                     smooth_overall,
                     self.anim.shimmer_phase,
@@ -1466,11 +1484,11 @@ impl Launcher {
                     card_y + 18.0,
                     my3_text(),
                     if installed {
-                        "Ready to play"
+                        tr("Ready to play")
                     } else if compact {
-                        "Your Java worlds"
+                        tr("Your Java worlds")
                     } else {
-                        "Your Java worlds, on Android"
+                        tr("Your Java worlds, on Android")
                     },
                 );
                 ui.text(
@@ -1506,9 +1524,9 @@ impl Launcher {
                         [content_x + 12.0, btn_y + 4.0, play_w - 24.0, 26.0],
                         my3_text(),
                         if installed {
-                            "Starting Starling…"
+                            tr("Starting Starling…")
                         } else {
-                            "Opening setup…"
+                            tr("Opening setup…")
                         },
                     );
                 } else {
@@ -1517,11 +1535,11 @@ impl Launcher {
                         &mut self.targets,
                         [content_x, btn_y, play_w, 46.0],
                         if self.error.is_some() {
-                            "Try again"
+                            tr("Try again")
                         } else if installed {
-                            "Play Minecraft 26.3"
+                            tr("Play Minecraft 26.3")
                         } else {
-                            "Set up Starling"
+                            tr("Set up Starling")
                         },
                         Action::Play,
                         true,
@@ -1558,11 +1576,11 @@ impl Launcher {
                 header_y,
                 my3_text(),
                 if page == Page::Mods {
-                    "Mods"
+                    tr("Mods")
                 } else if page == Page::Shaders {
-                    "Shader Packs"
+                    tr("Shader Packs")
                 } else {
-                    "Resource Packs"
+                    tr("Resource Packs")
                 },
             );
             if matches!(page, Page::Shaders | Page::Mods) {
@@ -1596,9 +1614,9 @@ impl Launcher {
             let search_btn_w = 98.0;
             let field_w = (content_w - search_btn_w - 8.0).max(120.0);
             let search_hint = if page == Page::Mods {
-                "Search mods or paste .hmod HTTPS link..."
+                tr("Search mods or paste .hmod HTTPS link...")
             } else {
-                "Search catalog..."
+                tr("Search catalog...")
             };
             let search_rect = ui.text_field(
                 content_x,
@@ -1617,9 +1635,9 @@ impl Launcher {
                 &mut self.targets,
                 [content_x + field_w + 8.0, search_y, search_btn_w, 36.0],
                 if page == Page::Mods && self.catalog.query.trim().starts_with("https://") {
-                    "Import .hmod"
+                    tr("Import .hmod")
                 } else {
-                    "Search"
+                    tr("Search")
                 },
                 Action::Search,
                 true,
@@ -1635,7 +1653,7 @@ impl Launcher {
                 &mut ui,
                 &mut self.targets,
                 [content_x, sub_y, 114.0, 29.0],
-                "Open folder",
+                tr("Open folder"),
                 Action::OpenFolder(kind),
                 false,
             );
@@ -1643,7 +1661,7 @@ impl Launcher {
                 &mut ui,
                 &mut self.targets,
                 [content_x + 122.0, sub_y, 114.0, 29.0],
-                "Import file",
+                tr("Import file"),
                 Action::Import(kind),
                 false,
             );
@@ -1793,7 +1811,7 @@ impl Launcher {
                     &mut ui,
                     &mut self.targets,
                     btn_rect,
-                    if enabled { "Installed" } else { "Install" },
+                    if enabled { tr("Installed") } else { tr("Install") },
                     Action::ToggleBundled(id),
                     !enabled,
                 );
@@ -2062,7 +2080,7 @@ impl Launcher {
                 x + 22.0,
                 y + 21.0,
                 my3_text(),
-                "Set up Starling",
+                tr("Set up Starling"),
             );
             ui.text(
                 Face::Regular,
@@ -2082,7 +2100,7 @@ impl Launcher {
             );
             let bw = (width - 64.0) / 3.0;
             for (index, (label, action, primary)) in [
-                ("Cancel", Action::Dismiss, false),
+                (tr("Cancel"), Action::Dismiss, false),
                 (
                     "Launcher",
                     Action::ChooseSetupDestination(false),
@@ -2139,7 +2157,7 @@ impl Launcher {
                 &mut ui,
                 &mut self.targets,
                 [x + 20.0, y + 94.0, bw, 42.0],
-                "Cancel",
+                tr("Cancel"),
                 Action::Dismiss,
                 false,
             );
@@ -2234,6 +2252,8 @@ impl Launcher {
         compact: bool,
         slide_y: f32,
     ) {
+        let vi = ui.launcher_vi;
+        let tr = |s: &'static str| crate::ha_launcher::vi::label(vi, s);
         use crate::ha_launcher::catalog::{InstalledFilter, InstalledSubTab};
         use crate::ha_launcher::client::content_files::Kind;
 
@@ -2245,9 +2265,9 @@ impl Launcher {
             header_y + 2.0,
             my3_text(),
             if self.catalog.installed_sub_tab == InstalledSubTab::Library {
-                "Content Library"
+                tr("Content Library")
             } else {
-                "Profile File Manager"
+                tr("Profile File Manager")
             },
         );
 
@@ -2264,7 +2284,7 @@ impl Launcher {
             ui,
             &mut self.targets,
             lib_rect,
-            "Library",
+            tr("Library"),
             Action::SetInstalledSubTab(InstalledSubTab::Library),
             self.catalog.installed_sub_tab == InstalledSubTab::Library,
         );
@@ -2272,7 +2292,7 @@ impl Launcher {
             ui,
             &mut self.targets,
             fm_rect,
-            "File Manager",
+            tr("File Manager"),
             Action::SetInstalledSubTab(InstalledSubTab::FileManager),
             self.catalog.installed_sub_tab == InstalledSubTab::FileManager,
         );
@@ -2290,7 +2310,7 @@ impl Launcher {
                 34.0,
                 "",
                 &self.catalog.installed_query,
-                "Search installed mods, packs & shaders...",
+                tr("Search installed mods, packs & shaders..."),
                 self.catalog.editing == Some("installed_search"),
             );
             self.targets
@@ -2316,7 +2336,7 @@ impl Launcher {
                 ui,
                 &mut self.targets,
                 imp_r,
-                "+ Import",
+                tr("+ Import"),
                 Action::Import(import_kind),
                 true,
             );
@@ -2399,9 +2419,9 @@ impl Launcher {
                     top + 18.0,
                     my3_text(),
                     if self.catalog.local.is_empty() {
-                        "No local add-ons installed yet"
+                        tr("No local add-ons installed yet")
                     } else {
-                        "No installed add-ons match your filter"
+                        tr("No installed add-ons match your filter")
                     },
                 );
                 ui.hint_line(
@@ -2433,7 +2453,7 @@ impl Launcher {
                     ui,
                     &mut self.targets,
                     [content_x + 36.0 + cta_w * 2.0, cta_y, cta_w, 34.0],
-                    "File Manager",
+                    tr("File Manager"),
                     Action::SetInstalledSubTab(InstalledSubTab::FileManager),
                     false,
                 );
@@ -2524,7 +2544,7 @@ impl Launcher {
                 );
 
                 // Status badge pill ("ACTIVE" vs "OFF")
-                let status_str = if item.enabled { "ACTIVE" } else { "OFF" };
+                let status_str = if item.enabled { tr("ACTIVE") } else { tr("OFF") };
                 let status_w = if item.enabled { 48.0 } else { 34.0 };
                 let text_x = content_x + 64.0;
                 let max_title_w = (content_w - 280.0 - status_w).max(60.0);
@@ -2589,7 +2609,7 @@ impl Launcher {
                     ui,
                     &mut self.targets,
                     delete_r,
-                    "Delete",
+                    tr("Delete"),
                     Action::DeleteLocal(orig_idx),
                     false,
                 );
@@ -2758,17 +2778,17 @@ impl Launcher {
         let paste_label = if clip_count > 0 {
             format!("Paste ({clip_count})")
         } else {
-            "Paste".into()
+            tr("Paste").into()
         };
         let del_label = if sel_count > 0 {
             format!("Delete ({sel_count})")
         } else {
-            "Delete".into()
+            tr("Delete").into()
         };
         let tools: [(&str, Action, bool); 8] = [
-            ("All", Action::FmSelectAll, false),
+            (tr("All"), Action::FmSelectAll, false),
             ("Clear", Action::FmClearSelection, false),
-            ("Copy", Action::FmCopy, sel_count > 0),
+            (tr("Copy"), Action::FmCopy, sel_count > 0),
             ("Cut", Action::FmCut, sel_count > 0),
             (&paste_label, Action::FmPaste, clip_count > 0),
             ("Rename", Action::FmOpenRenameSelected, sel_count == 1),
@@ -2967,7 +2987,7 @@ impl Launcher {
                 ui,
                 &mut self.targets,
                 ren_r,
-                "Rename",
+                tr("Rename"),
                 Action::FmOpenRename(idx),
                 false,
             );
@@ -2975,7 +2995,7 @@ impl Launcher {
                 ui,
                 &mut self.targets,
                 del_r,
-                "Delete",
+                tr("Delete"),
                 Action::FmRequestDeleteSingle(idx),
                 false,
             );
@@ -3919,7 +3939,7 @@ impl Launcher {
                 ui.rounded(cx, cy, card_w, card_h, 16.0, my3_card_bg());
                 ui.border(cx, cy, card_w, card_h, 16.0, my3_card_border());
 
-                // Left vector icon + vertical divider line matching 45062.jpg
+                ui.rounded(cx + 10.0, cy + card_h * 0.5 - 20.0, 40.0, 40.0, 13.0, my3_accent_soft());
                 let icon_size = 20.0;
                 ui.icon(
                     icon,
@@ -3928,17 +3948,8 @@ impl Launcher {
                     icon_size,
                     my3_accent(),
                 );
-                ui.rounded(
-                    cx + 54.0,
-                    cy + card_h * 0.26,
-                    1.5,
-                    card_h * 0.48,
-                    0.75,
-                    my3_border(),
-                );
-
-                let text_x = cx + 68.0;
-                let text_max = (card_w - 82.0).max(60.0);
+                let text_x = cx + 60.0;
+                let text_max = (card_w - 72.0).max(60.0);
                 let fitted_title = ui.fit_text(Face::SemiBold, 15.5, title, text_max);
                 let fitted_sub = ui.fit_text(Face::Regular, 12.5, subtitle, text_max);
                 let text_block_y = cy + (card_h - 40.0) * 0.5;
@@ -3983,7 +3994,7 @@ impl Launcher {
         let fitted_cat = ui.fit_text(
             Face::SemiBold,
             18.5,
-            cat.title(),
+            crate::ha_launcher::vi::label(vi, cat.title()),
             (content_w - 104.0).max(80.0),
         );
         ui.text(
@@ -4017,9 +4028,9 @@ impl Launcher {
                     format!("{res_pct}%")
                 };
                 let hz_str = format!("{} v", c.device.display_label());
-                let rd_str = format!("{} chunks", opts.render_distance);
+                let rd_str = format!("{} {}", opts.render_distance, if vi { "vùng" } else { "chunks" });
                 let rd_frac = ((opts.render_distance - 2) as f32 / 30.0).clamp(0.0, 1.0);
-                let sd_str = format!("{} chunks", opts.simulation_distance);
+                let sd_str = format!("{} {}", opts.simulation_distance, if vi { "vùng" } else { "chunks" });
                 let sd_frac = ((opts.simulation_distance - 5) as f32 / 27.0).clamp(0.0, 1.0);
                 let fov_str = format!("{:.0}°", opts.fov);
                 let fov_frac = ((opts.fov - 30.0) / 80.0).clamp(0.0, 1.0);
@@ -5750,6 +5761,7 @@ impl Launcher {
                 });
             }
             Some(Action::ToggleVietnamese) => {
+                self.language_profile = None;
                 self.modify_game_settings(|s| {
                     s.language = if s.language == "vi_vn" { "en_us" } else { "vi_vn" }.into();
                 });
@@ -6419,6 +6431,9 @@ impl Launcher {
                 }
                 if page == Page::Settings && self.catalog.page == Page::Settings {
                     self.catalog.settings_category = SettingsCategory::Overview;
+                }
+                if self.catalog.page.is_catalog() && !page.is_catalog() && !self.catalog.busy() {
+                    self.catalog.status.clear();
                 }
                 self.catalog.page = page;
                 self.catalog.scroll = 0.0;
