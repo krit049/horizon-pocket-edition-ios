@@ -254,6 +254,8 @@ pub struct View<'a> {
     /// An entity with this UUID in the level: (block position, eye position).
     pub entity: &'a dyn Fn(u128) -> Option<([i32; 3], [f64; 3])>,
     pub styles: &'a WaypointStyles,
+    /// Horizon PE: a player's skin texture, to draw their face in place of the dot.
+    pub face: &'a dyn Fn(u128) -> Option<String>,
     /// Client ticks, for animated sprites.
     pub tick: u64,
 }
@@ -483,15 +485,40 @@ impl ClientWaypoints {
                 |c| c as u32,
             );
             let dot = (angle * 173.0 / 2.0 / 60.0).floor() as i32;
-            out.push(view.styles.sprite(
-                style.sprite(distance),
-                middle + dot,
-                top - 2,
-                9,
-                9,
-                color,
-                view.tick,
-            ));
+            // Horizon PE: a player's face in place of the dot, framed in their colour.
+            let face = match &w.id {
+                WaypointId::Uuid(u) => (view.face)(*u),
+                WaypointId::Name(_) => None,
+            };
+            if let Some(skin) = face {
+                out.push(GuiDraw::Fill {
+                    x0: middle + dot - 1,
+                    y0: top - 3,
+                    x1: middle + dot + 10,
+                    y1: top + 8,
+                    color,
+                });
+                crate::tab_list::face(
+                    &mut out,
+                    &skin,
+                    middle + dot,
+                    top - 2,
+                    9,
+                    true,
+                    false,
+                    u32::MAX,
+                );
+            } else {
+                out.push(view.styles.sprite(
+                    style.sprite(distance),
+                    middle + dot,
+                    top - 2,
+                    9,
+                    9,
+                    color,
+                    view.tick,
+                ));
+            }
             let arrow = match view.pitch_direction(w) {
                 Pitch::None => continue,
                 Pitch::Down => (6, "hud/locator_bar_arrow_down"),
@@ -704,6 +731,7 @@ mod tests {
         );
         let project = |p: [f64; 3]| [p[0], p[1], 0.5];
         let entity = |_: u128| None;
+        let face = |_: u128| None;
         let view = View {
             gui_width: 427,
             gui_height: 240,
@@ -716,6 +744,7 @@ mod tests {
             project: &project,
             entity: &entity,
             styles: &styles,
+            face: &face,
             tick: 0,
         };
         let mut w = ClientWaypoints::default();
