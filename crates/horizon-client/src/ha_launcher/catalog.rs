@@ -125,6 +125,8 @@ pub struct Config {
     pub disable_launcher_animations: bool,
     #[serde(default)]
     pub disable_game_animations: bool,
+    pub simple_fps: bool,
+    pub freeze_textures: bool,
     #[serde(default)]
     pub last_name_changed: String,
     #[serde(default)]
@@ -350,6 +352,38 @@ impl Config {
         crate::ha_launcher::client::ui_theme::motion::set_game_animations_disabled(
             self.disable_game_animations,
         );
+        #[cfg(target_os = "ios")]
+        {
+            use crate::ha_launcher::client::graphics::Overlay;
+            // Only undo launcher overrides; leave manually chosen HUD modes alone.
+            let backup = game.join(".starling-extra.json");
+            type Previous = (Option<u8>, Option<bool>, Option<(f32, bool, i32)>);
+            let mut old: Previous = std::fs::read(&backup).ok()
+                .and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+            let modes = [Overlay::Off, Overlay::Fps, Overlay::Graph, Overlay::Stats];
+            if self.simple_fps {
+                old.0.get_or_insert(modes.iter().position(|m| *m == settings.horizon.overlay).unwrap_or(0) as u8);
+                settings.horizon.overlay = Overlay::Fps;
+            } else if let Some(n) = old.0.take() && settings.horizon.overlay == Overlay::Fps {
+                settings.horizon.overlay = modes.get(n as usize).copied().unwrap_or_default();
+            }
+            if self.freeze_textures || self.disable_game_animations {
+                old.1.get_or_insert(settings.horizon.animated_textures);
+                settings.horizon.animated_textures = false;
+            } else if let Some(value) = old.1.take() {
+                settings.horizon.animated_textures = value;
+            }
+            if self.disable_game_animations {
+                old.2.get_or_insert((settings.chunk_fade, settings.view_bobbing, settings.menu_blur));
+            } else if let Some((fade,bob,blur)) = old.2.take() {
+                settings.chunk_fade = fade;
+                settings.view_bobbing = bob;
+                settings.menu_blur = blur;
+            }
+            if let Ok(bytes) = serde_json::to_vec(&old) {
+                let _ = std::fs::write(backup,bytes);
+            }
+        }
         if self.disable_game_animations {
             settings.horizon.animated_textures = false;
             settings.chunk_fade = 0.0;

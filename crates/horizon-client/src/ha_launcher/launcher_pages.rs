@@ -357,6 +357,8 @@ pub(super) enum Action {
     ToggleZeroLatencyTouch,
     ToggleFastChunkUpload,
     ToggleExperimentalLeaves,
+    ToggleSimpleFps,
+    ToggleTextureFreeze,
     // Controls & Control Editor actions
     OpenControlEditor,
     CloseControlEditor,
@@ -5332,7 +5334,7 @@ impl Launcher {
             }
             SettingsCategory::Experimental => {
                 let c = &self.catalog.config;
-                let count = 10;
+                let count = if cfg!(target_os = "ios") { 11 } else { 10 };
                 let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
@@ -5347,7 +5349,7 @@ impl Launcher {
                     "Balanced Default"
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 10] = [
+                let mut rows = vec![
                     (
                         "PERFORMANCE PROFILES & GPU PIPELINE",
                         "Hardware-tuned presets for Mali-G52 / Adreno GPUs and high-refresh displays",
@@ -5409,6 +5411,14 @@ impl Launcher {
                     ),
                 ];
 
+                #[cfg(target_os = "ios")]
+                {
+                    rows[0].1 = "Cấu hình hiệu năng và đồ họa iOS";
+                    rows[4] = ("Sodium Extra · iOS", "Tùy chọn tích hợp, không cần Fabric", SettingControl::SectionHeader("HUD", Icon::Gear));
+                    rows[5] = ("Hiện FPS khi chơi", "Bật bộ đếm FPS đơn giản khi vào game", SettingControl::Toggle(c.simple_fps, Action::ToggleSimpleFps));
+                    rows[7] = ("Tắt hoạt ảnh trong game", "Texture tĩnh, tắt lắc camera và chuyển cảnh", SettingControl::Toggle(c.disable_game_animations, Action::ToggleGameAnimations));
+                    rows.push(("Tắt riêng hoạt ảnh texture", "Giữ nguyên chuyển động camera và menu", SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
+                }
                 ui.set_clip(Some([
                     content_x - 2.0,
                     list_top,
@@ -5799,6 +5809,16 @@ impl Launcher {
                     "Standard touch pipeline active."
                 }
                 .into();
+            }
+            Some(Action::ToggleSimpleFps) => {
+                self.catalog.config.simple_fps ^= true;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+            }
+            Some(Action::ToggleTextureFreeze) => {
+                self.catalog.config.freeze_textures ^= true;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
             }
             Some(Action::ToggleExperimentalLeaves) => {
                 self.catalog.config.experimental_leaf_culling ^= true;

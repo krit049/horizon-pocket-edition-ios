@@ -321,6 +321,8 @@ pub fn start(private: &Path, home: &Path) -> Start {
     {
         let instance = config.profile_home(home);
         let _ = std::fs::create_dir_all(&instance);
+        #[cfg(target_os = "ios")]
+        import_content_mods(&instance);
         return Start::Game(instance);
     }
     Start::Launcher
@@ -467,4 +469,47 @@ pub fn run(app: AndroidApp, home: PathBuf) {
     }
     drop(launcher);
     APP.with(|slot| *slot.borrow_mut() = None);
+}
+
+/// Explicit drop folder only: never re-enable a disabled installed mod on startup.
+#[cfg(target_os = "ios")]
+fn import_content_mods(home: &Path) {
+    use horizon_mod_package::{Content, Package, find};
+    use std::fs;
+    let inbox = home.join("import-mods");
+    let dir = home.join(browser::java::MODS_DIR);
+    let _ = fs::create_dir_all(&inbox);
+    let pending = find(&inbox);
+    if pending.is_empty() || fs::create_dir_all(&dir).is_err() { return; }
+    let mut installed: std::collections::BTreeSet<_> = find(&dir).iter()
+        .filter_map(|path| Package::read(path).ok().map(|p| p.manifest.id)).collect();
+    let mut report = String::new();
+    for path in pending.into_iter().take(32) {
+        let result = (|| -> Result<String,String> {
+            let meta = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+            if !meta.is_file() || meta.len() > 64 * 1024 * 1024 {
+                return Err("Cần file .hmod tối đa 64 MiB".into());
+            }
+            let package = Package::read(&path).map_err(|e| e.to_string())?;
+            if package.is_native() || package.manifest.wasm.is_some() {
+                return Err("Không phải mod dữ liệu; kiểm tra Catalog".into());
+            }
+            let id = &package.manifest.id;
+            let dest = dir.join(format!("{id}.hmod"));
+            if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+                || installed.contains(id) || dest.exists() || dir.join(id).exists() {
+                return Err(format!("ID trùng hoặc không hợp lệ: {id}"));
+            }
+            Content::read(&path,&package.manifest).map_err(|e| e.to_string())?;
+            fs::rename(&path,&dest).map_err(|e| e.to_string())?;
+            if let Err(err) = browser::java::set_enabled(home,id,true) {
+                let _ = fs::rename(&dest,&path);
+                return Err(err);
+            }
+            installed.insert(id.clone());
+            Ok(format!("Đã cài: {id}"))
+        })();
+        report.push_str(&format!("{:?}: {}\n",path.file_name(),result.unwrap_or_else(|e| e)));
+    }
+    let _ = fs::write(inbox.join("report.txt"),report);
 }

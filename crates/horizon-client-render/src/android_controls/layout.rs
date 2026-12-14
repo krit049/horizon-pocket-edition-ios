@@ -1249,6 +1249,61 @@ impl Settings {
         }
     }
 
+    fn decode_control_map(bytes: &[u8]) -> Option<Self> {
+        let root: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        if root.get("mControlDataList").is_some() {
+            return Self::launcher_layout(bytes);
+        }
+        serde_json::from_slice(bytes).ok()
+    }
+
+    /// Import the static GLFW subset of Pojav control maps, not arbitrary expressions.
+    pub fn launcher_layout(bytes: &[u8]) -> Option<Self> {
+        let root: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        let buttons = root.get("mControlDataList")?.as_array()?;
+        let mut out = Self::default_for_style(ControlStyle::GoyControl);
+        out.custom_buttons.clear();
+        let axis = |v: &serde_json::Value, dim: &str, extent: f64| -> Option<f32> {
+            if let Some(x) = v.as_f64() {
+                return Some((x / extent).clamp(0.,1.) as f32);
+            }
+            let text = v.as_str()?.replace(' ', "");
+            let factor = text.strip_prefix(&format!("{dim}*"))
+                .or_else(|| text.strip_suffix(&format!("*{dim}")))
+                .or_else(|| (text == dim).then_some("1"))?;
+            let n = factor.parse::<f32>().ok()?;
+            (0.0..=1.0).contains(&n).then_some(n)
+        };
+        let w = root["screenWidth"].as_f64().unwrap_or(1920.).max(1.);
+        let h = root["screenHeight"].as_f64().unwrap_or(1080.).max(1.);
+        for b in buttons.iter().take(256) {
+            let Some(code) = b["keycodes"].get(0).and_then(|v| v.as_i64()).or_else(|| b["keycode"].as_i64()) else { continue };
+            let key = match code {
+                65..=90 | 48..=57 => format!("key.keyboard.{}", (code as u8 as char).to_ascii_lowercase()),
+                32 => "key.keyboard.space".into(), 256 => "key.keyboard.escape".into(),
+                257 => "key.keyboard.enter".into(), 258 => "key.keyboard.tab".into(),
+                340 => "key.keyboard.left.shift".into(), 341 => "key.keyboard.left.control".into(),
+                290..=301 => format!("key.keyboard.f{}",code-289),
+                _ => continue,
+            };
+            if !super::CustomButton::valid_token(&key) { continue; }
+            let Some(x) = axis(&b["dynamicX"],"${screen_width}",w).or_else(|| axis(&b["x"],"",w)) else {continue};
+            let Some(y) = axis(&b["dynamicY"],"${screen_height}",h).or_else(|| axis(&b["y"],"",h)) else {continue};
+            let mut button = super::CustomButton::new(key,out.custom_buttons.len());
+            button.custom_label = b["name"].as_str().unwrap_or("").chars().take(16).collect();
+            let size = (b["height"].as_f64().unwrap_or(90.) / h).clamp(0.05,0.22) as f32;
+            let mut p = Placement::new(x+size*(h/w) as f32/2.,y+size/2.,size);
+            p.toggleable = b["isToggle"].as_bool().unwrap_or(false);
+            button.layouts = [p;3];
+            out.custom_buttons.push(button);
+            if out.custom_buttons.len()==32 {break;}
+        }
+        if out.custom_buttons.is_empty() {return None;}
+        out.preset_description = format!("Pojav: {}/{} nút",out.custom_buttons.len(),buttons.len());
+        out.sanitize();
+        Some(out)
+    }
+
     /// Ensures the independent storage directory for `style` (`controls/mcpe` or
     /// `controls/goycontrol`) exists, guarantees its protected `default.json` is intact,
     /// and migrates any legacy user profiles from `controlmap/` that match `style`.
@@ -1289,7 +1344,7 @@ impl Settings {
                     continue;
                 }
                 if let Ok(bytes) = std::fs::read(entry.path())
-                    && let Ok(mut parsed) = serde_json::from_slice::<Self>(&bytes)
+                    && let Some(mut parsed) = Self::decode_control_map(&bytes)
                     && parsed.control_style == style
                 {
                     parsed.preset_id = clean.clone();
@@ -2818,4 +2873,13 @@ mod tests {
         let middle = 0.3 + shift[0] + 0.95 / 2.0;
         assert!((middle - 0.475).abs() < 1e-6, "{middle}");
     }
+}
+
+#[test]
+fn external_control_map_filters_unknown_keys() {
+    let bytes = br#"{"mControlDataList":[{"name":"Jump","keycodes":[32],"dynamicX":"${screen_width} * 0.7","dynamicY":"0.5 * ${screen_height}"},{"keycodes":[-999],"x":1,"y":2}]}"#;
+    let layout = Settings::launcher_layout(bytes).unwrap();
+    assert_eq!(layout.custom_buttons.len(),1);
+    assert_eq!(layout.custom_buttons[0].key,"key.keyboard.space");
+    assert!(Settings::launcher_layout(b"{}").is_none());
 }
