@@ -3818,6 +3818,18 @@ impl Launcher {
     ) {
         #[cfg(target_os = "ios")]
         {
+            let mut data = [0u8;50];
+            if horizon_gamecontroller::pocket::stats(&mut data, true) {
+                self.catalog.config.simple_fps = false;
+                let _ = self.catalog.config.save(&self.home);
+                self.modify_game_settings(|s| {
+                    s.horizon.overlay = crate::ha_launcher::client::graphics::Overlay::Stats;
+                    s.horizon.stats_mask = data[49] & 63;
+                    for (row,bytes) in s.horizon.stats_style.iter_mut().zip(data.chunks_exact(7)) {
+                        row.copy_from_slice(bytes);
+                    }
+                });
+            }
             let saved = horizon_gamecontroller::pocket::ui(13, None);
             if saved > 0 {
                 let n = saved - 1;
@@ -5353,7 +5365,7 @@ impl Launcher {
             }
             SettingsCategory::Experimental => {
                 let c = &self.catalog.config;
-                let count = if cfg!(target_os = "ios") { 11 } else { 10 };
+                let count = if cfg!(target_os = "ios") { 12 } else { 10 };
                 let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
@@ -5436,6 +5448,7 @@ impl Launcher {
                     rows[4] = ("Sodium Extra · iOS", "Tùy chọn tích hợp, không cần Fabric", SettingControl::SectionHeader("HUD", Icon::Gear));
                     rows[5] = ("Hiện FPS khi chơi", "Bật bộ đếm FPS đơn giản khi vào game", SettingControl::Toggle(c.simple_fps, Action::ToggleSimpleFps));
                     rows[7] = ("Tắt hoạt ảnh trong game", "Texture tĩnh, tắt lắc camera và chuyển cảnh", SettingControl::Toggle(c.disable_game_animations, Action::ToggleGameAnimations));
+                    rows.insert(5,("Bố trí FPS & bộ đếm", "Kéo từng ô, chỉnh màu và kích thước. Lưu để bật Full Stats.", SettingControl::Button("Chỉnh HUD ›", Action::PocketUi(14), true)));
                     rows.push(("Tắt riêng hoạt ảnh texture", "Giữ nguyên chuyển động camera và menu", SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
                 }
                 ui.set_clip(Some([
@@ -6070,7 +6083,16 @@ impl Launcher {
             }
             #[cfg(target_os = "ios")]
             Some(Action::PocketUi(action)) => {
-                horizon_gamecontroller::pocket::ui(action, Some(&crate::logging::private_home()));
+                if action == 14 {
+                    let dir = self.catalog.config.game_home(&self.home);
+                    let g = crate::ha_launcher::client::graphics::Graphics::load(&dir);
+                    let mut data = [0u8;50];
+                    for (row,bytes) in g.stats_style.iter().zip(data.chunks_exact_mut(7)) { bytes.copy_from_slice(row); }
+                    data[49] = g.stats_mask;
+                    horizon_gamecontroller::pocket::stats(&mut data, false);
+                } else {
+                    horizon_gamecontroller::pocket::ui(action, Some(&crate::logging::private_home()));
+                }
             }
             #[cfg(target_os = "ios")]
             Some(Action::PickCursor) => {

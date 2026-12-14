@@ -1160,6 +1160,7 @@ impl H {
                 on_off(g.hdr_smooth_gradients && out.wide_frame_supported),
             ),
             H::StatsEdit => labelled("Chọn bộ đếm", ["FPS", "CPU", "GPU", "Thiết bị", "RAM", "Thế giới", "Nhiệt"][g.stats_edit as usize]),
+            H::StatsAnchor if g.stats_style[g.stats_edit as usize][5] <= 100 => labelled("Vị trí", "Tự do"),
             H::StatsAnchor => labelled("Vị trí", ["Trên trái", "Trên giữa", "Trên phải", "Giữa trái", "Giữa", "Giữa phải", "Dưới trái", "Dưới giữa", "Dưới phải"][g.stats_style[g.stats_edit as usize][0] as usize]),
             H::StatsSize => labelled_percent("Cỡ chữ", g.stats_style[g.stats_edit as usize][1].into()),
             H::StatsOpacity => labelled_percent("Độ hiện nền", g.stats_style[g.stats_edit as usize][2].into()),
@@ -1336,6 +1337,7 @@ impl H {
                     H::StatsInk => (3, &[0,1,2,3,4,5,6,7]),
                     _ => (4, &[0,1,2,3,4,5,6,7]),
                 };
+                if i == 0 { style[5..].fill(255); }
                 style[i] = step(values, style[i], back);
             }
             H::StatsChip => g.stats_mask ^= 1,

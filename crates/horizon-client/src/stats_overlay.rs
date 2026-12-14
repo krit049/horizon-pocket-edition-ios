@@ -193,7 +193,7 @@ impl StatsView {
         }
     }
 
-    pub fn styled(ui: &mut Ui, lines: &[(String, u32)], styles: &[[u8;5];7]) {
+    pub fn styled(ui: &mut Ui, lines: &[(String, u32)], styles: &[[u8;7];7]) {
         fn group(line: &str) -> usize {
             match line.split_whitespace().next().unwrap_or("") {
                 "CPU" => 1, "GPU" if !line.starts_with("GPU memory") => 2,
@@ -206,20 +206,26 @@ impl StatsView {
             if index == 0 { return default; }
             color::hex([0,0xffffff,0x101218,0x68ef94,0x64caff,0xffd860,0xff6969,0xc79aff][index as usize],255)
         }
-        let mut totals = [0.0;9];
+        let bucket = |g: usize| if styles[g][5] <= 100 { 9+g } else { styles[g][0] as usize };
+        let mut totals = [0.0;16];
         for (line,_) in lines {
-            let [pos,scale,..] = styles[group(line)];
-            totals[pos as usize] += scale as f32 * 0.13 + 4.;
+            let g = group(line);
+            totals[bucket(g)] += styles[g][1] as f32 * 0.13 + 4.;
         }
-        let mut offsets = [0.0;9];
+        let mut offsets = [0.0;16];
         for (line,tint) in lines {
-            let [pos,scale,alpha,ink,bg] = styles[group(line)];
-            let i = pos as usize;
+            let g = group(line);
+            let [pos,scale,alpha,ink,bg,px,py] = styles[g];
+            let i = bucket(g);
+            let (fx,fy) = if i >= 9 { (px as f32/100.,py as f32/100.) }
+                else { ((pos%3) as f32*0.5,(pos/3) as f32*0.5) };
             let size = scale as f32 * 0.1;
             let h = scale as f32 * 0.13 + 4.;
+            let width = ui.measure(Face::Regular,size,line).max(1.);
+            let size = size * ((ui.w-20.).max(1.) / width).min(1.);
             let w = ui.measure(Face::Regular,size,line)+10.;
-            let x = 5. + (ui.w-w-10.).max(0.) * (i%3) as f32 * 0.5;
-            let y = 5. + (ui.h-totals[i]-10.).max(0.) * (i/3) as f32 * 0.5 + offsets[i];
+            let x = 5. + (ui.w-w-10.).max(0.) * fx;
+            let y = 5. + (ui.h-totals[i]-10.).max(0.) * fy + offsets[i];
             offsets[i] += h;
             ui.rounded(x,y,w,h,3.,color::with_alpha(paint(bg,color::bg()),alpha as f32/100.));
             ui.text(Face::Regular,size,x+5.,y+2.,paint(ink,*tint),line);

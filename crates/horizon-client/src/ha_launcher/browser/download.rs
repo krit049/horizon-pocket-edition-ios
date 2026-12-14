@@ -38,6 +38,57 @@ pub fn github_release_asset(url: &str) -> bool {
         if [owner, repo, tag, name].iter().all(|p| plain(p)))
 }
 
+/// Horizon PE: a file of the older-format mods the iOS port keeps for its Catalog
+/// (`packaging/ios/older-bundles/`, written by its tools/older_catalog.py), in that repository at
+/// any of its branches or tags (`{ref}`: the one the app was built from). They are the Shared
+/// Worlds + Mods edition's own mods, which have no release of their author's to come from. Only
+/// that folder of that repository on GitHub's file host is vouched for, nothing else there; the
+/// index's SHA-256 pins the bytes, as for a release asset.
+///
+/// Horizon PE: that repository, or the one the app was built from (`HORIZON_IOS_REPO`, ios.yml's:
+/// a fork keeps its own files, which its Catalog names).
+pub fn ios_older_bundle(url: &str) -> bool {
+    const REPOSITORY: &str =
+        "https://raw.githubusercontent.com/shopifygav222/horizon-pocket-edition-ios/";
+    const FOLDER: &str = "/packaging/ios/older-bundles/";
+    let own = option_env!("HORIZON_IOS_REPO")
+        .filter(|repo| {
+            let parts: Vec<&str> = repo.split('/').collect();
+            parts.len() == 2
+                && parts.iter().all(|p| {
+                    !p.is_empty()
+                        && p.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+                        && !p.starts_with('.')
+                })
+        })
+        .map(|repo| format!("https://raw.githubusercontent.com/{repo}/"));
+    let Some(rest) = url
+        .strip_prefix(REPOSITORY)
+        .or_else(|| own.as_deref().and_then(|own| url.strip_prefix(own)))
+    else {
+        return false;
+    };
+    let (at, name) = if let Some(pair) = rest.rsplit_once(FOLDER) {
+        pair
+    } else if let Some((at, name)) = rest.rsplit_once("/mods/horizon/") {
+        (at, name)
+    } else {
+        return false;
+    };
+    let plain = |p: &str| {
+        !p.is_empty()
+            && p != "."
+            && p != ".."
+            && p.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'+'))
+    };
+    at.split('/').all(plain)
+        && plain(name)
+        && (name.ends_with(".hnmod")
+            || (rest.contains("/mods/horizon/") && name.ends_with(".hmod")))
+}
+
 /// Bigger than any pack these sources serve (Modrinth caps uploads at 500 MiB).
 const MAX: u64 = 1 << 30;
 
@@ -67,7 +118,8 @@ pub(super) fn agent(url: &str) -> ureq::Agent {
 
 /// Why a file can't be downloaded at all, before any byte is read.
 pub fn refuse(file: &FileRef) -> Option<String> {
-    if !HOSTS.iter().any(|h| file.url.starts_with(h)) && !github_release_asset(&file.url) {
+    if !HOSTS.iter().any(|h| file.url.starts_with(h)) && !github_release_asset(&file.url)
+        && !(cfg!(target_os = "ios") && file.sha256.is_some() && ios_older_bundle(&file.url)) {
         return Some(format!(
             "{} isn't on Modrinth's, CurseForge's or Horizon's file servers, or a GitHub release.",
             file.url

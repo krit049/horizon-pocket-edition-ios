@@ -1356,6 +1356,7 @@ pub mod pocket {
         fn hp_process_time() -> f64;
         fn hp_cores() -> i32;
         fn hp_machine(out: *mut c_char, len: usize);
+        fn hp_stats(data: *mut u8, poll: i32) -> i32;
         fn hp_ui(action: i32, path: *const c_char) -> i32;
     }
     pub fn cursor(x: f32, y: f32, size: f32, hotspot: [u8; 2]) -> bool {
@@ -1394,6 +1395,10 @@ pub mod pocket {
             };
             format!("iPhone {model} ({id})")
         })
+    }
+    pub fn stats(data: &mut [u8; 50], poll: bool) -> bool {
+        // SAFETY: hp_stats copies exactly 50 bytes synchronously on the main thread.
+        unsafe { hp_stats(data.as_mut_ptr(), i32::from(poll)) != 0 }
     }
     pub fn ui(action: i32, path: Option<&std::path::Path>) -> i32 {
         let path = path.and_then(|p| CString::new(p.as_os_str().as_encoded_bytes()).ok());

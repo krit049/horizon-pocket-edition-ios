@@ -1056,8 +1056,8 @@ pub struct Graphics {
     /// Optional Full Stats rows. FPS and frame time always remain visible.
     pub stats_mask: u8,
     pub stats_edit: u8,
-    /// FPS, CPU, GPU, device, RAM, world, thermal. Anchor, scale, alpha, foreground, background.
-    pub stats_style: [[u8; 5]; 7],
+    /// FPS, CPU, GPU, device, RAM, world, thermal. Anchor, scale, alpha, foreground, background, X/Y percentages (255 = anchor).
+    pub stats_style: [[u8; 7]; 7],
     /// World resolution as a percentage of the window's (50..=200).
     pub resolution_scale: u32,
     /// Dynamic Resolution: below 100%, `resolution_scale` is the floor, and the scale rises
@@ -1239,7 +1239,7 @@ impl Graphics {
             overlay: Overlay::Off,
             stats_mask: 63,
             stats_edit: 0,
-            stats_style: [[0, 100, 70, 0, 0]; 7],
+            stats_style: [[0, 100, 70, 0, 0, 255, 255]; 7],
             resolution_scale: 100,
             dynamic_resolution: false,
             target_fps: 60,
@@ -1525,6 +1525,7 @@ impl Graphics {
                         style[2] = style[2].min(100);
                         style[3] %= 8;
                         style[4] %= 8;
+                        if style[5] > 100 || style[6] > 100 { style[5..].fill(255); }
                     }
                 }
                 "statsMask" => g.stats_mask = value.parse::<u8>().unwrap_or(g.stats_mask) & 63,
@@ -1624,8 +1625,8 @@ impl Graphics {
             text += &format!("hdrFailedStart:{driver}\n");
         }
         text += "statsStyle:";
-        for [anchor, size, opacity, ink, bg] in self.stats_style {
-            text += &format!("{anchor},{size},{opacity},{ink},{bg};");
+        for [anchor, size, opacity, ink, bg, x, y] in self.stats_style {
+            text += &format!("{anchor},{size},{opacity},{ink},{bg},{x},{y};");
         }
         text.push('\n');
         text += &self.blue_map.serialize();
@@ -2122,7 +2123,7 @@ mod tests {
             overlay: Overlay::Graph,
             stats_mask: 21,
             stats_edit: 0,
-            stats_style: [[5,125,40,2,6];7],
+            stats_style: [[5,125,40,2,6,32,81];7],
             resolution_scale: 75,
             dynamic_resolution: false,
             target_fps: 60,

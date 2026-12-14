@@ -91,7 +91,11 @@ pub fn index() -> Result<Arc<Index>, String> {
             let kept = fs::read_to_string(&cache).map_err(|_| e.clone())?;
             match local() {
                 true => Index::parse_local(&kept),
-                false => Index::parse(&kept),
+                false => {
+                    #[cfg(target_os = "ios")]
+                    let kept = with_extra(kept);
+                    Index::parse(&kept)
+                },
             }
             .map_err(|_| e)?
         }
@@ -123,6 +127,44 @@ fn fetch_index() -> Result<(Index, String), String> {
     })
 }
 
+#[cfg(target_os = "ios")]
+fn with_extra(text: String) -> String {
+    let Ok(extra) = serde_json::from_str::<serde_json::Value>(&horizon_client::mod_builds::phone_catalog()) else {return text;};
+    let Some(add) = extra["projects"].as_array() else {
+        return text;
+    };
+    let Ok(mut index) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return text;
+    };
+    let Some(projects) = index["projects"].as_array_mut() else {
+        return text;
+    };
+    let have: std::collections::HashSet<String> = projects
+        .iter()
+        .filter_map(|p| p["id"].as_str().map(str::to_owned))
+        .collect();
+    // Keep the release's SDK version, not the registry's newest. Never restore
+    // a missing or revoked remote package from an older index.
+    if let Some(pins) = extra["sdk_versions"].as_object() {
+        projects.retain_mut(|project| {
+            let Some(pin) = project["id"].as_str().and_then(|id| pins.get(id)) else {
+                return true;
+            };
+            let Some(versions) = project["versions"].as_array_mut() else {
+                return false;
+            };
+            versions.retain(|v| &v["version"] == pin);
+            !versions.is_empty()
+        });
+    }
+    projects.extend(
+        add.iter()
+            .filter(|p| p["id"].as_str().is_some_and(|id| !have.contains(id)))
+            .cloned(),
+    );
+    index.to_string()
+}
+
 fn fetch_index_at(at: &str) -> Result<(Index, String), String> {
     use std::io::Read;
     let text = if at.starts_with("https://") {
@@ -142,7 +184,13 @@ fn fetch_index_at(at: &str) -> Result<(Index, String), String> {
     };
     let index = match local() {
         true => Index::parse_local(&text)?,
-        false => Index::parse(&text)?,
+        false => {
+            #[cfg(target_os = "ios")]
+            let read = with_extra(text.clone());
+            #[cfg(not(target_os = "ios"))]
+            let read = &text;
+            Index::parse(&read)?
+        },
     };
     Ok((index, text))
 }
@@ -387,11 +435,30 @@ fn matches(p: &index::Project, text: &str) -> bool {
 /// The projects of the query's kind whose words match, for this game unless `everything`: the
 /// most downloaded first.
 fn search(index: &Index, query: &Query) -> Vec<Project> {
+    #[cfg(target_os = "ios")]
+    let compatible = if query.kind == Kind::Mod && !local() {
+        use horizon_client::mod_builds;
+        Some((mod_builds::buildable(), mod_builds::runnable_content()))
+    } else { None };
     let mut found: Vec<Project> = index
         .projects
         .iter()
         .filter(|p| kind_of(&p.kind) == Some(query.kind) && matches(p, &query.text))
         .filter(|p| query.everything || p.versions.iter().any(|v| v.game == GAME))
+        .filter(|p| {
+            #[cfg(target_os = "ios")]
+            if let Some((native, content)) = &compatible {
+                use horizon_client::mod_builds;
+                return match p.kind {
+                    index::Kind::NativeMod => (native.contains(&p.id) && mod_builds::sdk_version(&p.id).is_some()
+                        || mod_builds::older().contains_key(&p.id)) && newest(index,p,None).is_ok(),
+                    index::Kind::Mod => content.is_none_or(|ids| ids.contains(&p.id)),
+                    _ => true,
+                };
+            }
+            let _ = p;
+            true
+        })
         .filter_map(project_of)
         .collect();
     found.sort_by_key(|p| std::cmp::Reverse(p.downloads));
@@ -696,6 +763,14 @@ fn install_version(
                 true => Ok(trust),
                 false => Err(format!("it is {}, not {}", b.id(), p.id)),
             }),
+            #[cfg(target_os = "ios")]
+            false if p.kind == index::Kind::Mod => {
+                let package = horizon_mod_package::Package::read(&path)?;
+                if package.is_native() || package.manifest.wasm.is_some() {
+                    return Err(format!("{}: gói chứa mã không chạy trực tiếp trên iOS",p.name));
+                }
+                Ok(trust)
+            }
             false => Ok(trust),
         }
     });

@@ -1,3 +1,4 @@
+#include <string.h>
 #import <UIKit/UIKit.h>
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import <AVFoundation/AVFoundation.h>
@@ -310,3 +311,149 @@ double hp_process_time(void) {
     return r.ru_utime.tv_sec + r.ru_stime.tv_sec + (r.ru_utime.tv_usec + r.ru_stime.tv_usec)*1e-6;
 }
 int hp_cores(void) { return (int)NSProcessInfo.processInfo.processorCount; }
+
+// Seven style rows (anchor, size, opacity, ink, background, X, Y), then mask.
+static unsigned char savedStats[50];
+static BOOL hasStats;
+@interface HPStats : UIViewController {
+@public unsigned char rows[50];
+    NSInteger selected;
+    CGPoint origin;
+    UIView *canvas;
+    UILabel *chips[7], *caption;
+    UISegmentedControl *tabs;
+    UISlider *sizeSlider, *alphaSlider;
+    UISwitch *visible;
+    UIStackView *panel, *header, *inkRow, *bgRow;
+}
+@end
+@implementation HPStats
+- (UIColor *)paint:(NSInteger)n {
+    int rgb=(int[]){0x778399,0xffffff,0x101218,0x68ef94,0x64caff,0xffd860,0xff6969,0xc79aff}[n];
+    return [UIColor colorWithRed:(rgb>>16)/255. green:((rgb>>8)&255)/255. blue:(rgb&255)/255. alpha:1];
+}
+- (UIStackView *)row:(NSArray *)views {
+    UIStackView *r=[[UIStackView alloc] initWithArrangedSubviews:views]; r.spacing=5;
+    r.distribution=UIStackViewDistributionFillEqually; return r;
+}
+- (UIButton *)button:(NSString *)text tag:(NSInteger)n {
+    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem]; b.tag=n;
+    [b setTitle:text forState:UIControlStateNormal]; b.layer.cornerRadius=7;
+    b.backgroundColor=UIColor.tertiarySystemFillColor;
+    [b addTarget:self action:@selector(press:) forControlEvents:UIControlEventTouchUpInside]; return b;
+}
+- (UIStackView *)palette:(int)base {
+    UIStackView *r=[self row:@[]];
+    for (int i=0;i<8;i++) {
+        UIButton *b=[self button:i?@"":@"A" tag:base+i]; b.backgroundColor=[self paint:i];
+        [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        b.layer.borderColor=UIColor.systemOrangeColor.CGColor; [r addArrangedSubview:b];
+    }
+    return r;
+}
+- (void)refresh {
+    unsigned char *v=rows+7*selected;
+    tabs.selectedSegmentIndex=selected;
+    sizeSlider.value=v[1]; alphaSlider.value=v[2];
+    visible.enabled=selected!=0;
+    int bits[]={0,2,4,1,8,16,32};
+    visible.on=!selected || (rows[49]&bits[selected]);
+    caption.text=[NSString stringWithFormat:@"Cỡ chữ %d%%  ·  Nền %d%%",v[1],v[2]];
+    for (int i=0;i<8;i++) {
+        inkRow.arrangedSubviews[i].layer.borderWidth=i==v[3]?3:0;
+        bgRow.arrangedSubviews[i].layer.borderWidth=i==v[4]?3:0;
+    }
+    CGFloat stack[9]={0};
+    for(int i=0;i<7;i++) {
+        unsigned char *s=rows+7*i; UILabel *l=chips[i];
+        l.hidden=i && !(rows[49]&bits[i]); if(l.hidden) continue;
+        l.textColor=s[3]?[self paint:s[3]]:UIColor.whiteColor;
+        l.backgroundColor=[(s[4]?[self paint:s[4]]:UIColor.blackColor) colorWithAlphaComponent:s[2]/100.];
+        l.font=[UIFont monospacedDigitSystemFontOfSize:MAX(9,s[1]*.12) weight:UIFontWeightSemibold];
+        l.layer.borderWidth=i==selected?2:0;
+        CGFloat w=MIN(canvas.bounds.size.width,l.intrinsicContentSize.width+18),h=l.font.lineHeight+9;
+        CGFloat dx=MAX(0,canvas.bounds.size.width-w),dy=MAX(0,canvas.bounds.size.height-h);
+        BOOL anchored=s[5]>100;
+        CGFloat x=anchored?dx*(s[0]%3)/2:dx*s[5]/100;
+        CGFloat y=anchored?dy*(s[0]/3)/2+stack[s[0]]:dy*s[6]/100;
+        if(anchored) stack[s[0]]+=h+2;
+        l.frame=CGRectMake(x,MIN(y,dy),w,h);
+    }
+    [canvas bringSubviewToFront:chips[selected]];
+}
+- (void)press:(UIButton *)b {
+    unsigned char *v=rows+7*selected;
+    if (b.tag>=20) v[4]=b.tag-20;
+    else if (b.tag>=10) v[3]=b.tag-10;
+    else if (b.tag==1) { unsigned char def[]={0,100,70,0,0,255,255}; memcpy(v,def,7); }
+    else if (b.tag==2) {
+        for(int i=0;i<7;i++){rows[i*7+5]=(i%2)*100; rows[i*7+6]=(i/2)*30;}
+    } else {
+        if(b.tag==3){memcpy(savedStats,rows,50); hasStats=YES;}
+        [self dismissViewControllerAnimated:YES completion:nil]; return;
+    }
+    [self refresh];
+}
+- (void)change:(UIControl *)sender {
+    if(sender==tabs) selected=tabs.selectedSegmentIndex;
+    else if(sender==sizeSlider) rows[selected*7+1]=lroundf(sizeSlider.value);
+    else if(sender==alphaSlider) rows[selected*7+2]=lroundf(alphaSlider.value);
+    else if(sender==visible) rows[49]^=(int[]){0,2,4,1,8,16,32}[selected];
+    [self refresh];
+}
+- (void)pick:(UITapGestureRecognizer *)g {selected=g.view.tag; [self refresh];}
+- (void)drag:(UIPanGestureRecognizer *)g {
+    selected=g.view.tag; CGPoint delta=[g translationInView:canvas];
+    if(g.state==UIGestureRecognizerStateBegan) [canvas bringSubviewToFront:g.view];
+
+    if(g.state==UIGestureRecognizerStateBegan) origin=g.view.frame.origin;
+    CGFloat dx=MAX(1,canvas.bounds.size.width-g.view.bounds.size.width);
+    CGFloat dy=MAX(1,canvas.bounds.size.height-g.view.bounds.size.height);
+    rows[selected*7+5]=round(MAX(0,MIN(100,(origin.x+delta.x)*100/dx)));
+    rows[selected*7+6]=round(MAX(0,MIN(100,(origin.y+delta.y)*100/dy)));
+    [self refresh];
+}
+- (UILabel *)label:(NSString *)text {
+    UILabel *l=[UILabel new];l.text=text;l.font=[UIFont systemFontOfSize:13 weight:UIFontWeightMedium];l.adjustsFontSizeToFitWidth=YES;return l;
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];self.overrideUserInterfaceStyle=UIUserInterfaceStyleDark;
+    self.view.backgroundColor=[self paint:2];
+    canvas=[UIView new];canvas.backgroundColor=[UIColor colorWithRed:.12 green:.19 blue:.24 alpha:1];canvas.layer.cornerRadius=12;
+    [self.view addSubview:canvas];
+    NSArray *names=@[@"60 FPS · 16.7 ms",@"CPU 7 ms",@"GPU 6 ms",@"iPhone · Metal",@"RAM 920 MB",@"Chunks 64",@"Nhiệt: ổn"];
+    for(int i=0;i<7;i++) {
+        UILabel *l=[self label:names[i]];chips[i]=l;l.tag=i;l.textAlignment=NSTextAlignmentCenter;
+        l.layer.cornerRadius=6;l.layer.masksToBounds=YES;l.layer.borderColor=UIColor.systemOrangeColor.CGColor;
+        l.userInteractionEnabled=YES;[canvas addSubview:l];
+        [l addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
+        [l addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(pick:)]];
+    }
+    tabs=[[UISegmentedControl alloc] initWithItems:@[@"FPS",@"CPU",@"GPU",@"Máy",@"RAM",@"World",@"Nhiệt"]];
+    sizeSlider=[UISlider new];sizeSlider.minimumValue=60;sizeSlider.maximumValue=200;
+    alphaSlider=[UISlider new];alphaSlider.maximumValue=100; visible=[UISwitch new];
+    for(UIControl *c in @[tabs,sizeSlider,alphaSlider,visible]) [c addTarget:self action:@selector(change:) forControlEvents:UIControlEventValueChanged];
+    caption=[self label:@""];inkRow=[self palette:10];bgRow=[self palette:20];
+    header=[self row:@[[self button:@"Hủy" tag:0],[self label:@"HUD · Số liệu mẫu"],[self button:@"Tách ô" tag:2],[self button:@"Lưu" tag:3]]];
+    [self.view addSubview:header];[self.view addSubview:tabs];
+    panel=[self row:@[[self row:@[[self label:@"Hiện ô"],visible,[self button:@"Đặt lại" tag:1]]],caption,[self row:@[[self label:@"Cỡ chữ"],sizeSlider]],[self row:@[[self label:@"Độ hiện nền"],alphaSlider]],[self label:@"Màu chữ · A = tự động"],inkRow,[self label:@"Màu nền"],bgRow]];
+    panel.axis=UILayoutConstraintAxisVertical;panel.spacing=2;[self.view addSubview:panel];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];CGRect r=CGRectInset(self.view.safeAreaLayoutGuide.layoutFrame,10,5);
+    header.frame=CGRectMake(r.origin.x,r.origin.y,r.size.width,34);
+    tabs.frame=CGRectMake(r.origin.x,r.origin.y+39,r.size.width,30);
+    r.origin.y+=76;r.size.height-=76;CGRect a,b;BOOL wide=r.size.width>r.size.height;
+    CGRectDivide(r,&a,&b,wide?MIN(320,r.size.width*.45):MIN(300,r.size.height*.5),wide?CGRectMaxXEdge:CGRectMaxYEdge);
+    panel.frame=CGRectInset(a,5,0);canvas.frame=CGRectInset(b,4,0);[self refresh];
+}
+@end
+int hp_stats(unsigned char *data,int poll) {
+    if(!NSThread.isMainThread) return 0;
+    if(poll){if(!hasStats)return 0;memcpy(data,savedStats,50);hasStats=NO;return 1;}
+    UIViewController *root=window().rootViewController;
+    if(!root||root.presentedViewController)return 0;
+    HPStats *editor=[HPStats new];memcpy(editor->rows,data,50);
+    editor.modalPresentationStyle=UIModalPresentationFullScreen;
+    [root presentViewController:editor animated:YES completion:nil];return 1;
+}
