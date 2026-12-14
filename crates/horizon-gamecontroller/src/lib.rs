@@ -1353,12 +1353,47 @@ pub mod pocket {
     use std::ffi::{CString, c_char};
     unsafe extern "C" {
         fn hp_cursor(x: f32, y: f32, size: f32, hx: f32, hy: f32) -> i32;
+        fn hp_process_time() -> f64;
+        fn hp_cores() -> i32;
+        fn hp_machine(out: *mut c_char, len: usize);
         fn hp_ui(action: i32, path: *const c_char) -> i32;
     }
     pub fn cursor(x: f32, y: f32, size: f32, hotspot: [u8; 2]) -> bool {
         let [a,b] = hotspot.map(|v| f32::from(v.min(100))/100.0);
         // SAFETY: UIKit is guarded by a main-thread check; all arguments are values.
         unsafe { hp_cursor(x, y, size, a, b) != 0 }
+    }
+    pub fn process_sample() -> (f64, i32) {
+        // SAFETY: both native calls return scalar snapshots and take no pointers.
+        unsafe { (hp_process_time(), hp_cores()) }
+    }
+    pub fn hardware() -> &'static str {
+        static INFO: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        INFO.get_or_init(|| {
+            let mut buf = [0u8; 128];
+            // SAFETY: hp_machine bounds the copy to the supplied writable buffer.
+            unsafe { hp_machine(buf.as_mut_ptr().cast(), buf.len()) };
+            let id = std::str::from_utf8(&buf[..buf.iter().position(|b| *b == 0).unwrap_or(buf.len())]).unwrap_or("?");
+            let model = match id {
+                "iPhone9,1" | "iPhone9,3" => "7 · A10", "iPhone9,2" | "iPhone9,4" => "7 Plus · A10",
+                "iPhone10,1" | "iPhone10,4" => "8 · A11", "iPhone10,2" | "iPhone10,5" => "8 Plus · A11",
+                "iPhone10,3" | "iPhone10,6" => "X · A11", "iPhone11,2" => "XS · A12",
+                "iPhone11,4" | "iPhone11,6" => "XS Max · A12 Bionic", "iPhone11,8" => "XR · A12",
+                "iPhone12,1" => "11 · A13", "iPhone12,3" => "11 Pro · A13", "iPhone12,5" => "11 Pro Max · A13",
+                "iPhone12,8" => "SE 2 · A13", "iPhone13,1" => "12 mini · A14", "iPhone13,2" => "12 · A14",
+                "iPhone13,3" => "12 Pro · A14", "iPhone13,4" => "12 Pro Max · A14",
+                "iPhone14,2" => "13 Pro · A15", "iPhone14,3" => "13 Pro Max · A15", "iPhone14,4" => "13 mini · A15",
+                "iPhone14,5" => "13 · A15", "iPhone14,6" => "SE 3 · A15", "iPhone14,7" => "14 · A15",
+                "iPhone14,8" => "14 Plus · A15", "iPhone15,2" => "14 Pro · A16", "iPhone15,3" => "14 Pro Max · A16",
+                "iPhone15,4" => "15 · A16", "iPhone15,5" => "15 Plus · A16", "iPhone16,1" => "15 Pro · A17 Pro",
+                "iPhone16,2" => "15 Pro Max · A17 Pro", "iPhone17,1" => "16 Pro · A18 Pro", "iPhone17,2" => "16 Pro Max · A18 Pro",
+                "iPhone17,3" => "16 · A18", "iPhone17,4" => "16 Plus · A18", "iPhone17,5" => "16e · A18",
+                "iPhone18,1" => "17 Pro · A19 Pro", "iPhone18,2" => "17 Pro Max · A19 Pro", "iPhone18,3" => "17 · A19",
+                "iPhone18,4" => "Air · A19 Pro", "iPhone18,5" => "17e · A19",
+                _ => return id.to_owned(),
+            };
+            format!("iPhone {model} ({id})")
+        })
     }
     pub fn ui(action: i32, path: Option<&std::path::Path>) -> i32 {
         let path = path.and_then(|p| CString::new(p.as_os_str().as_encoded_bytes()).ok());

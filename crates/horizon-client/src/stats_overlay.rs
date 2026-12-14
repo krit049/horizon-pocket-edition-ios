@@ -193,6 +193,39 @@ impl StatsView {
         }
     }
 
+    pub fn styled(ui: &mut Ui, lines: &[(String, u32)], styles: &[[u8;5];7]) {
+        fn group(line: &str) -> usize {
+            match line.split_whitespace().next().unwrap_or("") {
+                "CPU" => 1, "GPU" if !line.starts_with("GPU memory") => 2,
+                "RAM" | "GPU" => 4, "chunks" | "draw" => 5, "temp" | "thermal" => 6,
+                _ if line.contains(" fps ") || line == "no frames yet" => 0,
+                _ => 3,
+            }
+        }
+        fn paint(index: u8, default: u32) -> u32 {
+            if index == 0 { return default; }
+            color::hex([0,0xffffff,0x101218,0x68ef94,0x64caff,0xffd860,0xff6969,0xc79aff][index as usize],255)
+        }
+        let mut totals = [0.0;9];
+        for (line,_) in lines {
+            let [pos,scale,..] = styles[group(line)];
+            totals[pos as usize] += scale as f32 * 0.13 + 4.;
+        }
+        let mut offsets = [0.0;9];
+        for (line,tint) in lines {
+            let [pos,scale,alpha,ink,bg] = styles[group(line)];
+            let i = pos as usize;
+            let size = scale as f32 * 0.1;
+            let h = scale as f32 * 0.13 + 4.;
+            let w = ui.measure(Face::Regular,size,line)+10.;
+            let x = 5. + (ui.w-w-10.).max(0.) * (i%3) as f32 * 0.5;
+            let y = 5. + (ui.h-totals[i]-10.).max(0.) * (i/3) as f32 * 0.5 + offsets[i];
+            offsets[i] += h;
+            ui.rounded(x,y,w,h,3.,color::with_alpha(paint(bg,color::bg()),alpha as f32/100.));
+            ui.text(Face::Regular,size,x+5.,y+2.,paint(ink,*tint),line);
+        }
+    }
+
     /// `horizon-ctl perf`.
     pub fn json(&self) -> Value {
         let s = &self.system;

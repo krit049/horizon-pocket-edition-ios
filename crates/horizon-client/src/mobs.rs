@@ -1000,6 +1000,7 @@ pub struct Extra {
     /// A player's or mannequin's synced pose (`Entity.DATA_POSE`), which
     /// sets its box (`Avatar.POSES`).
     pub avatar_pose: crate::pose::Pose,
+    pub creative_flight: bool,
     /// `Entity.isSprinting` (`Entity.DATA_SHARED_FLAGS_ID`'s flag 3): the dust a
     /// player raises; a cat or ocelot dashing (`Cat/Ocelot.customServerAiStep`),
     /// which `LivingEntity.setSprinting`'s speed modifier makes faster.

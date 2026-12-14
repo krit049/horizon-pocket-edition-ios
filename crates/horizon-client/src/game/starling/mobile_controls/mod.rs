@@ -30,6 +30,8 @@ pub(super) struct MobileControls {
     pub touch_shield: bool,
     pub touch_aim: Option<[f32; 2]>,
     pub loaded: bool,
+    #[cfg(target_os = "ios")]
+    hid_sample: Option<(Instant, bool, bool)>,
     frame_at: Option<Instant>,
     was_in_menu: Option<bool>,
     /// The options changed the touch settings since they were last written (`mobile_options_apply`).
@@ -533,6 +535,26 @@ impl Game<'_> {
                 self.mobile.controls.sync_drawer();
                 self.settings.horizon = horizon_client::graphics::Graphics::load(&Self::game_dir());
                 self.apply_ui_settings();
+            }
+            // GameController reports wired and wireless HID through the same API.
+            // Recover touch controls after an adapter is removed, even without a key-up.
+            let now = Instant::now();
+            if self.mobile.hid_sample.is_none_or(|(at,_,_)| now.duration_since(at) >= std::time::Duration::from_millis(400)) {
+                let mouse = horizon_gamecontroller::mouse_connected();
+                let keyboard = horizon_gamecontroller::keyboard_connected();
+                if let Some((_, old_mouse, old_keyboard)) = self.mobile.hid_sample {
+                    if old_mouse && !mouse && self.captured { self.capture(false); }
+                    if old_keyboard && !keyboard {
+                        for key in std::mem::take(&mut self.mobile.hardware_keys) {
+                            self.android_key_up(key);
+                        }
+                    }
+                    if (old_mouse || old_keyboard) && !mouse && !keyboard
+                        && self.input_mode == horizon_client::input_mode::InputMode::KeyboardMouse {
+                        self.input_used(horizon_client::input_mode::InputMode::Touch);
+                    }
+                }
+                self.mobile.hid_sample = Some((now,mouse,keyboard));
             }
             let menu = self.pad_in_menu();
             horizon_gamecontroller::pocket::ui(if menu {9} else {10}, None);

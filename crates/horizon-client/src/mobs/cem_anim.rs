@@ -64,6 +64,10 @@ params! {
     "is_ridden" => Ridden, "is_riding" => Riding, "is_sitting" => Sitting,
     "is_sneaking" => Sneaking, "is_sprinting" => Sprinting, "is_tamed" => Tamed,
     "is_wet" => Wet, "is_climbing" => Climbing, "is_blocking" => Blocking,
+    "is_flying" => Flying, "is_sleeping" => Sleeping,
+    "main_shield" => MainShield, "off_shield" => OffShield,
+    "main_spear" => MainSpear, "off_spear" => OffSpear,
+    "main_map" => MainMap, "off_map" => OffMap,
     "is_crawling" => Crawling, "is_jumping" => Jumping, "is_swimming" => Swimming,
     "is_right_handed" => RightHanded, "is_swinging_right_arm" => SwingingRight,
     "is_swinging_left_arm" => SwingingLeft, "is_first_person_hand" => FirstPersonHand,
@@ -382,6 +386,24 @@ pub(super) fn compile_animation(
             };
             // A name that is nothing reads 0, once named in a warning: the line keeps its
             // place, as EMF keeps it ("will treat the variable as zero").
+            // Bridge the specific EMF player equipment predicates for which the
+            // client has synced state. Do not evaluate arbitrary NBT or regexes.
+            let resolved;
+            let src = if src.contains("nbt(") {
+                resolved = src.replace("nbt( abilities.flying, 1 )", "is_flying")
+                    .replace("nbt( abilities.flying, 0 )", "(!is_flying)")
+                    .replace("nbt( sleeping_pos, exists:true )", "is_sleeping")
+                    .replace("nbt( SleepingX, exists:true )", "is_sleeping")
+                    .replace("nbt(Inventory, raw:iregex:.*Slot:-106b.*shield.*)", "off_shield")
+                    .replace("nbt(Inventory, raw:iregex:.*Slot:-106b.*filled_map.*)", "off_map")
+                    .replace("nbt(SelectedItem.id, raw:iregex:.*shield.*)", "main_shield")
+                    .replace("nbt(equipment.offhand, raw:iregex:.*shield.*)", "off_shield")
+                    .replace("nbt(SelectedItem.id, raw:iregex:.*spear.*)", "main_spear")
+                    .replace("nbt(equipment.offhand, raw:iregex:.*spear.*)", "off_spear")
+                    .replace("nbt(SelectedItem.id, raw:iregex:.*filled_map.*)", "main_map")
+                    .replace("nbt(equipment.offhand, raw:iregex:.*filled_map.*)", "off_map");
+                resolved.as_str()
+            } else { &src[..] };
             let compiled = compile(src, &mut |name: &str| {
                 layout.slot(name, this, part).or_else(|| {
                     if unknown.insert(name.to_owned()) {
@@ -682,7 +704,15 @@ fn params(m: &Mob, s: &State, frame: &Frame, rule_index: f32, slots: &mut [f32])
             // `Entity.isVehicle`: SetPassengers names its first rider.
             Ridden => flag(m.extra.rider.is_some() || m.rider.is_some()),
             Climbing => flag(m.climbing),
-            Jumping => flag(!m.on_ground && m.velocity.y > 0.0),
+            Flying => flag(m.extra.creative_flight),
+            Sleeping => flag(m.extra.avatar_pose == crate::pose::Pose::Sleeping),
+            MainShield => flag(m.extra.main_hand_id().is_some_and(|id| id.contains("shield"))),
+            OffShield => flag(m.extra.off_hand_id().is_some_and(|id| id.contains("shield"))),
+            MainSpear => flag(m.extra.main_hand_id().is_some_and(|id| id.contains("spear"))),
+            OffSpear => flag(m.extra.off_hand_id().is_some_and(|id| id.contains("spear"))),
+            MainMap => flag(m.extra.main_hand_id().is_some_and(|id| id.contains("filled_map"))),
+            OffMap => flag(m.extra.off_hand_id().is_some_and(|id| id.contains("filled_map"))),
+            Jumping => flag(!m.on_ground && !m.extra.creative_flight && m.velocity.y > 0.0),
             Paused => flag(frame.paused),
             InGui => flag(IN_GUI.get()),
             FirstPerson => flag(frame.first_person),
@@ -995,6 +1025,25 @@ mod tests {
             swing: 0.0,
             baby: false,
             partial: 0.0,
+        }
+    }
+
+    #[test]
+    fn player_flight_and_landing_are_distinct() {
+        let model = bone("root", vec![]);
+        let animation = animate(&model, &[
+            ("root.tx", "nbt( abilities.flying, 1 )"),
+            ("root.ty", "nbt( abilities.flying, 0 )"),
+            ("root.tz", "is_jumping"),
+        ]);
+        let mut m = mob();
+        m.velocity.y = 0.5;
+        for (flight, grounded, expected) in [(true,false,[1.,0.,0.]), (false,false,[0.,1.,1.]), (false,true,[0.,1.,0.])] {
+            m.extra.creative_flight = flight;
+            m.on_ground = grounded;
+            let mut poses = Poses::new(&model);
+            animation.run_in(&Frame::default(), &m, &still(), &mut poses);
+            assert_eq!(poses.get("root")[..3], expected);
         }
     }
 

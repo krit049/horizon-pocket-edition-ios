@@ -211,3 +211,17 @@ int hp_ui(int action,const char *path) {
     }
     return 1;
 }
+
+#import <sys/utsname.h>
+void hp_machine(char *out, size_t len) {
+    struct utsname sys;
+    if (uname(&sys)==0) strlcpy(out,sys.machine,len);
+}
+
+#import <sys/resource.h>
+double hp_process_time(void) {
+    struct rusage r;
+    if (getrusage(RUSAGE_SELF, &r)) return -1;
+    return r.ru_utime.tv_sec + r.ru_stime.tv_sec + (r.ru_utime.tv_usec + r.ru_stime.tv_usec)*1e-6;
+}
+int hp_cores(void) { return (int)NSProcessInfo.processInfo.processorCount; }

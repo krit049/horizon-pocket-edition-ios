@@ -100,15 +100,14 @@ impl FrameGraph {
         let avg = |f: fn(&(f32, f32, f32)) -> f32| self.frames.iter().map(f).sum::<f32>() / n;
         let (frame, cpu, gpu) = (avg(|f| f.0), avg(|f| f.1), avg(|f| f.2));
         let worst = self.frames.iter().map(|f| f.0).fold(0.0f32, f32::max);
-        let cpu_pct = cpu / frame.max(0.001) * 100.0;
-        let gpu_pct = gpu / frame.max(0.001) * 100.0;
+        let gpu_time = if gpu > 0. { format!("{gpu:.1} ms") } else { "—".into() };
         let lines = [
             match self.dynamic_scale {
                 Some(scale) => format!("{:.0} fps  res {scale}%", 1000.0 / frame.max(0.001)),
                 None => format!("{:.0} fps", 1000.0 / frame.max(0.001)),
             },
             format!("frame {frame:.1} ms  max {worst:.1}"),
-            format!("cpu {cpu_pct:.0}%  gpu {gpu_pct:.0}%"),
+            format!("cpu {cpu:.1} ms  gpu {gpu_time}"),
         ];
         let width = 120.0f32.max(
             lines

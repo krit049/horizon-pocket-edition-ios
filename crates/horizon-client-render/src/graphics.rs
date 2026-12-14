@@ -1055,6 +1055,9 @@ pub struct Graphics {
     pub overlay: Overlay,
     /// Optional Full Stats rows. FPS and frame time always remain visible.
     pub stats_mask: u8,
+    pub stats_edit: u8,
+    /// FPS, CPU, GPU, device, RAM, world, thermal. Anchor, scale, alpha, foreground, background.
+    pub stats_style: [[u8; 5]; 7],
     /// World resolution as a percentage of the window's (50..=200).
     pub resolution_scale: u32,
     /// Dynamic Resolution: below 100%, `resolution_scale` is the floor, and the scale rises
@@ -1235,6 +1238,8 @@ impl Graphics {
             parallel_tick: ParallelTickMode::Off,
             overlay: Overlay::Off,
             stats_mask: 63,
+            stats_edit: 0,
+            stats_style: [[0, 100, 70, 0, 0]; 7],
             resolution_scale: 100,
             dynamic_resolution: false,
             target_fps: 60,
@@ -1510,6 +1515,18 @@ impl Graphics {
                     g.shader_pack = value.to_owned()
                 }
                 "shadersProfile" => g.shader_profile = value.to_owned(),
+                "statsStyle" => {
+                    for (style, row) in g.stats_style.iter_mut().zip(value.split(';')) {
+                        for (field, entry) in style.iter_mut().zip(row.split(',')) {
+                            if let Ok(n) = entry.parse::<u8>() { *field = n; }
+                        }
+                        style[0] %= 9;
+                        style[1] = style[1].clamp(60, 200);
+                        style[2] = style[2].min(100);
+                        style[3] %= 8;
+                        style[4] %= 8;
+                    }
+                }
                 "statsMask" => g.stats_mask = value.parse::<u8>().unwrap_or(g.stats_mask) & 63,
                 "overlay" => {
                     g.overlay = match value {
@@ -1606,6 +1623,11 @@ impl Graphics {
         if let Some(driver) = &self.hdr_failed_start {
             text += &format!("hdrFailedStart:{driver}\n");
         }
+        text += "statsStyle:";
+        for [anchor, size, opacity, ink, bg] in self.stats_style {
+            text += &format!("{anchor},{size},{opacity},{ink},{bg};");
+        }
+        text.push('\n');
         text += &self.blue_map.serialize();
         text
     }
@@ -2099,6 +2121,8 @@ mod tests {
             parallel_tick: ParallelTickMode::Auto,
             overlay: Overlay::Graph,
             stats_mask: 21,
+            stats_edit: 0,
+            stats_style: [[5,125,40,2,6];7],
             resolution_scale: 75,
             dynamic_resolution: false,
             target_fps: 60,

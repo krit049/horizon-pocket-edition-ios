@@ -21,6 +21,8 @@ pub(super) struct Perf {
     system: Sampler,
     panel: Vec<(String, u32)>,
     sampled: Option<(Instant, u8)>,
+    #[cfg(target_os = "ios")]
+    cpu_sample: Option<(Instant, f64)>,
     /// The GPU allocator's (allocated, reserved) bytes, and when they were taken.
     gpu_memory: Option<(Option<u64>, Option<u64>, Instant)>,
 }
@@ -88,11 +90,35 @@ impl Game<'_> {
             previous != mask || now.duration_since(at) >= Duration::from_millis(250)
         }) {
             let lines = self.stats_view().selected_lines(mask);
+            #[cfg(target_os = "ios")]
+            let lines = {
+                let mut panel = lines;
+                let (cpu, cores) = horizon_gamecontroller::pocket::process_sample();
+                if cpu >= 0.0 && cores > 0 {
+                    if let Some((at, before)) = self.stats_overlay.cpu_sample.replace((now,cpu)) {
+                        let elapsed = now.duration_since(at).as_secs_f64();
+                        if mask & 2 != 0 && elapsed > 0.05 && cpu >= before {
+                            let usage = (100.0 * (cpu-before) / elapsed / f64::from(cores)).min(100.);
+                            panel.push((format!("CPU app {usage:.1}% · {cores} cores"), horizon_client::ui_theme::color::MUTED));
+                        }
+                    }
+                }
+                if mask & 1 != 0 {
+                    panel.push((horizon_gamecontroller::pocket::hardware().into(), horizon_client::ui_theme::color::MUTED));
+                    let key = horizon_gamecontroller::keyboard_connected();
+                    let mouse = horizon_gamecontroller::mouse_connected();
+                    let pads = horizon_gamecontroller::controllers().len();
+                    if key || mouse || pads > 0 {
+                        panel.push((format!("HID · Keyboard {} · Mouse {} · Pad {pads}", u8::from(key), u8::from(mouse)), horizon_client::ui_theme::color::MUTED));
+                    }
+                }
+                panel
+            };
             self.stats_overlay.panel = lines;
             self.stats_overlay.sampled = Some((now, mask));
         }
         let mut ui = Ui::new(&self.gui.atlas, batch, (-1.0, -1.0));
-        StatsView::draw_lines(&mut ui, &self.stats_overlay.panel);
+        StatsView::styled(&mut ui, &self.stats_overlay.panel, &self.settings.horizon.stats_style);
         ui.finish();
     }
 

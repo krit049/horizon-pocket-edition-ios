@@ -182,7 +182,28 @@ pub fn install(
         progress,
     };
     let mut done = Vec::new();
-    job.add(project, false, 0, &mut done)?;
+    job.add(project, false, 0, &mut done, false)?;
+    Ok(done)
+}
+
+/// Resource packs may require portable content. No Java bytecode runs here.
+pub(super) fn pack_dependencies(
+    source: &dyn Source, mods: &[super::installed::Step], everything: bool,
+    home: &Path, progress: &dyn Fn(&str, f32),
+) -> Result<Vec<Entry>, String> {
+    let job = Job { source, everything, home, progress };
+    let mut done = Vec::new();
+    for step in mods {
+        let p = &step.project;
+        let file = step.version.file().ok_or_else(|| format!("Missing file: {}", p.title))?;
+        let check = check_file(home, source, file, &|f| progress(&p.title, f))?;
+        if check.verdict != Verdict::Works {
+            return Err(format!("{}: {}", p.title, check.summary));
+        }
+    }
+    for step in mods {
+        job.add(&step.project, true, 0, &mut done, true)?;
+    }
     Ok(done)
 }
 
@@ -201,6 +222,7 @@ impl Job<'_> {
         dependency: bool,
         depth: usize,
         done: &mut Vec<Entry>,
+        strict: bool,
     ) -> Result<(), String> {
         let Job {
             source,
@@ -214,7 +236,7 @@ impl Job<'_> {
         let (version, check) = check_project(home, source, project, everything, &|f| {
             progress(&format!("Checking {}", project.title), f)
         })?;
-        if check.verdict == Verdict::No {
+        if check.verdict == Verdict::No || (strict && check.verdict != Verdict::Works) {
             return Err(format!(
                 "{} doesn't run in Horizon: {}",
                 project.title, check.summary
@@ -223,12 +245,15 @@ impl Job<'_> {
         let mut skipped = check.skipped.clone();
         for id in &version.required {
             let Ok(needed) = source.project(id) else {
+                if strict { return Err(format!("{} needs {id}", project.title)); }
                 continue;
             };
             if needed.kind != Kind::Mod || depth >= MAX_DEPTH {
+                if strict { return Err(format!("{} needs {}", project.title, needed.title)); }
                 continue;
             }
-            match self.add(&needed, true, depth + 1, done) {
+            match self.add(&needed, true, depth + 1, done, strict) {
+                Err(why) if strict => return Err(why),
                 Ok(()) => {}
                 Err(_) if dependency => {}
                 Err(why) => skipped.push(format!("needs {}: {why}", needed.title)),

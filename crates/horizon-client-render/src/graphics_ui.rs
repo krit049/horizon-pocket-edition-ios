@@ -109,6 +109,12 @@ pub enum H {
     Pacing,
     Workers,
     ParallelTick,
+    StatsEdit,
+    StatsAnchor,
+    StatsSize,
+    StatsOpacity,
+    StatsInk,
+    StatsBg,
     StatsChip,
     StatsCpu,
     StatsGpu,
@@ -658,6 +664,12 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                     "Overlay",
                     vec![
                         h(H::Overlay, None, "Frame rate and frame times over the game, with a graph."),
+                        h(H::StatsEdit, None, "Full Stats: Chọn bộ đếm."),
+                        h(H::StatsAnchor, None, "Full Stats: Vị trí."),
+                        h(H::StatsSize, None, "Full Stats: Cỡ chữ."),
+                        h(H::StatsOpacity, None, "Full Stats: Độ hiện nền."),
+                        h(H::StatsInk, None, "Full Stats: Màu chữ."),
+                        h(H::StatsBg, None, "Full Stats: Màu nền."),
                         h(H::StatsChip, None, "Show in Full Stats: Chip and renderer."),
                         h(H::StatsCpu, None, "Show in Full Stats: CPU frame time."),
                         h(H::StatsGpu, None, "Show in Full Stats: GPU frame time."),
@@ -1147,6 +1159,15 @@ impl H {
                 "Smooth Gradients",
                 on_off(g.hdr_smooth_gradients && out.wide_frame_supported),
             ),
+            H::StatsEdit => labelled("Chọn bộ đếm", ["FPS", "CPU", "GPU", "Thiết bị", "RAM", "Thế giới", "Nhiệt"][g.stats_edit as usize]),
+            H::StatsAnchor => labelled("Vị trí", ["Trên trái", "Trên giữa", "Trên phải", "Giữa trái", "Giữa", "Giữa phải", "Dưới trái", "Dưới giữa", "Dưới phải"][g.stats_style[g.stats_edit as usize][0] as usize]),
+            H::StatsSize => labelled_percent("Cỡ chữ", g.stats_style[g.stats_edit as usize][1].into()),
+            H::StatsOpacity => labelled_percent("Độ hiện nền", g.stats_style[g.stats_edit as usize][2].into()),
+            H::StatsInk | H::StatsBg => {
+                let ink = self == H::StatsInk;
+                let color = g.stats_style[g.stats_edit as usize][if ink {3} else {4}];
+                labelled(if ink { "Màu chữ" } else { "Màu nền" }, ["Tự động", "Trắng", "Đen", "Xanh lá", "Lam", "Vàng", "Đỏ", "Tím"][color as usize])
+            }
             H::StatsChip => labelled("Chip and renderer", on_off(g.stats_mask & 1 != 0)),
             H::StatsCpu => labelled("CPU frame time", on_off(g.stats_mask & 2 != 0)),
             H::StatsGpu => labelled("GPU frame time", on_off(g.stats_mask & 4 != 0)),
@@ -1304,6 +1325,18 @@ impl H {
                     Pacing::Efficient => Pacing::Precise,
                     Pacing::Precise => Pacing::Efficient,
                 }
+            }
+            H::StatsEdit => g.stats_edit = step(&[0,1,2,3,4,5,6], g.stats_edit, back),
+            H::StatsAnchor | H::StatsSize | H::StatsOpacity | H::StatsInk | H::StatsBg => {
+                let style = &mut g.stats_style[g.stats_edit as usize];
+                let (i, values): (usize, &[u8]) = match self {
+                    H::StatsAnchor => (0, &[0,1,2,3,4,5,6,7,8]),
+                    H::StatsSize => (1, &[60,75,90,100,110,125,150,175,200]),
+                    H::StatsOpacity => (2, &[0,10,20,30,40,50,60,70,80,90,100]),
+                    H::StatsInk => (3, &[0,1,2,3,4,5,6,7]),
+                    _ => (4, &[0,1,2,3,4,5,6,7]),
+                };
+                style[i] = step(values, style[i], back);
             }
             H::StatsChip => g.stats_mask ^= 1,
             H::StatsCpu => g.stats_mask ^= 2,
@@ -1536,6 +1569,12 @@ impl Item {
                     H::Preset
                         | H::BlueMapAutoDetect
                         | H::BlueMapRadius
+                        | H::StatsEdit
+                        | H::StatsAnchor
+                        | H::StatsSize
+                        | H::StatsOpacity
+                        | H::StatsInk
+                        | H::StatsBg
                         | H::StatsChip
                         | H::StatsCpu
                         | H::StatsGpu

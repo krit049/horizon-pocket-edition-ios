@@ -197,13 +197,27 @@ fn add(
             )
         })?;
         // The iOS renderer reads EMF models and ETF textures without Java.
+        // OptiFine CTM rules are loaded automatically by connected.rs.
         if cfg!(target_os = "ios")
             && project.kind == Kind::ResourcePack
             && needed.kind == Kind::Mod
             && needed.source == SourceId::Modrinth
-            && (matches!(needed.id.as_str(), "4I1XuqiY" | "BVzZfTc1")
-                || matches!(needed.slug.as_str(), "entity-model-features" | "entitytexturefeatures"))
+            && (matches!(needed.id.as_str(), "4I1XuqiY" | "BVzZfTc1" | "1IjD5062")
+                || matches!(needed.slug.as_str(), "entity-model-features" | "entitytexturefeatures" | "continuity"))
         {
+            continue;
+        }
+        if cfg!(target_os = "ios") && project.kind == Kind::ResourcePack
+            && needed.kind == Kind::Mod && needed.source == SourceId::Modrinth
+        {
+            // Keep Java packages out of resourcepacks. The port checker below
+            // must approve their data before the resource pack is installed.
+            if !steps.iter().any(|step| step.project.id == needed.id) {
+                let versions = source.versions(&needed)?;
+                let version = pick(Kind::Mod, &versions, everything).cloned()
+                    .ok_or_else(|| format!("{} needs a compatible {}", project.title, needed.title))?;
+                steps.push(Step { project: needed, version, dependency: true });
+            }
             continue;
         }
         if needed.kind.folder().is_none() {
@@ -235,14 +249,11 @@ pub fn install(
     if project.kind == Kind::Mod {
         return super::java::install(source, project, everything, home, progress);
     }
-    let steps = plan(source, project, everything)?;
-    put(
-        source,
-        steps,
-        home,
-        &|kind| kind.folder().expect("plan keeps folder kinds"),
-        progress,
-    )
+    let (mods, files): (Vec<_>, Vec<_>) = plan(source, project, everything)?
+        .into_iter().partition(|s| s.project.kind == Kind::Mod);
+    let mut done = super::java::pack_dependencies(source, &mods, everything, home, progress)?;
+    done.extend(put(source, files, home, &|kind| kind.folder().expect("folder kind"), progress)?);
+    Ok(done)
 }
 
 /// Downloads each step's file into `home`, in the folder `folder` names for its kind, and lists
