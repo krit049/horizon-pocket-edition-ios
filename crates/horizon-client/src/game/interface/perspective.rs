@@ -547,7 +547,8 @@ impl Game<'_> {
         let in_water = p.fluids.was_touching_water;
         let in_lava = p.is_in_lava();
         let ticks_frozen = p.ticks_frozen;
-        let movement_flags = (p.ground.on_ground, p.on_climbable, p.sprinting, p.flying);
+        let jumping = p.jumping;
+        let movement_flags = (p.ground.on_ground, p.on_climbable, p.sprinting, p.flying && !fall_flying);
         let (yaw, pitch) = (self.yaw, self.pitch);
         let main = self.inventory[self.selected].clone();
         let off = self.offhand.as_ref().map(|s| s.item.clone());
@@ -656,6 +657,7 @@ impl Game<'_> {
         m.extra.passenger = riding;
         m.extra.previous_velocity = m.velocity;
         m.velocity = velocity;
+        m.extra.local_jump_input = Some(jumping);
         m.extra.fall_flying = fall_flying;
         m.extra.fall_fly_ticks = fly_ticks;
         m.extra.auto_spin_attack = spinning;

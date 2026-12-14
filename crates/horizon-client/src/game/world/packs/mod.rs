@@ -51,6 +51,33 @@ pub fn open_uri(uri: &str) {
         log::warn!("Horizon: could not open URI {uri}: {error}");
     }
 }
+
+// An iOS jetsam kill or a force quit cannot reach selection_reload_failed.
+// Preserve the exact interrupted list, never delete the user's archives.
+#[cfg(target_os = "ios")]
+pub(super) fn mark_loading(selected: &[String]) {
+    let path = Game::options_path().with_file_name(".pack-loading.json");
+    if selected.is_empty() {
+        let _ = std::fs::remove_file(path);
+    } else if let Ok(bytes) = serde_json::to_vec(selected) {
+        let _ = std::fs::write(path, bytes);
+    }
+}
+
+#[cfg(target_os = "ios")]
+pub(super) fn recover_loading(selected: &mut Vec<String>) -> bool {
+    let path = Game::options_path().with_file_name(".pack-loading.json");
+    let Some(previous) = std::fs::read(&path).ok()
+        .and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()) else {return false};
+    if previous != *selected || selected.is_empty() {return false;}
+    let _ = std::fs::rename(&path, path.with_file_name("interrupted-packs.json"));
+    let count = selected.len();
+    selected.retain(|id| !id.to_ascii_lowercase().contains("patrix"));
+    if selected.len() == count { selected.clear(); }
+    log::warn!("Interrupted resource load: disabled {} pack entries; see interrupted-packs.json", count-selected.len());
+    true
+}
+
 /// The resource root to load from: the selection and a server's packs, which go on top
 /// (`Pack.Position.TOP`, fixed), laid over `base`. `base` is the mods' content root
 /// ([`super::mods::content_root`] of `vanilla`), so mod resources sit below the player's packs
@@ -320,6 +347,8 @@ impl Game<'_> {
             self.pending_pack_reload = true;
             return;
         }
+        #[cfg(target_os = "ios")]
+        mark_loading(&self.settings.resource_packs);
         if let Err(e) = self.spawn_pack_reload(ReloadKind::Selection) {
             self.selection_reload_failed(&format!("could not start the pack reload: {e}"));
         }
@@ -458,6 +487,8 @@ impl Game<'_> {
             staged.and_then(|staged| self.apply_staged_pack(staged).map_err(|e| e.to_string()));
         match kind {
             ReloadKind::Selection => {
+                #[cfg(target_os = "ios")]
+                mark_loading(&[]);
                 self.mods_reloaded(result.is_ok());
                 if let Err(e) = result {
                     self.selection_reload_failed(&e);

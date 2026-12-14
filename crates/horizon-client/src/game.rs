@@ -11773,6 +11773,10 @@ pub(crate) fn run_with(
     let first_start = !options_txt.exists();
     #[allow(unused_mut)]
     let mut early_settings = Settings::load(&options_txt);
+    #[cfg(target_os = "ios")]
+    if packs::recover_loading(&mut early_settings.resource_packs) {
+        early_settings.save(&options_txt);
+    }
     // A phone's first start: settings for what it can take, saved before anything reads them.
     #[cfg(any(target_os = "android", target_os = "ios"))]
     if first_start && let Some(tier) = horizon_client::system_stats::Tier::here() {

@@ -411,6 +411,8 @@ pub(super) fn spawn_loader(
     #[cfg(any(target_os = "android", target_os = "ios"))]
     crate::diagnostics::checkpoint("resource_loading", || serde_json::json!({}));
     let (sender, receiver) = std::sync::mpsc::channel();
+    #[cfg(target_os = "ios")]
+    packs::mark_loading(&settings.resource_packs);
     let settings = settings.clone();
     let vanilla_root = vanilla_root.to_path_buf();
     let mut mod_sources = options.mods.clone();
@@ -689,6 +691,8 @@ impl Loading {
                 match self.receiver.try_recv() {
                     Ok(LoaderMsg::Ui(gui, root)) => self.set_ui(gui, root),
                     Ok(LoaderMsg::Done(result)) => {
+                        #[cfg(target_os = "ios")]
+                        if result.is_ok() { packs::mark_loading(&[]); }
                         self.loaded = Some(result);
                         self.delivered = true;
                         break;

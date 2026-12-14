@@ -623,7 +623,9 @@ fn params(m: &Mob, s: &State, frame: &Frame, rule_index: f32, slots: &mut [f32])
     // Elytra flight, the same flag the vanilla humanoid animation poses from.
     let glide_pose = m.extra.fall_flying;
     // The arm the current swing moves: the main arm unless the swing named its hand.
-    let swinging = m.ai.swinging || m.extra.swing_right_arm.is_some();
+    // Keep the arm active through the interpolated last attack frame.
+    let swinging = m.ai.swinging || m.extra.swing_right_arm.is_some()
+        || (m.extra.local_jump_input.is_some() && s.swing > 0.0 && s.swing < 1.0);
     let swing_right = m.extra.swing_right_arm.unwrap_or(!m.main_arm_left());
     // `HumanoidArm`'s items: the main hand is on the main arm.
     let (right_hand, left_hand) = if m.main_arm_left() {
@@ -712,7 +714,9 @@ fn params(m: &Mob, s: &State, frame: &Frame, rule_index: f32, slots: &mut [f32])
             OffSpear => flag(m.extra.off_hand_id().is_some_and(|id| id.contains("spear"))),
             MainMap => flag(m.extra.main_hand_id().is_some_and(|id| id.contains("filled_map"))),
             OffMap => flag(m.extra.off_hand_id().is_some_and(|id| id.contains("filled_map"))),
-            Jumping => flag(!m.on_ground && !m.extra.creative_flight && m.velocity.y > 0.0),
+            // A jump input can precede takeoff. Rising during flight is not a jump.
+            Jumping => flag(!glide_pose && !m.extra.creative_flight
+                && m.extra.local_jump_input.unwrap_or(!m.on_ground && m.velocity.y > 0.0)),
             Paused => flag(frame.paused),
             InGui => flag(IN_GUI.get()),
             FirstPerson => flag(frame.first_person),

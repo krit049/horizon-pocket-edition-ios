@@ -1001,6 +1001,7 @@ pub struct Extra {
     /// sets its box (`Avatar.POSES`).
     pub avatar_pose: crate::pose::Pose,
     pub creative_flight: bool,
+    pub local_jump_input: Option<bool>,
     /// `Entity.isSprinting` (`Entity.DATA_SHARED_FLAGS_ID`'s flag 3): the dust a
     /// player raises; a cat or ocelot dashing (`Cat/Ocelot.customServerAiStep`),
     /// which `LivingEntity.setSprinting`'s speed modifier makes faster.
