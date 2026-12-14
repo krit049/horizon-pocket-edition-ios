@@ -1,7 +1,7 @@
 # Horizon PE: Shared Worlds + Mods
 
 > **This page is about one edition.** Download it from the [README](../README.md#download). It is
-> Horizon PE: Shared Worlds ([shared worlds and voice chat](shared-worlds.md)) with 26 native
+> Horizon PE: Shared Worlds ([shared worlds and voice chat](shared-worlds.md)) with 27 native
 > mods compiled in, buttons for them, and defaults chosen for a phone. Punchy PE
 > and Lively Hands are optional Catalog entries, not built into the default app.
 
@@ -13,13 +13,14 @@
 
 ## The mods, their authors and licences
 
-All 26 built-in mods are in the app from the first start. **Options > Mods** lists them: turn one off
+All 27 built-in mods are in the app from the first start. **Options > Mods** lists them: turn one off
 there, or open it to change its settings and keys. The two optional animation mods are listed in
 the Catalog section below. Their sources, as built, are in the edition's branch:
 [`native-mods/`](https://github.com/shopifygav222/horizon-pocket-edition-ios/tree/shared-worlds-mods/native-mods).
 
 | Mod | Version | What it does | Author | Licence | Source |
 | --- | --- | --- | --- | --- | --- |
+| ViaHorizon | 0.8.8-dev | Translate supported older Java server protocols; automatic or manual version selection | hhhhsffd | See upstream | [ViaHorizon release](https://github.com/hhhhsffd/viahorizon/releases/tag/v0.8.8-dev) |
 | Waymap | 0.2.1 | Waypoints you name and colour, in the world and on a minimap | Aron (screen model after Nirokx's horizon-waypoints) | MIT | [Lauch2/horizon-waymap-mod](https://github.com/Lauch2/horizon-waymap-mod) |
 | Zoom | 2.0.0 | Hold a key to zoom in | Horizon | MIT | [horizon-rust/horizon-mods](https://github.com/horizon-rust/horizon-mods/tree/main/native/zoom) |
 | Jade | 26.3.8 | Says what you are looking at | Snownee; Horizon port by Joeypc6 | CC BY-NC-SA 4.0 | [Joeypc6/Jade-Horizon](https://github.com/Joeypc6/Jade-Horizon) |
@@ -153,7 +154,7 @@ stays against the hotbar or its corner.
 ## In a shared world
 
 Friends on this edition and friends on Horizon PE: Shared Worlds play in the same shared world.
-None of the 26 built-in mods adds a block or an item of its own, so nothing is missing for anyone.
+None of the 27 built-in mods adds a block or an item of its own, so nothing is missing for anyone.
 
 | Works for you wherever you are | Works only while the **host** has it |
 | --- | --- |

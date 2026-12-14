@@ -151,7 +151,7 @@ HUDs. A row marked **OLDER · 30-60 MIN** needs the whole game built, so a build
 to 60 minutes; the Mods page names that mod before you tap **Build**. A mod's page says when its
 author calls it unfinished.
 
-**Servers of older versions.** **ViaHorizon**, in the **Older** tab, lets you join servers of
+**Servers of older versions.** **ViaHorizon 0.8.8-dev** is included in Shared Worlds + Mods. Select the server version under **Options > Mods > ViaHorizon > Configure** or leave automatic detection on. It lets you join servers of
 Minecraft 1.8 up to 1.21. Your character still moves by today's rules, so a server with strict
 anti-cheat, such as Hypixel, may pull you back now and then; Hypixel takes today's version itself,
 so join it without ViaHorizon.

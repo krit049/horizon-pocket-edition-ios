@@ -146,6 +146,14 @@ jobs:
           PY
           python3 tools/ios_native_mods.py fetch "$RUNNER_TEMP/index.json" "$RUNNER_TEMP/native" ${MODS//,/ }
           python3 tools/ios_native_mods.py info "$RUNNER_TEMP/native" "$GITHUB_SHA" > "$RUNNER_TEMP/native-mods.json"
+          if [[ " ${MODS//,/ } " == *" viahorizon "* ]]; then
+            python3 - "$RUNNER_TEMP/native-mods.json" <<'PY'
+          import json, sys
+          mods = json.load(open(sys.argv[1]))['mods']
+          if not any(m['id'] == 'viahorizon' and m['version'] == '0.8.8-dev' for m in mods):
+              sys.exit('Required ViaHorizon 0.8.8-dev missing from native stage')
+          PY
+          fi
       - name: Install Rust
         run: bash tools/ci/rustup_install.sh --profile minimal
       - uses: Swatinem/rust-cache@v2
