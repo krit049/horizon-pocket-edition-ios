@@ -26,7 +26,7 @@ fn decode(bytes: &[u8]) -> Option<super::PackedImage> {
         return None;
     }
     let (width, height, pixels) = super::decode_bytes(bytes).ok()?;
-    if (width, height) != (w, h) || !pixels.chunks_exact(4).any(|p| p[3] != 0) {
+    if (width, height) != (w, h) || !pixels.as_chunks::<4>().0.iter().any(|p| p[3] != 0) {
         return None;
     }
     Some((SPRITE.to_owned(), w, h, pixels))
@@ -56,7 +56,7 @@ fn frames(data: &[u8]) -> Option<(Vec<super::PackedImage>, Timeline)> {
         let (ms, divisor) = frame.delay().numer_denom_ms();
         end += u64::from((ms / divisor.max(1)).max(20));
         let pixels = frame.into_buffer().into_raw();
-        visible |= pixels.chunks_exact(4).any(|p| p[3] != 0);
+        visible |= pixels.as_chunks::<4>().0.iter().any(|p| p[3] != 0);
         let name = format!("{SPRITE}_{i}");
         timing.push((end, name.clone()));
         images.push((name, w, h, pixels));

@@ -238,8 +238,9 @@ impl Game<'_> {
         for (i,text) in panel.rows.iter().enumerate() {
             let tint = if i==0 { 0x70dcff } else if text.contains("Critical") || text.contains("Serious") { 0xff9367 } else { 0xe6f0ff };
             let size = line*0.78;
-            let label = ui.fit_text(Face::Mono,size,text,w-16.);
-            ui.text(Face::Mono,size,x+8.,y+5.+line*i as f32,hex(tint,255),&label);
+            let width = ui.measure(Face::Mono, size, text).max(1.);
+            let size = size * ((w - 16.) / width).min(1.);
+            ui.text(Face::Mono,size,x+8.,y+5.+line*i as f32,hex(tint,255),text);
         }
         let step = (w-16.)/64.;
         let base = graph+24.;
