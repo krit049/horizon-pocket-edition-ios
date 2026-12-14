@@ -43,6 +43,7 @@ impl Launcher {
             None
         };
         let c = &self.catalog.config;
+        let vi = self.language_profile.is_some_and(|v| v.1);
         let mut deletes = Vec::new();
         let (title, help, choices) = match kind {
             Kind::Display(option) => {
@@ -216,11 +217,11 @@ impl Launcher {
                     .map(|id| {
                         (
                             // As the Play page counts them: Profile 1 is the game folder (0).
-                            format!("Profile {}", id + 1),
+                            format!("{} {}", if vi { "Hồ sơ" } else { "Profile" }, id + 1),
                             if id == 0 {
-                                "Default profile".into()
+                                (if vi { "Hồ sơ mặc định" } else { "Default profile" }).into()
                             } else {
-                                "Separate saves, mods and packs".into()
+                                (if vi { "Thế giới, mod và tài nguyên riêng" } else { "Separate saves, mods and packs" }).into()
                             },
                             Action::ChooseProfile(id),
                             id == c.profile,
@@ -229,15 +230,15 @@ impl Launcher {
                     .collect();
                 if let Some(id) = next {
                     choices.push((
-                        "Create profile".into(),
-                        format!("Create Profile {}", id + 1),
+                        (if vi { "+ Tạo hồ sơ" } else { "+ Create profile" }).into(),
+                        format!("{} {}", if vi { "Tạo hồ sơ" } else { "Create Profile" }, id + 1),
                         Action::ChooseProfile(id),
                         false,
                     ));
                 }
                 (
-                    "Choose profile",
-                    "Each profile keeps its own game settings and saves.",
+                    if vi { "Hồ sơ Horizon" } else { "Choose profile" },
+                    if vi { "Mỗi hồ sơ có cài đặt và thế giới riêng." } else { "Each profile keeps its own game settings and saves." },
                     choices,
                 )
             }
@@ -392,12 +393,21 @@ impl Chooser {
             (self.choices.len() as f32 * 84.0 - (height - 237.0)).max(0.0),
         ]
     }
-    pub fn draw(&mut self, ui: &mut Ui, targets: &mut Vec<([f32; 4], Action)>, modal_anim: f32) {
+    pub fn draw(&mut self, ui: &mut Ui, targets: &mut Vec<([f32; 4], Action)>, modal_anim: f32, desktop: bool) {
         let (w, h) = (ui.w, ui.h);
+        let vietnamese = ui.launcher_vi;
         let theme = crate::ha_launcher::client::ui_theme::active_theme();
         let slide = (1.0 - modal_anim.clamp(0.0, 1.0)) * 16.0;
         targets.clear();
-        ui.draw_theme_background(0.0, 0.0, w, h, &theme);
+        if desktop {
+            use crate::ha_launcher::client::ui_theme::color::hex;
+            ui.rounded(0., 0., w, h, 0., hex(0x060517, 165));
+            ui.rounded(16., 14. + slide, w-32., h-30., 15., with_alpha(theme.surface, 0.96));
+            ui.border(16., 14. + slide, w-32., h-30., 15., theme.border);
+            button_rounded(ui, targets, [w-73., 25.+slide, 42., 36.], "×", Action::Dismiss, false, 8.);
+        } else {
+            ui.draw_theme_background(0.0, 0.0, w, h, &theme);
+        }
         ui.text(
             Face::SemiBold,
             24.0,
@@ -494,7 +504,7 @@ impl Chooser {
                 let r = [w - 48.0 - 96.0, y + 17.0, 96.0, 40.0];
                 ui.rounded(r[0], r[1], r[2], r[3], 10.0, with_alpha(theme.danger, 0.16));
                 ui.border(r[0], r[1], r[2], r[3], 10.0, theme.danger);
-                ui.centered_fit(Face::Medium, 14.0, r, theme.danger, "Delete");
+                ui.centered_fit(Face::Medium, 14.0, r, theme.danger, if ui.launcher_vi { "Xóa" } else { "Delete" });
                 if let Some(c) = ui.clip_rect(r) {
                     targets.push((c, delete));
                 }
@@ -505,7 +515,7 @@ impl Chooser {
             ui,
             targets,
             [32.0, h - 74.0, 160.0, 44.0],
-            "Cancel",
+            if vietnamese { "Hủy" } else { "Cancel" },
             Action::Dismiss,
             false,
             10.0,

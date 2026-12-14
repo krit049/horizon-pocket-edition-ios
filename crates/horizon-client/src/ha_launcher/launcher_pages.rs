@@ -7,6 +7,8 @@ use crate::ha_launcher::client::{
 };
 #[path = "display_settings.rs"]
 mod display_settings;
+#[path = "desktop_home.rs"]
+mod desktop_home;
 use crate::ha_launcher::game::Renderer;
 use std::sync::atomic::Ordering;
 use winit::{
@@ -1193,23 +1195,26 @@ impl Launcher {
         };
         let (w, h) = (ui.w, ui.h);
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
-        ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
-
         let desktop = self.catalog.config.desktop_shell;
+        let glass_home = desktop && self.catalog.page == Page::Play && w >= 520. && h >= 300.
+            && !self.launching && self.worker.is_none() && !(self.catalog.downloading.is_some() && self.catalog.busy());
+        if !glass_home { ui.draw_theme_background(0.0, 0.0, w, h, &active_th); }
         let sidebar_w = if desktop { (w * 0.21).clamp(126., 206.) }
             else if w < 560.0 { 136.0 } else { 184.0 };
-        if desktop {
+        if desktop && !glass_home {
             // Horizon PC Night: full-height plate, edge stroke, compact selected rows.
             ui.rounded(0., 0., sidebar_w, h, 0., my3_surface());
             ui.rounded(sidebar_w, 0., 1., h, 0., my3_border());
         }
         // ---- Top Header Bar (brand lockup ... account pill) ----
-        ui.horizon_logo(18.0, 12.0, 28.0);
+
         let account_name = self
             .login
             .profile
             .clone()
             .unwrap_or_else(|| self.catalog.config.name.clone());
+        if !glass_home {
+        ui.horizon_logo(18.0, 12.0, 28.0);
         let account_text_w = ui.measure(Face::Medium, 13.5, &account_name).min(136.0);
         let pill_w = (account_text_w + 64.0).clamp(114.0, 204.0);
         let pill_x = (w - 18.0 - pill_w).max(190.0);
@@ -1298,6 +1303,7 @@ impl Launcher {
             0.0,
             my3_border(),
         );
+        }
         let nav_start_y = 62.0;
         let nav_step = ((h - nav_start_y - 14.0) / Page::ALL.len() as f32).clamp(26.0, 48.0);
         let nav_h = (nav_step - 3.0).clamp(24.0, 41.0);
@@ -1320,6 +1326,7 @@ impl Launcher {
             self.catalog.sections,
         );
 
+        if !glass_home {
         // Draw gliding MY3 active indicator pill
         ui.rounded(
             10.0,
@@ -1359,6 +1366,7 @@ impl Launcher {
                 .push(([nx, ny, nw, nav_h], Action::Page(*page)));
         }
 
+        }
         // ---- Main Content Area (with smooth slide transition offset) ----
         let content_x = sidebar_w + 22.0;
         let content_w = (w - content_x - 22.0).max(160.0);
@@ -1491,6 +1499,11 @@ impl Launcher {
                     Action::PauseInstall,
                     Action::CancelInstall,
                 );
+            } else if glass_home {
+                self.list_targets.clear();
+                self.list_view = None;
+                desktop_home::draw(&mut ui, &mut self.targets, &account_name,
+                    self.catalog.config.profile, installed, &self.app_version);
             } else {
                 let card_y = 66.0 + slide_y;
                 let card_h = if desktop { (h - 174.).clamp(132., 312.) } else { (h - 178.0).clamp(220.0, 280.0) };
@@ -2030,7 +2043,7 @@ impl Launcher {
                     &fitted,
                 );
             }
-            if page == Page::Play
+            if (page == Page::Play && !glass_home)
                 || (page == Page::Settings
                     && self.catalog.settings_category == SettingsCategory::Overview)
             {
@@ -2062,7 +2075,7 @@ impl Launcher {
             );
         }
         if let Some(chooser) = &mut self.chooser {
-            chooser.draw(&mut ui, &mut self.targets, self.anim.modal_anim);
+            chooser.draw(&mut ui, &mut self.targets, self.anim.modal_anim, desktop);
             self.list_targets = chooser.navigation(ui.w);
             self.list_view = Some(chooser.viewport(ui.h));
         }

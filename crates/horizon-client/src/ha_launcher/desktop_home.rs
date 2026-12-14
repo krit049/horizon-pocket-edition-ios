@@ -1,0 +1,82 @@
+//! Touch adaptation of launcher's glass_home, glass_home_tabs and sky.
+use super::*;
+use crate::ha_launcher::client::ui_theme::GradientDirection;
+
+fn sky(ui: &mut Ui, w: f32, h: f32) {
+    let c = color::hex;
+    ui.fill_gradient(0., 0., w, h, GradientDirection::Vertical,
+        c(0x09091a,255), c(0xc35b81,255), Some((0.52,c(0x201948,255))),32);
+    for i in 1..80 {
+        ui.rounded((i*137%223) as f32*w/223., (i*i*31%251) as f32*h/440.,
+            1.4,1.4,0.,c(0xe8ddff,110));
+    }
+    let r = h * 0.115;
+    for i in (0..9).rev() {
+        let a = r * (1. + i as f32 * 0.19);
+        ui.rounded(w*0.72-a,h*0.78-a,2.*a,2.*a,a,c(0xffb565,if i==0 {210} else {24}));
+    }
+    for i in 0..6 {
+        ui.rounded(w*0.72-r,h*0.78+i as f32*r/6.,2.*r,2.,0.,c(0xb85478,190));
+    }
+    for layer in 0..2 {
+        for i in 0..48 {
+            let y = h * (0.83 + layer as f32*0.08 + ((i*17+i*i+layer*5)%13) as f32*0.005);
+            ui.rounded(i as f32*w/48.,y,w/48.+1.,h-y,0.,c(if layer==0 {0x392050} else {0x110d23},255));
+        }
+    }
+}
+
+fn chip(ui: &mut Ui, targets: &mut Vec<([f32;4],Action)>, rect:[f32;4], label:&str, action:Action, primary:bool) {
+    let [x,y,w,h]=rect;
+    ui.rounded(x,y,w,h,7.,color::hex(if primary {0x654af6} else {0x38354f},if primary {255} else {187}));
+    ui.centered_fit(Face::SemiBold,13.,rect,color::hex(0xffffff,255),label);
+    targets.push((rect,action));
+}
+
+pub(super) fn draw(ui:&mut Ui, targets:&mut Vec<([f32;4],Action)>, account:&str, profile:u32, installed:bool, version:&str) {
+    let (w,h,vi)=(ui.w,ui.h,ui.launcher_vi);
+    let c=color::hex;
+    sky(ui,w,h);
+    targets.clear();
+    let side=(w*0.17).clamp(116.,178.);
+    let x=side+26.;
+    let width=w-x-16.;
+    ui.rounded(10.,10.,side,h-20.,13.,c(0x25233d,215));
+    chip(ui,targets,[17.,19.,side-14.,35.],if vi {"Hồ sơ   +"} else {"Instances   +"},Action::Profile,false);
+    let name=format!("Horizon  {}",profile+1);
+    chip(ui,targets,[17.,60.,side-14.,41.],&name,Action::Profile,false);
+    chip(ui,targets,[17.,h-103.,side-14.,37.],"GitHub",Action::Repository,true);
+    ui.centered_fit(Face::Regular,11.,[15.,h-62.,side-10.,28.],c(0xd0cce6,255),version);
+    let acc=(width*0.22).min(154.);
+    let tab=(width-acc-8.)/4.;
+    for (i,(label,page)) in [(if vi {"Trang chủ"} else {"Home"},Page::Play),("Mods",Page::Mods),
+        (if vi {"Ngoại hình"} else {"Wardrobe"},Page::Skins),(if vi {"Cài đặt"} else {"Settings"},Page::Settings)].into_iter().enumerate() {
+        chip(ui,targets,[x+i as f32*tab,14.,tab-3.,35.],label,Action::Page(page),i==0);
+    }
+    chip(ui,targets,[w-16.-acc,14.,acc,35.],account,Action::Account,false);
+    let y=(h*0.18).max(58.);
+    ui.text(Face::Medium,12.,x,y,c(0xcfc9ff,255),"Rust Edition   /   Starling iOS");
+    ui.text(Face::SemiBold,30.,x,y+19.,c(0xffffff,255),"Horizon");
+    let play=if installed {if vi {"Chơi"} else {"Play"}} else if vi {"Thiết lập"} else {"Set up"};
+    for (i,(label,action)) in [(play,Action::Play),("26.3  ·  iOS",Action::Profile),
+        (if vi {"Thư mục"} else {"Folders"},Action::GameFiles),(if vi {"Nhật ký"} else {"Logs"},Action::Logs)].into_iter().enumerate() {
+        let step=(width/4.).min(144.);
+        chip(ui,targets,[x+i as f32*step,y+68.,step-6.,40.],label,action,i==0);
+    }
+    let panel=y+124.;
+    ui.rounded(x,panel,width,h-panel-43.,12.,c(0x211e3b,164));
+    for (i,(label,action)) in [(if vi {"Đã cài"} else {"Installed"},Action::Page(Page::Installed)),
+        (if vi {"Thế giới"} else {"Worlds"},Action::WorldFiles),
+        (if vi {"Tài nguyên"} else {"Packs"},Action::Page(Page::Packs)),("Shaders",Action::Page(Page::Shaders))].into_iter().enumerate() {
+        let step=(width-12.)/4.;
+        chip(ui,targets,[x+8.+i as f32*step,panel+8.,step-4.,36.],label,action,false);
+    }
+    if h-panel>128. {
+        ui.text(Face::SemiBold,14.,x+16.,panel+54.,c(0xffffff,255),if vi {"Cập nhật 1.1.8"} else {"Patch log  ·  1.1.8"});
+        if h-panel>155. {
+            let line=if vi {"Con trỏ PNG/GIF  ·  Bộ đếm FPS  ·  Catalog mod"} else {"PNG/GIF cursors  ·  FPS counter  ·  Mod catalog"};
+            let text=ui.fit_text(Face::Regular,13.,line,width-32.);
+            ui.text(Face::Regular,13.,x+16.,panel+80.,c(0xf2ebff,255),&text);
+        }
+    }
+}
