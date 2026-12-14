@@ -55,8 +55,10 @@ static BOOL loadImage(UIImageView *view, NSString *file) {
 }
 int hp_cursor(float x,float y,float size,float hx,float hy) {
     if (!NSThread.isMainThread) return 0;
-    if (size<=0) { pointer.hidden=YES; return 1; }
-    UIWindow *w=window(); if (!w) return 0;
+    if (size<=0) { if (pointer && !pointer.hidden) pointer.hidden=YES; return 1; }
+    UIWindow *w=pointer.window;
+    if (!w.isKeyWindow) w=window();
+    if (!w) return 0;
     if (!pointer) {
         pointer=[UIImageView new]; pointer.userInteractionEnabled=NO;
         if (!home || !loadImage(pointer,active())) {
@@ -72,9 +74,11 @@ int hp_cursor(float x,float y,float size,float hx,float hy) {
     CGSize s=pointer.image.size;
     CGFloat scale=size*w.bounds.size.height/MAX(s.width,s.height);
     CGFloat a=s.width*scale,b=s.height*scale;
-    pointer.hidden=NO;
-    pointer.bounds=CGRectMake(0,0,a,b);
-    pointer.center=CGPointMake(x*w.bounds.size.width+(.5-hx)*a,y*w.bounds.size.height+(.5-hy)*b);
+    CGRect bounds=CGRectMake(0,0,a,b);
+    CGPoint center=CGPointMake(x*w.bounds.size.width+(.5-hx)*a,y*w.bounds.size.height+(.5-hy)*b);
+    if (pointer.hidden) pointer.hidden=NO;
+    if (!CGRectEqualToRect(pointer.bounds,bounds)) pointer.bounds=bounds;
+    if (!CGPointEqualToPoint(pointer.center,center)) pointer.center=center;
     return 1;
 }
 

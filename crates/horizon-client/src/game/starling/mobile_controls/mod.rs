@@ -1487,7 +1487,7 @@ impl Game<'_> {
             if let Err(error) = result {
                 log::warn!("Custom touch action: {error}");
             }
-            if down && self.screen == Screen::Chat {
+            if !cfg!(target_os = "ios") && down && self.screen == Screen::Chat {
                 self.android_show_keyboard();
             }
             return;
@@ -1718,7 +1718,7 @@ impl Game<'_> {
                 }
             }
         }
-        if down && matches!(key, KeyCode::KeyT | KeyCode::Slash) && self.screen == Screen::Chat {
+        if !cfg!(target_os = "ios") && down && matches!(key, KeyCode::KeyT | KeyCode::Slash) && self.screen == Screen::Chat {
             self.android_show_keyboard();
         }
     }
@@ -2305,7 +2305,7 @@ impl Game<'_> {
                         self.key_pressed(key, key)?;
                     }
                     self.debug_key(key, KeyAction::Release);
-                    if matches!(key, KeyCode::KeyT | KeyCode::Slash) && self.screen == Screen::Chat
+                    if !cfg!(target_os = "ios") && matches!(key, KeyCode::KeyT | KeyCode::Slash) && self.screen == Screen::Chat
                     {
                         self.android_show_keyboard();
                     }
@@ -2536,7 +2536,7 @@ impl Game<'_> {
                             if !self.debug_key(key, KeyAction::Press) {
                                 self.key_pressed(key, key)?;
                             }
-                            if matches!(key, KeyCode::KeyT | KeyCode::Slash)
+                            if !cfg!(target_os = "ios") && matches!(key, KeyCode::KeyT | KeyCode::Slash)
                                 && self.screen == Screen::Chat
                             {
                                 self.android_show_keyboard();
@@ -2770,7 +2770,7 @@ impl Game<'_> {
                 }
                 // A tap that opened a screen did not tap its focused box (Create New World's name).
                 let opened = self.keyboard_after_tap(t, [t.location.x as f32, t.location.y as f32]);
-                if (field && !opened) || self.sign_edit.is_some() {
+                if (field && !opened) || (!cfg!(target_os = "ios") && self.sign_edit.is_some()) {
                     self.android_show_keyboard();
                 }
             }
@@ -2846,6 +2846,12 @@ impl Game<'_> {
             self.mobile.controls.settings.virtual_mouse_sensitivity,
             !self.mobile.ui.mouse_held() && !self.mobile.controls.settings.pointer_pri_only,
         );
+        // Do not run menu hover/layout again for stationary events. Release still
+        // delivers the click below, even if the finger never moved.
+        let unchanged = self.cursor == (position[0], position[1]);
+        if cfg!(target_os = "ios") && unchanged && t.phase == TouchPhase::Moved {
+            return;
+        }
         self.cursor = (position[0], position[1]);
         // Submit on the touch callback, not just when the next world frame is drawn.
         #[cfg(target_os = "ios")]
@@ -2862,7 +2868,7 @@ impl Game<'_> {
         if t.phase == TouchPhase::Ended {
             // Horizon PE: in the chat a tap decides the keyboard with the virtual mouse too, by
             // where the finger tapped: off the chat's line puts it away, as without the mouse.
-            if self.screen == Screen::Chat {
+            if !cfg!(target_os = "ios") && self.screen == Screen::Chat {
                 self.keyboard_after_tap(t, [t.location.x as f32, t.location.y as f32]);
             }
             self.android_virtual_mouse_clicks(events);

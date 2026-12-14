@@ -68,6 +68,12 @@ pub(super) struct ControlFace {
 /// Whether the keyboard is wanted after a tap on `context`'s screen: `on` says whether the tap
 /// was on the text box (None where its place is not known), `below_line` that it was below the
 /// chat's line, `was_context` and `was_wanted` the state before it.
+#[cfg(any(target_os = "ios", test))]
+fn ios_field_tap(context: &str, hit: Option<bool>, chat_line: bool) -> bool {
+    if context == "chat" { chat_line } else { hit == Some(true) }
+}
+
+#[cfg(any(not(target_os = "ios"), test))]
 pub(super) fn keyboard_wanted_after_tap(
     context: &str,
     on: Option<bool>,
@@ -1211,7 +1217,7 @@ impl Game<'_> {
         let context = self.text_context();
         if context != self.touch.context {
             self.touch.context = context;
-            self.touch.wanted = matches!(
+            self.touch.wanted = !cfg!(target_os = "ios") && matches!(
                 context,
                 Some("chat" | "sign" | "book" | "command" | "mod" | "catalog")
             );
@@ -1285,6 +1291,9 @@ impl Game<'_> {
         let on = self.on_text_field();
         self.cursor = cursor;
         let lift = self.keyboard_height() as f32 / batch.scale;
+        #[cfg(target_os = "ios")]
+        let wanted = ios_field_tap(context, on, gui.1 + lift >= batch.height - 16.0);
+        #[cfg(not(target_os = "ios"))]
         let wanted = keyboard_wanted_after_tap(
             context,
             on,
@@ -1416,7 +1425,12 @@ impl Game<'_> {
         let inside = |r: [f32; 4]| {
             cursor.0 >= r[0] && cursor.0 < r[0] + r[2] && cursor.1 >= r[1] && cursor.1 < r[1] + r[3]
         };
-        match self.text_context()? {
+        let context = self.text_context()?;
+        #[cfg(target_os = "ios")]
+        if matches!(context, "mod" | "catalog" | "recipe" | "native-field" | "world" | "dialog") {
+            return Some(self.touch.focused_field.is_some_and(inside));
+        }
+        match context {
             "title" => self.title.as_mut().map(|t| t.text_field_at(cursor, size)),
             "options" => Some(self.ui.options.text_field_at(cursor.0, cursor.1)),
             // The tap's click focused the box under it, or none.
@@ -1438,6 +1452,8 @@ impl Game<'_> {
         let batch = self.interface_batch(self.touch_size());
         let w = batch.width;
         match context {
+            #[cfg(target_os = "ios")]
+            "chat" => Some([0., batch.height - 16. - self.keyboard_height() as f32 / batch.scale, w, 16.]),
             // SignEditScreen and HangingSignEditScreen's board, around (w / 2, 90..125).
             "sign" => Some([w / 2.0 - 50.0, 60.0, 100.0, 110.0]),
             // BookEditScreen's page text, inside the 192x192 book at (w / 2 - 96, 2).
@@ -2379,6 +2395,17 @@ impl Game<'_> {
 
 #[cfg(test)]
 mod keyboard_tap_tests {
+    #[test]
+    fn ios_focus_is_not_a_field_tap() {
+        for context in ["catalog", "manual", "recipe", "mod", "title", "sign"] {
+            assert!(!super::ios_field_tap(context, None, true));
+            assert!(!super::ios_field_tap(context, Some(false), false));
+            assert!(super::ios_field_tap(context, Some(true), false));
+        }
+        assert!(!super::ios_field_tap("chat", None, false));
+        assert!(super::ios_field_tap("chat", None, true));
+    }
+
     use super::keyboard_wanted_after_tap as wanted;
 
     #[test]

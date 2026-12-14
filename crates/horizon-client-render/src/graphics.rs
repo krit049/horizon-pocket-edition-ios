@@ -936,7 +936,11 @@ impl Graphics {
     /// Keep the saved VSync preference intact when uncapping the renderer.
     pub fn presentation(&self, vsync: bool) -> (bool, PresentMode) {
         if self.unlock_fps {
-            (false, PresentMode::Auto)
+            // FIFO is the saved default. Do not override a specific non-blocking choice.
+            (false, match self.present_mode {
+                PresentMode::Fifo => PresentMode::Auto,
+                mode => mode,
+            })
         } else {
             (vsync, self.present_mode)
         }
@@ -2078,6 +2082,11 @@ mod tests {
             ..Graphics::default()
         };
         assert_eq!(graphics.presentation(true), (false, PresentMode::Auto));
+        for mode in [PresentMode::Immediate, PresentMode::Mailbox] {
+            graphics.present_mode = mode;
+            assert_eq!(graphics.presentation(true), (false, mode));
+        }
+        graphics.present_mode = PresentMode::Fifo;
         graphics.unlock_fps = false;
         assert_eq!(graphics.presentation(true), (true, PresentMode::Fifo));
     }

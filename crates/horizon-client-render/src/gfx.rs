@@ -6035,6 +6035,12 @@ impl Renderer {
             })
             .create_view(&Default::default())
     }
+    #[cfg(target_os = "ios")]
+    pub fn supports_non_fifo(&self) -> bool {
+        self.present_modes.iter().any(|mode| matches!(mode,
+            wgpu::PresentMode::Mailbox | wgpu::PresentMode::Immediate))
+    }
+
     /// VSync on presents with Fifo, capped to the display's refresh rate in a
     /// window and in fullscreen alike; Horizon's present-mode setting applies
     /// only with VSync off (`window::chosen_present_mode`).

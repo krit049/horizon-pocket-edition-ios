@@ -432,6 +432,18 @@ impl Game<'_> {
         let refresh = self.debug_refresh_rate().map_or("0".into(), |mhz| {
             debug_overlay::refresh_rate_label(f64::from(mhz) / 1000.0)
         });
+        #[cfg(target_os = "ios")]
+        let present = {
+            let (sync, requested) = self.settings.horizon.presentation(self.settings.vsync);
+            let reason = if sync {
+                "VSync on"
+            } else if self.renderer.as_ref().is_some_and(|r| !r.supports_non_fifo()) {
+                "no immediate/mailbox"
+            } else {
+                "VSync off"
+            };
+            format!("{present} [req: {}, {reason}]", requested.name())
+        };
         // Horizon: with frame generation running, the frames reaching the screen too.
         let generated = self
             .renderer
