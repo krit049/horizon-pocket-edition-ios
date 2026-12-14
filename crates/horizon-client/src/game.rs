@@ -11774,6 +11774,8 @@ pub(crate) fn run_with(
     #[allow(unused_mut)]
     let mut early_settings = Settings::load(&options_txt);
     #[cfg(target_os = "ios")]
+    horizon_client::mobs::cem_anim::start_trace(&Game::game_dir());
+    #[cfg(target_os = "ios")]
     if packs::recover_loading(&mut early_settings.resource_packs) {
         early_settings.save(&options_txt);
     }

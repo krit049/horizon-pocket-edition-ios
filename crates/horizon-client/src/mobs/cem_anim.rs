@@ -9,6 +9,10 @@
 //! entity's `var.*` / `varb.*`, which persist from frame to frame, the `global_var.*` /
 //! `global_varb.*` every entity shares, and `render.*`, which nothing reads back yet.
 
+#[path = "cem_anim_trace.rs"]
+mod trace;
+pub use trace::start as start_trace;
+
 use super::{Mob, Part, anim::Poses, anim::State};
 use horizon_core::use_animation::UseAnimation;
 use horizon_optifine::cem::expr::{Expr, compile};
@@ -173,6 +177,7 @@ struct Step {
 
 /// The compiled `animations` of one model layer.
 pub struct Animation {
+    trace_vars: Vec<(String, u32)>,
     steps: Vec<Step>,
     parts: Vec<Bound>,
     /// The model's random-model rules, whose matching number feeds `rule_index`.
@@ -407,6 +412,7 @@ pub(super) fn compile_animation(
             let compiled = compile(src, &mut |name: &str| {
                 layout.slot(name, this, part).or_else(|| {
                     if unknown.insert(name.to_owned()) {
+                        trace::compile_event(file, "UNKNOWN_INPUT", name);
                         log::warn!(
                             "Horizon: custom entity model {file}: unknown name {name} reads 0"
                         );
@@ -416,14 +422,23 @@ pub(super) fn compile_animation(
             });
             match compiled {
                 Ok(expr) => steps.push(Step { slot, expr }),
-                Err(e) => log::warn!("Horizon: custom entity model {file}: {target}: {e}"),
+                Err(e) => {
+                    trace::compile_event(file, "BAD_EXPRESSION", target);
+                    log::warn!("Horizon: custom entity model {file}: {target}: {e}");
+                }
             }
         }
     }
     if steps.is_empty() {
         return None;
     }
+    if trace::enabled() {
+        trace::compile_event(file, "COMPILED", &format!("{}/{count}", steps.len()));
+    }
     Some(Animation {
+        trace_vars: layout.vars.iter().filter(|(name,_)| trace::enabled() && matches!(name.as_str(),
+            "varb.jumping" | "varb.falling" | "varb.isjmp" | "var.t_jump" | "var.t_land" | "var.attA" | "var.ls"))
+            .cloned().collect(),
         steps,
         slots: layout.next as usize,
         parts: layout.parts,
@@ -465,6 +480,9 @@ impl Animation {
             |slots| params(m, s, frame, rule_index, slots),
             poses,
         );
+        if trace::enabled() && m.extra.local_jump_input.is_some() && !IN_GUI.get() {
+            trace::sample(self, m, s, frame);
+        }
     }
 
     /// `run` for the entity `id` in the frame `counter`, whose parameters `fill` writes.
@@ -533,11 +551,13 @@ impl Animation {
                 }
                 vars = Some(v);
             }
-            for step in &self.steps {
+            for (index, step) in self.steps.iter().enumerate() {
                 let v = step.expr.eval(slots);
                 // A part keeps the pose vanilla gave it, a variable its last value.
                 if v.is_finite() {
                     slots[step.slot as usize] = v;
+                } else if !preview && id == 0 {
+                    trace::invalid(counter, index, step.slot);
                 }
             }
             if let Some(v) = vars
