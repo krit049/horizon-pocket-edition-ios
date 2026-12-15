@@ -19,6 +19,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      after_run:
+        description: For experimental-26.4 only, wait for this iOS run to finish
+        type: string
+        default: ''
       deliver:
         description: Make and keep the unsigned .ipa
         type: boolean
@@ -86,7 +90,7 @@ concurrency:
   # wait for the first. (A called workflow's `inputs` are not all there when this is read: two
   # builds once stopped each other.) A direct dispatch with mods gets a group of its own by run id:
   # the mods list makes the composed group too long to start.
-  group: ${{ github.workflow == 'ios' && (inputs.mods && format('ios-direct-{0}', github.run_id) || format('ios-{0}-{1}-{2}', github.ref, inputs.mods, inputs.catalog_mods)) || format('ios-called-{0}', github.run_id) }}
+  group: ${{ inputs.edition == 'experimental-26.4' && format('engine264-{0}', github.run_id) || github.workflow == 'ios' && (inputs.mods && format('ios-direct-{0}', github.run_id) || format('ios-{0}-{1}-{2}', github.ref, inputs.mods, inputs.catalog_mods)) || format('ios-called-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.workflow == 'ios' }}
 env:
   HORIZON_TELEMETRY_URL: "off"
@@ -277,7 +281,7 @@ jobs:
   ipa:
     # After the stage when there is one (a build without those mods has none).
     needs: stage
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && inputs.runner != 'compile-check' }}
+    if: ${{ inputs.edition != 'experimental-26.4' && !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && inputs.runner != 'compile-check' }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 240
     env:
@@ -542,7 +546,7 @@ jobs:
   # in the same job and now does not; the run still fails on what it finds.
   lint:
     needs: stage
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && !inputs.mods && !inputs.catalog_mods }}
+    if: ${{ inputs.edition != 'experimental-26.4' && !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && !inputs.mods && !inputs.catalog_mods }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 120
     env:
@@ -580,7 +584,7 @@ jobs:
   simulator:
     needs: stage
     # Not for the mod builds service's builds (mod-build.yml), which a player waits on.
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (inputs.simulator || (github.event_name != 'workflow_dispatch' && !inputs.artifact)) && inputs.runner != 'compile-check' }}
+    if: ${{ inputs.edition != 'experimental-26.4' && !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (inputs.simulator || (github.event_name != 'workflow_dispatch' && !inputs.artifact)) && inputs.runner != 'compile-check' }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 180
     env:
@@ -660,3 +664,75 @@ jobs:
         env:
           CATALOG_MODS: ${{ inputs.catalog_mods }}
         run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"
+
+  wait264:
+    if: github.event_name == 'workflow_dispatch' && inputs.edition == 'experimental-26.4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Wait for the requested stable build without cancelling it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.after_run }}
+        run: |
+          set -eu
+          if [[ -z "$PREVIOUS" ]]; then exit 0; fi
+          [[ "$PREVIOUS" =~ ^[0-9]+$ && "$PREVIOUS" != "$GITHUB_RUN_ID" ]]
+          while [[ $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS" --jq .status) != completed ]]; do
+            sleep 45
+          done
+
+  rust264:
+    needs: wait264
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pin engine and check version boundaries
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          python3 tools/experimental264/runtime.py audit
+          python3 tools/experimental264/test_runtime.py
+      - name: Read a 26.4 chunk with the Rust engine
+        run: python3 tools/experimental264/runtime.py smoke
+      - name: Compile world and protocol for ARM64 iOS
+        if: ${{ !cancelled() }}
+        run: python3 tools/experimental264/runtime.py ios-core
+      - name: Compile renderer and game libraries for ARM64 iOS
+        if: ${{ !cancelled() }}
+        run: python3 tools/experimental264/runtime.py ios-client
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: rust-264-arm64-${{ github.run_number }}
+          path: .local/engine264-*/.local/starling264/target/aarch64-apple-ios/release/libhorizon_*.rlib
+          if-no-files-found: warn
+          retention-days: 7
+
+  tables264:
+    needs: wait264
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Generate and verify iOS 26.4 engine tables
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          python3 tools/experimental264/runtime.py prepare --java-home "$JAVA_HOME"

@@ -374,6 +374,18 @@ fn zip_text(zip: &mut zip::ZipArchive<File>, name: &str) -> Option<String> {
     Some(text)
 }
 
+/// Check the bundled recipe before retiring a previous installation or extracting any files.
+pub fn require_version(engine: &Path, expected: &str) -> Result<(), String> {
+    let file = File::open(engine).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let entry = zip.by_name(RECIPE).map_err(|e| e.to_string())?;
+    let recipe: serde_json::Value = serde_json::from_reader(entry).map_err(|e| e.to_string())?;
+    if recipe["format"].as_u64() != Some(FORMAT) || recipe["version"].as_str() != Some(expected) {
+        return Err(format!("Expected engine tables for {expected}, got {}", recipe["version"]));
+    }
+    Ok(())
+}
+
 /// Which tables the zip `engine` holds.
 pub fn engine_id(engine: &Path) -> Option<String> {
     let mut zip = zip::ZipArchive::new(File::open(engine).ok()?).ok()?;
@@ -510,6 +522,8 @@ mod tests {
                 from_objects: 1
             }
         );
+        require_version(&engine, "26.3").unwrap();
+        assert!(require_version(&engine, "26.4").is_err());
         assert!(foreign(&engine, &minecraft, "26.3").unwrap().is_empty());
         let built = dir.join("built");
         assemble(&engine, &minecraft, &built, &|_, _| {}).unwrap();

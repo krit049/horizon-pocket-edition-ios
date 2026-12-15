@@ -59,9 +59,9 @@ def parallel_download(files):
             pass
 
 
-def download_game(version, directory):
+def download_game(version, directory, *, pin_root=ROOT):
     """The pinned version's files in the official launcher's layout; returns the server jar."""
-    pins = json.loads((ROOT / 'research-lock.json').read_text())['minecraft']
+    pins = json.loads((pin_root / 'research-lock.json').read_text())['minecraft']
     if version != pins['version']:
         raise ValueError(f"This engine implements {pins['version']}; {version} is unsupported")
     # The version file research-lock.json pins, by its hash: Mojang republishes it now and then,

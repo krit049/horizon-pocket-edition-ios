@@ -1465,7 +1465,7 @@ impl Launcher {
                 format!("Installing {}", self.catalog.downloading_title)
             };
             let sub_left = format!(
-                "Minecraft 26.3 • {} • Profile {}",
+                "Minecraft {} • {} • Profile {}", horizon_core::version::VERSION_ID,
                 source_id.label(),
                 self.catalog.config.profile + 1
             );
@@ -1533,7 +1533,7 @@ impl Launcher {
                 let paused = self.install_paused.load(Ordering::Relaxed);
                 self.install_transfer.observe(done_mib, paused);
                 let sub_left = format!(
-                    "Minecraft 26.3 • Profile {}",
+                    "Minecraft {} • Profile {}", horizon_core::version::VERSION_ID,
                     self.catalog.config.profile + 1
                 );
                 let sub_right = format!(
@@ -1541,7 +1541,7 @@ impl Launcher {
                     overall * 100.0
                 );
                 let stage_text = match progress.stage {
-                    InstallStage::Download => "Downloading Java Edition 26.3 client.jar",
+                    InstallStage::Download => "Downloading Java Edition client.jar",
                     other => other.label(),
                 };
                 draw_my3_progress_view(
@@ -1603,7 +1603,7 @@ impl Launcher {
                     card_y + 52.0,
                     my3_muted(),
                     &format!(
-                        "Minecraft 26.3 • {} {} • {}",
+                        "Minecraft {} • {} {} • {}", horizon_core::version::VERSION_ID,
                         if vi { "Hồ sơ" } else { "Profile" },
                         self.catalog.config.profile + 1,
                         self.catalog.config.renderer.label()
@@ -1650,7 +1650,7 @@ impl Launcher {
                         if self.error.is_some() {
                             tr("Try again")
                         } else if installed {
-                            tr("Play Minecraft 26.3")
+                            tr("Play Minecraft")
                         } else {
                             tr("Set up Starling")
                         },
@@ -3697,7 +3697,7 @@ impl Launcher {
                     "{}v{}  •  MC {}  ({})",
                     if selected { "● " } else { "○ " },
                     ver.number,
-                    ver.game_versions.first().map_or("26.3", String::as_str),
+                    ver.game_versions.first().map_or(horizon_core::version::VERSION_ID, String::as_str),
                     if ver.loaders.is_empty() {
                         modal.project.source.label().to_owned()
                     } else {

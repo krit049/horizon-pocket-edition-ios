@@ -1595,7 +1595,7 @@ impl Catalog {
             .unwrap_or_else(|| project.summary.clone());
         let initial_versions = vec![browser::Version {
             id: format!("{}-latest", project.id),
-            number: "26.3-latest".into(),
+            number: format!("{}-latest", browser::GAME),
             published: "2026".into(),
             game_versions: vec![browser::GAME.into()],
             loaders: if project.loaders.is_empty() {

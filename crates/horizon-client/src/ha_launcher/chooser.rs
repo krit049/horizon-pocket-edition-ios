@@ -351,8 +351,6 @@ impl Launcher {
 impl Chooser {
     pub(super) fn runtimes(vi: bool) -> Self {
         use horizon_core::version as live;
-        // Release metadata only. Never negotiate 778 or write worlds using 5136
-        // with the 26.3 codec. https://github.com/misode/mcmeta/blob/26.4-summary/version.json
         let active = format!("Rust {} • {}", live::VERSION_ID, if vi { "Đang dùng" } else { "Active" });
         Self {
             title: "Starling • Rust Runtime",
@@ -363,8 +361,6 @@ impl Chooser {
                 (active, format!("{} / {} / {}.{} / {}.{}", live::PROTOCOL_VERSION, live::DATA_VERSION,
                     live::RESOURCE_PACK_FORMAT.0, live::RESOURCE_PACK_FORMAT.1,
                     live::DATA_PACK_FORMAT.0, live::DATA_PACK_FORMAT.1), Action::Dismiss, true),
-                ((if vi { "26.4 • Chưa hỗ trợ" } else { "26.4 • Unsupported" }).into(),
-                    "778 / 5136 / 104.0 / 129.0".into(), Action::Dismiss, false),
             ],
             deletes: Vec::new(), scroll: 0., kind: None, frame: Frame::default(),
         }

@@ -270,6 +270,14 @@ pub(crate) fn keyboard_mouse_input() -> bool {
 pub(crate) fn configure_input_mode(mode: catalog::InputHost) {
     client::android_runtime::configure_input(mode);
 }
+/// Keep experimental worlds, launch handoffs and prepared tables out of stable storage.
+pub fn runtime_folders(public: PathBuf, private: PathBuf) -> (PathBuf, PathBuf) {
+    match horizon_core::version::VERSION_ID {
+        "26.3" => (public, private),
+        version => (public.join("runtimes").join(version), private.join("runtimes").join(version)),
+    }
+}
+
 pub(crate) fn touch_visible() -> bool {
     client::android_runtime::active_input() == catalog::InputHost::Touch
 }

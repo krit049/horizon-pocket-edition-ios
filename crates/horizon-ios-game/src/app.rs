@@ -50,7 +50,7 @@ fn on_game_stack<R>(callback: impl FnOnce() -> R) -> R {
 /// The game folder (Documents) and the private one (Library/Application Support/Starling).
 fn folders() -> (PathBuf, PathBuf) {
     let home = std::env::var_os("HOME").map_or_else(std::env::temp_dir, PathBuf::from);
-    (
+    horizon_client::ha_launcher::runtime_folders(
         home.join("Documents"),
         home.join("Library/Application Support/Starling"),
     )

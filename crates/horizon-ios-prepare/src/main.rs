@@ -50,6 +50,7 @@ fn main() -> ExitCode {
             };
             let work = path("--work").unwrap_or_else(|| std::env::temp_dir().join("ios-assembled"));
             let version = options.get("--version").ok_or("check needs --version")?;
+            horizon_ios_prepare::require_version(&engine, version)?;
             let foreign = horizon_ios_prepare::foreign(&engine, &minecraft, version)?;
             if !foreign.is_empty() {
                 return Err(format!(

@@ -214,6 +214,7 @@ fn assemble(resources: &Path) -> Result<(), String> {
     if !engine.is_file() {
         return Err("The game tables are missing from the app: install it again.".into());
     }
+    horizon_ios_prepare::require_version(&engine, horizon_core::version::VERSION_ID)?;
     horizon_ios_prepare::assemble(
         &engine,
         &crate::accounts::files_root(),
@@ -262,7 +263,10 @@ pub fn retire_other_tables(resources: &Path) -> bool {
     if !manifest.is_file() {
         return false;
     }
-    let Some(carried) = engine_tables().and_then(|engine| horizon_ios_prepare::engine_id(&engine))
+    let Some(carried) = engine_tables().and_then(|engine| {
+        horizon_ios_prepare::require_version(&engine, horizon_core::version::VERSION_ID).ok()?;
+        horizon_ios_prepare::engine_id(&engine)
+    })
     else {
         // An app without its tables can lay nothing out: what is there stays.
         return false;
