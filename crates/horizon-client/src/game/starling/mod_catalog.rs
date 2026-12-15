@@ -1031,6 +1031,10 @@ fn plate(ui: &mut Ui<'_>, rect: [f32; 4], text: &str, lit: bool) {
         (color::raised(), color::text())
     };
     ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);
+    if ui.cursor.0 >= rect[0] && ui.cursor.0 < rect[0]+rect[2]
+        && ui.cursor.1 >= rect[1] && ui.cursor.1 < rect[1]+rect[3] {
+        ui.border(rect[0],rect[1],rect[2],rect[3],10.,color::ACCENT);
+    }
     label(ui, rect, ink, text);
 }
 
@@ -1527,7 +1531,8 @@ fn draw_head(ui: &mut Ui<'_>, card: &Catalog, edge: f32, drawn: &mut Vec<([f32; 
         10.0,
         color::raised(),
     );
-    if card.typing {
+    if card.typing || (ui.cursor.0 >= search[0] && ui.cursor.0 < search[0]+search[2]
+        && ui.cursor.1 >= search[1] && ui.cursor.1 < search[1]+search[3]) {
         ui.border(
             search[0],
             search[1],
@@ -2298,11 +2303,13 @@ impl Game<'_> {
         if !card.shown {
             return;
         }
+        let [ox, oy] = self.interface_origin();
+        let pointer = (self.cursor.0 + ox, self.cursor.1 + oy);
         let shared = card.shared.lock().unwrap_or_else(PoisonError::into_inner);
         let mut drawn = Vec::new();
         let mut pictures = Vec::new();
         let (w, h, edge) = {
-            let mut ui = Ui::new(&self.gui.atlas, batch, (-1.0, -1.0));
+            let mut ui = Ui::new(&self.gui.atlas, batch, pointer);
             let (w, h) = (ui.w, ui.h);
             let edge = w - MARGIN - if card.typing { w * NAV_BAR_SHARE } else { 0.0 };
             ui.fill(0.0, 0.0, w, h, color::bg());
@@ -2321,7 +2328,7 @@ impl Game<'_> {
         {
             let atlas = &self.gui.atlas;
             let mut art =
-                horizon_client::android_control_theme::Ui::new(atlas, batch, (-1.0, -1.0));
+                horizon_client::android_control_theme::Ui::new(atlas, batch, pointer);
             art.set_clip(Some([0.0, HEAD_H, w, (h - HEAD_H - FOOT_H).max(0.0)]));
             for (key, [x, y, pw, ph]) in &pictures {
                 let Some(Picture::Ready(pixels)) = shared.pictures.get(key) else {
@@ -2344,7 +2351,7 @@ impl Game<'_> {
             }
             art.finish();
         }
-        let mut ui = Ui::new(&self.gui.atlas, batch, (-1.0, -1.0));
+        let mut ui = Ui::new(&self.gui.atlas, batch, pointer);
         // The rows go under these two.
         ui.fill(0.0, 0.0, w, HEAD_H, color::bg());
         ui.fill(0.0, h - FOOT_H, w, FOOT_H, color::bg());
@@ -2359,7 +2366,16 @@ impl Game<'_> {
         } else if let Some(item) = &card.removing_local {
             draw_confirm(&mut ui, &item.title, &card.removing_note, &mut drawn);
         }
+        let mouse = ui.cursor;
         ui.finish();
+        let hovered = drawn.iter().find(|(r,_)| mouse.0 >= r[0] && mouse.0 < r[0]+r[2]
+            && mouse.1 >= r[1] && mouse.1 < r[1]+r[3]);
+        use horizon_client::widgets::{Cursor, request_cursor};
+        request_cursor(match hovered.map(|(_,a)| a) {
+            Some(Act::Search) => Cursor::Ibeam,
+            Some(_) => Cursor::PointingHand,
+            None => Cursor::Arrow,
+        });
         *card.buttons.borrow_mut() = drawn;
     }
 
@@ -2451,7 +2467,12 @@ impl Game<'_> {
                 card.notice = None;
                 self.catalog_search();
             }
-            Act::Search => card.typing = true,
+            Act::Search => {
+                card.typing = true;
+                // This overlay consumes its tap before the regular widget focus pass.
+                #[cfg(target_os = "ios")]
+                self.touch_request_keyboard();
+            }
             Act::Clear => {
                 card.query.clear();
                 card.typed_at = None;

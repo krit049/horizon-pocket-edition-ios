@@ -424,10 +424,10 @@ impl Config {
         } else if self.battery_perf_mode {
             settings.render_distance = settings.render_distance.min(8);
             settings.simulation_distance = settings.simulation_distance.min(5);
-            settings.max_fps = 60;
+            settings.max_fps = settings.max_fps.min(60);
             settings.vsync = true;
             settings.menu_blur = 0;
-        } else if self.max_fps_mode {
+        } else if !cfg!(target_os = "ios") && self.max_fps_mode {
             settings.max_fps = 260;
             settings.vsync = false;
         }

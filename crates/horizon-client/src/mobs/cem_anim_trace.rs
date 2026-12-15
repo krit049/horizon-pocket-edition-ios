@@ -30,9 +30,18 @@ pub fn start(home: &std::path::Path) {
     }
 }
 
+pub(super) fn frame_gap(raw: f32) {
+    emit(format!("WARN=frame_gap raw_ms={:.2}",raw*1000.));
+}
+
 fn emit(line: String) {
     if let Some((start, tx)) = TRACE.get() {
-        let _ = tx.try_send(format!("{} {line}", start.elapsed().as_millis()));
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static LOST: AtomicU64 = AtomicU64::new(0);
+        let lost = LOST.swap(0, Ordering::Relaxed);
+        let mut msg = format!("{} {line}", start.elapsed().as_millis());
+        if lost != 0 { msg.push_str(&format!(" dropped={lost}")); }
+        if tx.try_send(msg).is_err() { LOST.fetch_add(lost + 1, Ordering::Relaxed); }
     }
 }
 
@@ -62,8 +71,9 @@ pub(super) fn sample(anim: &Animation, m: &Mob, s: &State, frame: &Frame) {
         m.extra.swing_right_arm == Some(false), m.extra.using_item > 0, frame.paused];
     let bits = flags.iter().enumerate().fold(0u16, |v,(i,b)| v | (u16::from(*b)<<i));
     let now = Instant::now();
+    let interval = if s.swing > 0. || m.extra.swing_right_arm.is_some() { 16 } else { 100 };
     if let Some((prev,old,at)) = LAST.get() && (prev == frame.frame_counter ||
-        (old == bits && now.duration_since(at).as_millis() < 100)) { return; }
+        (old == bits && now.duration_since(at).as_millis() < interval)) { return; }
     LAST.set(Some((frame.frame_counter,bits,now)));
     let [ground,jump,sprint,fly,glide,right,left,using,paused] = flags;
     let mut line = format!("frame={} dt_ms={:.1} ground={ground} jump={jump} sprint={sprint} creative={fly} elytra={glide} right={right} left={left} use={using} paused={paused} vy={:.3} walk={:.3} swing={:.3}",frame.frame_counter,frame.frame_time*1000.,m.velocity.y,s.speed,s.swing);
@@ -80,7 +90,7 @@ pub(super) fn sample(anim: &Animation, m: &Mob, s: &State, frame: &Frame) {
         }
     });
     if fly && glide { line.push_str(" WARN=flight_overlap"); }
-    if frame.frame_time > 0.1 && !paused { line.push_str(" WARN=frame_gap"); }
+    if s.swing > 0. && !right && !left { line.push_str(" hand_source=main_fallback"); }
     emit(line);
 }
 
@@ -93,7 +103,7 @@ pub fn hand_pose(off: bool, swing: f32, equip: f32, pose: [f32; 7], native: bool
     let mut last = HANDS.get();
     let slot = usize::from(off);
     let now = Instant::now();
-    if last[slot].is_some_and(|t| now.duration_since(t).as_millis() < 100) { return; }
+    if last[slot].is_some_and(|t| now.duration_since(t).as_millis() < if swing > 0. {16} else {100}) { return; }
     last[slot] = Some(now);
     HANDS.set(last);
     let side = if off { "off" } else { "main" };

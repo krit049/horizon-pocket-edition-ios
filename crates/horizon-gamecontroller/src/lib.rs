@@ -1359,6 +1359,7 @@ pub mod pocket {
         fn hp_process_time() -> f64;
         fn hp_metrics(out: *mut u64);
         fn hp_cores() -> i32;
+        fn hp_system_version(out: *mut c_char, len: usize);
         fn hp_machine(out: *mut c_char, len: usize);
         fn hp_stats(data: *mut u8, poll: i32) -> i32;
         fn hp_ui(action: i32, path: *const c_char) -> i32;
@@ -1391,6 +1392,15 @@ pub mod pocket {
     pub fn process_sample() -> (f64, i32) {
         // SAFETY: both native calls return scalar snapshots and take no pointers.
         unsafe { (hp_process_time(), hp_cores()) }
+    }
+    pub fn system_version() -> &'static str {
+        static OS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        OS.get_or_init(|| {
+            let mut buf = [0u8; 64];
+            // SAFETY: called from launcher UI; native copy is bounded by buf.len().
+            unsafe { hp_system_version(buf.as_mut_ptr().cast(), buf.len()) };
+            String::from_utf8_lossy(&buf).trim_end_matches('\0').to_owned()
+        })
     }
     pub fn hardware() -> &'static str {
         static INFO: std::sync::OnceLock<String> = std::sync::OnceLock::new();

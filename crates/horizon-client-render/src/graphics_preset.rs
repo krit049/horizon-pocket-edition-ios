@@ -180,7 +180,7 @@ pub fn apply_perf_mode(mode: PerfMode, s: &mut Settings) {
     let g = &mut s.horizon;
     g.perf_mode = mode;
     if cfg!(target_os = "ios") {
-        g.unlock_fps = mode == PerfMode::Performance;
+        g.unlock_fps = true;
     }
     match mode {
         PerfMode::BatterySaver => {

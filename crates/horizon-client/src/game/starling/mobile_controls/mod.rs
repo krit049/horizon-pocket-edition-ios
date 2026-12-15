@@ -796,13 +796,12 @@ impl Game<'_> {
     /// aimed at their buttons.
     #[cfg(target_os = "ios")]
     pub(in crate::game) fn draw_pointer_over_cards(&self, b: &mut HudBatch) {
-        if !self.mobile.ui.virtual_mouse
-            || !self.has_touch()
-            || self.ui.hide_gui
-            || !self.title_card_open()
-        {
+        if !self.title_card_open() { return; }
+        if self.input_mode == horizon_client::input_mode::InputMode::KeyboardMouse {
+            self.draw_ios_pointer(b);
             return;
         }
+        if !self.mobile.ui.virtual_mouse || !self.has_touch() { return; }
         if self.native_pointer(b) { return; }
         let [x, y] = self.interface_origin();
         horizon_client::android_control_ui::draw_pointer(
@@ -2833,6 +2832,8 @@ impl Game<'_> {
             );
             return;
         }
+        // The catalog covers PRI/SEC, so a trackpad tap must remain usable there.
+        let clicks = !self.mobile.controls.settings.pointer_pri_only || self.catalog_open();
         let position = self.mobile.ui.relative_touch(
             t.id,
             at,
@@ -2840,7 +2841,7 @@ impl Game<'_> {
             [self.cursor.0, self.cursor.1],
             [b.width, b.height],
             self.mobile.controls.settings.virtual_mouse_sensitivity,
-            !self.mobile.ui.mouse_held() && !self.mobile.controls.settings.pointer_pri_only,
+            !self.mobile.ui.mouse_held() && clicks,
         );
         #[cfg(target_os = "ios")]
         horizon_gamecontroller::pocket::track(
@@ -2893,7 +2894,8 @@ impl Game<'_> {
         if !self.pad_in_menu() {
             return;
         }
-        let Some(right) = self.mobile.ui.relative_click(!self.mobile.controls.settings.pointer_pri_only) else {
+        let clicks = !self.mobile.controls.settings.pointer_pri_only || self.catalog_open();
+        let Some(right) = self.mobile.ui.relative_click(clicks) else {
             return;
         };
         let button = if right {

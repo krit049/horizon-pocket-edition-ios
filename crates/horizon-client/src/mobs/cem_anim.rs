@@ -133,7 +133,16 @@ pub fn set_frame(mut frame: Frame) {
     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
     let now = std::time::Instant::now();
     let mut last = lock(&LAST);
-    frame.frame_time = last.map_or(0.0, |t| (now - t).as_secs_f32());
+    frame.frame_time = last.map_or(0.0, |t| now.saturating_duration_since(t).as_secs_f32());
+    if trace::enabled() && frame.frame_time > 0.05 && !frame.paused {
+        trace::frame_gap(frame.frame_time);
+    }
+    // FA integrates movement and arm drag using frame_time. Do not feed a
+    // resource reload or an iOS suspension to those integrators as one step.
+    #[cfg(target_os = "ios")]
+    {
+        frame.frame_time = if frame.paused { 0.0 } else { frame.frame_time.min(0.05) };
+    }
     *last = Some(now);
     let mut current = lock(&FRAME);
     frame.frame_counter = current.frame_counter.wrapping_add(1);
@@ -351,6 +360,19 @@ impl Layout<'_, '_> {
     }
 }
 
+// FA+Player infers the attacking hand by exact equality between a vanilla
+// fast-sine body yaw and EMF's sine. Use the actual hand instead. Keep the
+// original ramp, cooldown, pause and equipment logic, including while running.
+fn player_swing_gate(target: &str, src: &str) -> Option<String> {
+    let (gate, hand) = match target {
+        "var.rswinging" => ("var.body_yaw==(sin(sqrt(swing_progress)*pi*2)*0.2)", "is_swinging_right_arm"),
+        "var.lswinging" => ("var.body_yaw==(-sin(sqrt(swing_progress)*pi*2)*0.2)", "is_swinging_left_arm"),
+        _ => return None,
+    };
+    let compact: String = src.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.contains(gate).then(|| compact.replace(gate, hand))
+}
+
 /// The most expressions one model's animations may have; the rest are left out.
 const MAX_EXPRESSIONS: usize = 4096;
 
@@ -409,7 +431,8 @@ pub(super) fn compile_animation(
                     .replace("nbt(equipment.offhand, raw:iregex:.*filled_map.*)", "off_map");
                 resolved.as_str()
             } else { &src[..] };
-            let compiled = compile(src, &mut |name: &str| {
+            let swing = player_swing_gate(target, src);
+            let compiled = compile(swing.as_deref().unwrap_or(src), &mut |name: &str| {
                 layout.slot(name, this, part).or_else(|| {
                     if unknown.insert(name.to_owned()) {
                         trace::compile_event(file, "UNKNOWN_INPUT", name);
@@ -437,7 +460,9 @@ pub(super) fn compile_animation(
     }
     Some(Animation {
         trace_vars: layout.vars.iter().filter(|(name,_)| trace::enabled() && matches!(name.as_str(),
-            "varb.jumping" | "varb.falling" | "varb.isjmp" | "var.t_jump" | "var.t_land" | "var.attA" | "var.ls"))
+            "varb.jumping" | "varb.falling" | "varb.isjmp" | "var.t_jump" | "var.t_land" | "var.attA" | "var.ls" | "varb.fcc" | "var.body_yaw"
+            | "varb.rswing" | "varb.lswing" | "var.rswinging" | "var.lswinging"
+            | "var.rswingingA" | "var.lswingingA" | "var.rarm_rx" | "var.larm_rx"))
             .cloned().collect(),
         steps,
         slots: layout.next as usize,
@@ -1354,4 +1379,13 @@ mod tests {
         let c = counter();
         assert_eq!([b.wrapping_sub(a), c.wrapping_sub(b)], [1, 1]);
     }
+}
+
+#[test]
+fn fa_attack_uses_the_swinging_hand_not_body_rotation() {
+    let right = "varb.rswing && var.body_yaw==( sin(sqrt(swing_progress)*pi*2)*0.2 )";
+    let left = "varb.lswing && var.body_yaw==(-sin(sqrt(swing_progress)*pi*2)*0.2 )";
+    assert_eq!(player_swing_gate("var.rswinging", right).as_deref(), Some("varb.rswing&&is_swinging_right_arm"));
+    assert_eq!(player_swing_gate("var.lswinging", left).as_deref(), Some("varb.lswing&&is_swinging_left_arm"));
+    assert!(player_swing_gate("var.walk", right).is_none());
 }

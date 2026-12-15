@@ -9,6 +9,9 @@ use crate::ha_launcher::client::{
 mod display_settings;
 #[path = "desktop_home.rs"]
 mod desktop_home;
+#[cfg(target_os = "ios")]
+#[path = "play_info.rs"]
+mod play_info;
 #[path = "log_console.rs"]
 pub(super) mod log_console;
 use crate::ha_launcher::game::Renderer;
@@ -332,6 +335,7 @@ pub(super) enum Action {
     CancelLogin,
     ReviewApp,
     Repository,
+    Credit(&'static str),
     SignOut,
     LoginLink,
     CloseLogin,
@@ -1596,19 +1600,17 @@ impl Launcher {
                         tr("Your Java worlds, on Android")
                     },
                 );
-                ui.text(
-                    Face::Regular,
-                    14.0,
-                    content_x + 22.0,
-                    card_y + 52.0,
-                    my3_muted(),
-                    &format!(
-                        "Minecraft {} • {} {} • {}", horizon_core::version::VERSION_ID,
-                        if vi { "Hồ sơ" } else { "Profile" },
-                        self.catalog.config.profile + 1,
-                        self.catalog.config.renderer.label()
-                    ),
-                );
+                let show_info = cfg!(target_os = "ios") && !desktop && content_w >= 340.;
+                if !show_info || content_w >= 544. {
+                    let backend = if cfg!(target_os = "ios") { "Metal" } else { self.catalog.config.renderer.label() };
+                    let subtitle = format!("Minecraft {} • {} {} • {}", horizon_core::version::VERSION_ID,
+                        if vi { "Hồ sơ" } else { "Profile" }, self.catalog.config.profile + 1, backend);
+                    ui.text(Face::Regular,14.,content_x+22.,card_y+49.,my3_muted(),&subtitle);
+                }
+                #[cfg(target_os = "ios")]
+                if show_info {
+                    play_info::draw(&mut ui, &mut self.targets, [content_x,card_y,content_w,card_h]);
+                }
 
                 if desktop && !self.launching && content_w >= 330.0 {
                     let cell = (content_w - 60.) / 3.;
@@ -2219,7 +2221,7 @@ impl Launcher {
                 x + 22.0,
                 y + 56.0,
                 my3_muted(),
-                "What should open after setup?",
+                if vi { "Mỗi lần mở Starling, vào đâu trước?" } else { "What should Starling open first?" },
             );
             ui.text(
                 Face::Regular,
@@ -2227,7 +2229,7 @@ impl Launcher {
                 x + 22.0,
                 y + 81.0,
                 my3_muted(),
-                "Change this later in Settings > Launcher.",
+                if vi { "Đổi lại ở Cài đặt → Trình khởi chạy." } else { "Change this later in Settings > Launcher." },
             );
             let bw = (width - 64.0) / 3.0;
             for (index, (label, action, primary)) in [
@@ -2238,7 +2240,7 @@ impl Launcher {
                     !self.catalog.config.open_directly,
                 ),
                 (
-                    "Game",
+                    "Minecraft",
                     Action::ChooseSetupDestination(true),
                     self.catalog.config.open_directly,
                 ),
@@ -4329,6 +4331,8 @@ impl Launcher {
                 ];
                 let values = display_settings::values(&opts);
                 rows.splice(6..6, display_settings::rows(&opts, &values));
+                #[cfg(target_os = "ios")]
+                rows.remove(1); // Unlock is automatic; only Max FPS and VSync govern it.
                 let max_scroll =
                     (rows.len() as f32 * step_y + extra_ime - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
@@ -4363,22 +4367,6 @@ impl Launcher {
             }
             SettingsCategory::Launcher => {
                 let c = &self.catalog.config;
-                let count = if cfg!(target_os = "ios") { 16 } else { 14 };
-                let extra_ime = if ime_top_dp.is_some() { 180.0 } else { 0.0 };
-                let max_scroll =
-                    (count as f32 * step_y + extra_ime - (list_bottom - list_top)).max(0.0);
-                if self.catalog.editing == Some("server")
-                    && let Some(ime_y) = ime_top_dp
-                {
-                    let server_y = list_top + (count - 2) as f32 * step_y - self.catalog.scroll;
-                    if server_y + card_h > ime_y - 12.0 {
-                        self.catalog.scroll = (list_top + (count - 2) as f32 * step_y + card_h - (ime_y - 16.0))
-                            .clamp(0.0, max_scroll);
-                    }
-                }
-                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
-                self.list_view = Some([list_top, list_bottom, max_scroll]);
-
                 let theme_str = format!("{} ›", c.theme.preset.label());
                 let ui_scale_str = format!("{} v", c.ui_scale_label());
                 let profile_str = format!("Profile {} v", c.profile + 1);
@@ -4398,9 +4386,20 @@ impl Launcher {
                 } else {
                     c.server.clone()
                 };
+                #[cfg(not(target_os = "ios"))]
                 let game_anim_off = c.disable_game_animations || touch_cfg.disable_game_animations;
 
                 let rows = [
+                    (if vi { "KHI MỞ STARLING" } else { "STARTUP" },
+                     if vi { "Ghi nhớ lựa chọn cho những lần mở sau" } else { "Remember this choice on future launches" },
+                     SettingControl::SectionHeader(if c.open_directly { "Minecraft" } else { "Launcher" }, Icon::Play)),
+                    (if vi { "Vào thẳng Minecraft" } else { "Start directly in Minecraft" },
+                     match (vi, c.open_directly) {
+                         (true, true) => "Dùng hồ sơ hiện tại. Nhấn H → Launcher để quay lại.",
+                         (true, false) => "Mở Launcher trước, chỉ vào Minecraft khi nhấn Chơi.",
+                         (false, true) => "Use the current profile. Return via H → Launcher.",
+                         (false, false) => "Show the launcher and wait for Play.",
+                     }, SettingControl::Toggle(c.open_directly, Action::ToggleOpenDirectly)),
                     (
                         "APPEARANCE, DPI SCALING & MOTION",
                         "Material 3 Expressive theme studio, adaptive phone DPI scaling & animation toggles",
@@ -4411,14 +4410,6 @@ impl Launcher {
                         if vi { "Thanh bên và trang chủ máy tính. Tắt để về giao diện cảm ứng." } else { "Desktop sidebar and home. Switch off to restore the touch layout." },
                         SettingControl::Toggle(c.desktop_shell, Action::DesktopShell),
                     ),
-                    #[cfg(target_os = "ios")]
-                    (if vi { "Hiện nút AI trong game" } else { "Show AI button in game" },
-                     if vi { "Mặc định tắt. Không tự khởi động trợ lý." } else { "Off by default. Does not start the assistant." },
-                     SettingControl::Toggle(c.show_ai_button, Action::ShowAi)),
-                    #[cfg(target_os = "ios")]
-                    (if vi { "Nhà cung cấp AI" } else { "AI provider" },
-                     "OpenAI compatible · Anthropic Messages · Keychain",
-                     SettingControl::Button("API key ›", Action::AiProvider, false)),
                     (
                         "Theme",
                         "Preset themes, custom solid/accent colors, multi-stop gradients & light/dark mode",
@@ -4433,6 +4424,20 @@ impl Launcher {
                         "Adapts launcher cards, text and buttons to your screen DPI",
                         SettingControl::Button(&ui_scale_str, Action::UiScale, false),
                     ),
+                    #[cfg(target_os = "ios")]
+                    (if vi { "ÂM THANH VÀ CHUYỂN ĐỘNG" } else { "SOUND & MOTION" },
+                     if vi { "Phản hồi thao tác và hiệu ứng chuyển trang" } else { "Interaction sounds and page transitions" },
+                     SettingControl::SectionHeader("Launcher", Icon::Settings)),
+                    #[cfg(target_os = "ios")]
+                    (if vi { "Âm thanh Launcher" } else { "Launcher sounds" },
+                     if vi { "Chạm, vuốt, cuộn và nhấn giữ" } else { "Tap, swipe, scroll and hold" },
+                     SettingControl::Button((if vi { ["Mộc", "Pha lê", "Trầm", "Chuông", "Mềm", "Tắt"] }
+                         else { ["Wood", "Crystal", "Bass", "Bell", "Soft", "Off"] })[(horizon_gamecontroller::pocket::ui(1,None) as usize).min(5)], Action::PocketUi(3), false)),
+                    #[cfg(target_os = "ios")]
+                    (if vi { "Chuyển trang Launcher" } else { "Page transitions" },
+                     if vi { "Tốc độ mở và đóng giao diện" } else { "Speed of opening and closing pages" },
+                     SettingControl::Button((if vi { ["Vừa", "Nhanh", "Chậm", "Tắt"] }
+                         else { ["Normal", "Fast", "Slow", "Off"] })[(horizon_gamecontroller::pocket::ui(2,None) as usize).min(3)], Action::PocketUi(4), false)),
                     (
                         "Disable Launcher Animations",
                         "Turn off page transitions, nav rail slides, shimmer & modal animations in launcher",
@@ -4441,11 +4446,23 @@ impl Launcher {
                             Action::ToggleLauncherAnimations,
                         ),
                     ),
+                    #[cfg(not(target_os = "ios"))]
                     (
                         "Disable In-Game Animations",
                         "Turn off animated block textures, chunk fade, view bobbing & HUD animations in-game",
                         SettingControl::Toggle(game_anim_off, Action::ToggleGameAnimations),
                     ),
+                    #[cfg(target_os = "ios")]
+                    ("STARLING AI", if vi { "Trợ lý trong game và kết nối API" } else { "In-game assistant and API connection" },
+                     SettingControl::SectionHeader("AI", Icon::Settings)),
+                    #[cfg(target_os = "ios")]
+                    (if vi { "Hiện nút AI trong game" } else { "Show AI button in game" },
+                     if vi { "Mặc định tắt. Không tự khởi động trợ lý." } else { "Off by default. Does not start the assistant." },
+                     SettingControl::Toggle(c.show_ai_button, Action::ShowAi)),
+                    #[cfg(target_os = "ios")]
+                    (if vi { "Nhà cung cấp AI" } else { "AI provider" },
+                     "OpenAI compatible · Anthropic Messages · Keychain",
+                     SettingControl::Button("API key ›", Action::AiProvider, false)),
                     (
                         "PROFILES, WORKER THREADS & STORAGE",
                         "Isolated game profiles, CPU worker threads, RAM cache & direct server launch",
@@ -4455,11 +4472,6 @@ impl Launcher {
                         "Active game profile",
                         "Each profile isolates its own worlds, mods and options",
                         SettingControl::Button(&profile_str, Action::Profile, false),
-                    ),
-                    (
-                        "Open directly in the game",
-                        "Start in the selected instance. H > Launcher and the pause menu can still open the launcher",
-                        SettingControl::Toggle(c.open_directly, Action::ToggleOpenDirectly),
                     ),
                     (
                         "Input host mode",
@@ -4493,6 +4505,22 @@ impl Launcher {
                         SettingControl::Button("Open Files", Action::GameFiles, false),
                     ),
                 ];
+
+                let count = rows.len();
+                let extra_ime = if ime_top_dp.is_some() { 180.0 } else { 0.0 };
+                let max_scroll =
+                    (count as f32 * step_y + extra_ime - (list_bottom - list_top)).max(0.0);
+                if self.catalog.editing == Some("server")
+                    && let Some(ime_y) = ime_top_dp
+                {
+                    let server_y = list_top + (count - 2) as f32 * step_y - self.catalog.scroll;
+                    if server_y + card_h > ime_y - 12.0 {
+                        self.catalog.scroll = (list_top + (count - 2) as f32 * step_y + card_h - (ime_y - 16.0))
+                            .clamp(0.0, max_scroll);
+                    }
+                }
+                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
+                self.list_view = Some([list_top, list_bottom, max_scroll]);
 
                 ui.set_clip(Some([
                     content_x - 2.0,
@@ -5170,20 +5198,18 @@ impl Launcher {
                      if vi { "Nhận dạng nút, ô nhập, thanh kéo và thao tác giữ chuột" } else { "Use the widget cursor for buttons, editing and dragging" },
                      SettingControl::Toggle(opts.allow_cursor_changes,Action::CursorRoles)),
                     #[cfg(target_os = "ios")]
-                    ("Thư viện con trỏ", "Tên ảnh: arrow, pointer, text, blocked, vertical, horizontal, drag · PNG/GIF",
-                        SettingControl::Button("Xem ›", Action::PocketUi(5), true)),
-                    #[cfg(target_os = "ios")]
-                    ("Âm thanh Launcher", "Chạm, vuốt, cuộn và nhấn giữ",
-                        SettingControl::Button(["Mộc", "Pha lê", "Trầm", "Chuông", "Mềm", "Tắt"][(horizon_gamecontroller::pocket::ui(1,None) as usize).min(5)], Action::PocketUi(3), false)),
-                    #[cfg(target_os = "ios")]
-                    ("Chuyển trang Launcher", "Tốc độ đóng và mở giao diện",
-                        SettingControl::Button(["Vừa", "Nhanh", "Chậm", "Tắt"][(horizon_gamecontroller::pocket::ui(2,None) as usize).min(3)], Action::PocketUi(4), false)),
+                    (if vi { "Thư viện con trỏ" } else { "Cursor library" },
+                     "arrow, pointer, text, blocked, vertical, horizontal, drag · PNG/GIF",
+                     SettingControl::Button(if vi { "Xem ›" } else { "View ›" }, Action::PocketUi(5), true)),
                     #[cfg(target_os = "ios")]
                     (
                         if vi { "Con trỏ mặc định" } else { "Default cursor" },
                         if vi { "Xóa ảnh con trỏ đã nhập" } else { "Remove the imported cursor" },
-                        SettingControl::Button(if vi { "Khôi phục" } else { "Reset" }, Action::ResetCursor, false),
+                        SettingControl::Button(if vi { "Khôi phục" } else { "Reset" }, Action::ResetCursor, true),
                     ),
+                    (if vi { "THAO TÁC CHUỘT" } else { "POINTER INPUT" },
+                     if vi { "Điểm bấm, vùng chạm và độ nhạy" } else { "Hotspot, hit area and sensitivity" },
+                     SettingControl::SectionHeader("PRI / RMB", Icon::Gamepad)),
                     (
                         if vi { "Chỉ nhấp bằng PRI" } else { "PRI only" },
                         if vi { "Tắt để chạm bất kỳ đâu trong menu để nhấp" } else { "Off: tap anywhere in menus to click" },
@@ -5198,13 +5224,13 @@ impl Launcher {
                         SettingControl::Button("Chỉnh ›", Action::Hotspot(0), true)),
                     #[cfg(target_os = "ios")]
                     ("Đặt lại hitbox", "Đưa điểm bấm về góc trên trái, giữ nguyên ảnh chuột",
-                        SettingControl::Button("Đặt lại", Action::Hotspot(1), false)),
+                        SettingControl::Button("Đặt lại", Action::Hotspot(1), true)),
                     #[cfg(not(target_os = "ios"))]
                     ("Hotspot X", if vi { "Điểm nhấn từ trái sang phải" } else { "Click point from left" },
                         SettingControl::Button(&hx, Action::Hotspot(0), false)),
                     #[cfg(not(target_os = "ios"))]
                     ("Hotspot Y", if vi { "Điểm nhấn từ trên xuống" } else { "Click point from top" },
-                        SettingControl::Button(&hy, Action::Hotspot(1), false)),
+                        SettingControl::Button(&hy, Action::Hotspot(1), true)),
                     (
                         if vi { "Tốc độ chuột ảo" } else { "Virtual Mouse Speed" },
                         if vi { "Điều chỉnh tốc độ di chuyển con trỏ" } else { "Adjust pointer speed" },
@@ -5569,7 +5595,7 @@ impl Launcher {
                     "Super Perf Active"
                 } else if c.battery_perf_mode {
                     "Battery Saver Active"
-                } else if c.max_fps_mode {
+                } else if !cfg!(target_os = "ios") && c.max_fps_mode {
                     "260 FPS Uncapped"
                 } else {
                     "Balanced Default"
@@ -5651,7 +5677,8 @@ impl Launcher {
                         SettingControl::Toggle(c.fast_chunk_upload, Action::ToggleFastChunkUpload),
                     );
                     rows[7] = (if vi { "Tắt hoạt ảnh trong game" } else { "Disable In-Game Animations" }, if vi { "Ảnh tĩnh, tắt lắc camera và chuyển cảnh" } else { "Freeze textures and disable bobbing and transitions" }, SettingControl::Toggle(c.disable_game_animations, Action::ToggleGameAnimations));
-                    rows.remove(8); // GPU profiling belongs in Diagnostics, not performance presets.
+                    rows.remove(8);
+                    rows.remove(3); // GPU profiling belongs in Diagnostics, not performance presets.
                     rows.insert(5,("Starling Metal HUD", if vi { "FPS, Present, thời gian GPU, bộ nhớ Metal và nhiệt. Thay bảng FPS khi chơi." } else { "FPS, present rate, GPU time, Metal memory and thermal state. Replaces the regular overlay." }, SettingControl::Toggle(c.metal_hud, Action::MetalHud)));
                     rows.insert(5,(if vi { "Bố trí FPS & bộ đếm" } else { "FPS and counters" }, if vi { "Kéo từng ô, chỉnh màu và kích thước. Lưu để bật Full Stats." } else { "Drag, resize and recolor counters. Save to enable Full Stats." }, SettingControl::Button(if vi { "Chỉnh HUD ›" } else { "Edit HUD ›" }, Action::PocketUi(14), true)));
                     rows.push((if vi { "Chuyển động tay nâng cao" } else { "Expressive hands" },
@@ -6655,6 +6682,11 @@ impl Launcher {
                 self.catalog.remove_local(&self.home);
                 self.chooser = None;
             }
+            Some(Action::Credit(url)) => {
+                if !crate::ha_launcher::platform::open_url(url) {
+                    self.catalog.status = format!("Could not open {url}");
+                }
+            }
             Some(Action::Repository) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_repository() {
                     "Repository opened in browser."
@@ -6806,6 +6838,7 @@ impl Launcher {
                 self.catalog.config.open_directly = directly;
                 self.catalog.config.onboarding =
                     crate::ha_launcher::catalog::OnboardingState::Chosen;
+                self.catalog.config.save(&self.home)?;
                 self.action(events)?;
             }
             Some(Action::WardrobeKind(cape)) => {

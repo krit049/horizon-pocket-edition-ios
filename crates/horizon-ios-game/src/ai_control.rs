@@ -1321,7 +1321,11 @@ mod ios_runtime {
     fn push_log(state: &mut RuntimeState, line: impl Into<String>) {
         let mut line = line.into();
         if line.len() > 1000 {
-            line.truncate(line.floor_char_boundary(1000));
+            let mut end = 1000;
+            while !line.is_char_boundary(end) {
+                end -= 1;
+            }
+            line.truncate(end);
             line.push_str("...");
         }
         append_log_file(&line);

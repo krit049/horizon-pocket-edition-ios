@@ -69,8 +69,11 @@ pub(super) fn patrix_stage(stage: &str) {
     }
     if let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let mib = |bytes: Option<u64>| bytes.map_or_else(|| "?".into(), |n| (n >> 20).to_string());
-        let _ = writeln!(out, "+{}ms {stage} heapMiB={} headroomMiB={}", start.elapsed().as_millis(),
-            mib(horizon_client::system_stats::heap_now()), mib(horizon_client::system_stats::available_now()));
+        let [gpu, ram, heat, _, power] = horizon_gamecontroller::pocket::metal_metrics();
+        let measured = |n| mib((n != u64::MAX).then_some(n));
+        let _ = writeln!(out, "+{}ms {stage} heapMiB={} headroomMiB={} footprintMiB={} metalMiB={} thermal={} lowPower={}",
+            start.elapsed().as_millis(), mib(horizon_client::system_stats::heap_now()),
+            mib(horizon_client::system_stats::available_now()), measured(ram), measured(gpu), heat, power);
     }
 }
 
@@ -88,7 +91,8 @@ pub(super) fn mark_loading(selected: &[String]) {
     if !selected.is_empty() {
         let active = selected.iter().any(|id| id.to_ascii_lowercase().contains("patrix"));
         *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) = active.then(std::time::Instant::now);
-        patrix_stage(&format!("BEGIN selected={}",selected.len()));
+        patrix_stage(&format!("BEGIN selected={} unixMs={}",selected.len(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis()));
     }
     if selected.is_empty() {
         let _ = std::fs::remove_file(path);
@@ -106,12 +110,41 @@ pub(super) fn recover_loading(selected: &mut Vec<String>) -> bool {
     let _ = std::fs::rename(&path, path.with_file_name("interrupted-packs.json"));
     let count = selected.len();
     selected.retain(|id| !id.to_ascii_lowercase().contains("patrix"));
-    if selected.len() == count { selected.clear(); } else {
+    if selected.len() == count {
+        // Try the player animation add-on alone before resetting unrelated packs.
+        selected.retain(|id| {
+            let name = id.to_ascii_lowercase();
+            !name.contains("fa+player") && !name.contains("fa + player")
+        });
+        if selected.len() == count {
+            selected.clear();
+        } else {
+            log::warn!("Interrupted pack reload: disabled FA+Player; kept other packs");
+        }
+    } else {
         *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
         finish_trace("RECOVERY previous load interrupted; Patrix disabled");
     }
     log::warn!("Interrupted resource load: disabled {} pack entries; see interrupted-packs.json", count-selected.len());
     true
+}
+
+/// Keep sampling while the render thread is inside Metal. Dropping the sender
+/// wakes the sampler immediately, including on rollback or unwind.
+#[cfg(target_os = "ios")]
+fn renderer_probe() -> Option<std::sync::mpsc::Sender<()>> {
+    let start = (*PATRIX.lock().unwrap_or_else(|e| e.into_inner()))?;
+    let (stop, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new().name("pack-memory".into()).spawn(move || {
+        let began = std::time::Instant::now();
+        for _ in 0..120 {
+            if !matches!(rx.recv_timeout(std::time::Duration::from_millis(500)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)) { break; }
+            if *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) != Some(start) { break; }
+            patrix_stage(&format!("RENDER_PENDING elapsedMs={}", began.elapsed().as_millis()));
+        }
+    }).ok()?;
+    Some(stop)
 }
 
 /// The resource root to load from: the selection and a server's packs, which go on top
@@ -580,6 +613,8 @@ impl Game<'_> {
         // A panic while the GPU takes the packs' textures (a driver refusing an atlas, a pack's
         // texture the GPU can't hold) fails this reload, which drops the selected packs and loads
         // again (`selection_reload_failed`), instead of ending the game: nothing is swapped yet.
+        #[cfg(target_os = "ios")]
+        let probe = renderer_probe();
         let built = horizon_client::crash::contain(|| {
             self.window
                 .clone()
@@ -611,6 +646,11 @@ impl Game<'_> {
         .unwrap_or_else(|panic| {
             Err(format!("the renderer could not take these packs: {panic}").into())
         });
+        #[cfg(target_os = "ios")]
+        {
+            drop(probe);
+            patrix_stage(if built.is_ok() { "RENDERER_OK" } else { "RENDERER_ERROR" });
+        }
         let renderer = match built {
             Ok(renderer) => renderer,
             Err(error) => {
@@ -862,9 +902,14 @@ pub(super) fn stage_pack(
     pack.additional_data = super::pack_finders::data_packs(mod_sources).into();
     #[cfg(target_os = "ios")]
     patrix_stage("prepare textures / mipmaps");
+    progress.set(3);
     let textures = prepare_renderer_textures(&pack);
     #[cfg(target_os = "ios")]
-    patrix_stage("load entity models");
+    {
+        let (color, pbr) = textures.upload_bytes();
+        patrix_stage(&format!("load entity models spriteBytes={color} pbrBytes={pbr}"));
+    }
+    progress.set(4);
     let cem = Arc::new(horizon_client::mobs::cem::CemModels::load_with_player(
         &source,
         res.mob_types(),
@@ -874,7 +919,7 @@ pub(super) fn stage_pack(
     let waypoint_styles = horizon_client::locator_bar::WaypointStyles::load(&source);
     let armor_stand_assets = super::armor_stands::ArmorStandAssets::load(&source, None);
     let frame_models = super::frames::bake_frames(&source);
-    progress.set(3);
+    progress.set(5);
     Ok(StagedPack {
         root,
         client_applies,
@@ -916,11 +961,14 @@ pub(super) struct StagedPack {
 }
 
 /// `LoadingOverlay`'s stage lines for a pack reload, indexed by `progress`.
-const RELOAD_LINES: [&str; 4] = [
+const RELOAD_LINES: [&str; 7] = [
     "Preparing resources",
     "Loading assets",
     "Loading pack tables",
+    "Textures / mipmaps",
+    "Entity models",
     "Applying resources",
+    "Ready",
 ];
 /// Whether a reload asked for now waits: for the world's resources, or for
 /// the reload already under its overlay (`Minecraft.reloadResourcePacks`

@@ -139,6 +139,7 @@ pub enum H {
     HdrUiBrightness,
     HdrLighting,
     BatteryMode,
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     UnlockFps,
     ShadowCache,
     /// Opens the shader pack list (`options_ui::Page::ShaderPacks`).
@@ -570,6 +571,7 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                             None,
                             "60 FPS cap (30 in menus or unfocused), half the workers: less power.",
                         ),
+                        #[cfg(not(target_os = "ios"))]
                         h(
                             H::UnlockFps,
                             None,

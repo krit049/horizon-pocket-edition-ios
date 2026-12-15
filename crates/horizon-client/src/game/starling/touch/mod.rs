@@ -154,6 +154,8 @@ pub(super) struct Touch {
     /// iOS AI panel touch owner; keep consuming its drag/release even outside its hitbox.
     #[cfg(target_os = "ios")]
     ai_panel_finger: Option<u64>,
+    #[cfg(target_os = "ios")]
+    catalog_drag: bool,
     /// Horizon PE: the part of a chat line a finger's drag has scrolled so far (`chat_scroll`).
     pub(in crate::game) chat_lines: f32,
     /// The finger on a slot and the stack it picked (slots.rs).
@@ -840,6 +842,25 @@ impl Game<'_> {
     fn title_cards_pointer(&mut self, event: &WindowEvent) -> bool {
         let open = self.title_card_open();
         match event {
+            WindowEvent::CursorMoved { position, .. } if self.catalog_open() => {
+                let batch = self.interface_batch(self.touch_size());
+                self.cursor = self.interface_point([position.x as f32, position.y as f32], batch.scale);
+                if !self.touch.catalog_drag { return false; }
+                self.catalog_touch(&winit::event::Touch {
+                    device_id: winit::event::DeviceId::dummy(),
+                    phase: TouchPhase::Moved, location: *position, force: None, id: POINTER_FINGER,
+                });
+                // Continue normal cursor tracking even while the list owns the drag.
+                false
+            }
+            WindowEvent::Focused(false) if self.touch.catalog_drag => {
+                self.touch.catalog_drag = false;
+                self.catalog_touch(&winit::event::Touch {
+                    device_id: winit::event::DeviceId::dummy(), phase: TouchPhase::Cancelled,
+                    location: winit::dpi::PhysicalPosition::new(0.,0.), force: None, id: POINTER_FINGER,
+                });
+                false
+            }
             WindowEvent::MouseInput { state, button, .. } => {
                 if *button != winit::event::MouseButton::Left {
                     return open;
@@ -857,6 +878,7 @@ impl Game<'_> {
                     force: None,
                     id: POINTER_FINGER,
                 };
+                self.touch.catalog_drag = self.catalog_open() && *state == ElementState::Pressed;
                 self.title_cards_touch(&tap) || open
             }
             WindowEvent::MouseWheel { delta, .. } if open => {
@@ -1240,7 +1262,8 @@ impl Game<'_> {
         // iOS: the window's own keyboard, for the control system's fields too (its preset names,
         // a custom button's text), which type through key events there.
         #[cfg(target_os = "ios")]
-        let keyboard = keyboard || (self.mobile_keyboard_active() && self.focused);
+        let keyboard = keyboard || (self.focused && (self.mobile_keyboard_active()
+            || (self.catalog_typing() && self.touch.wanted)));
         // On Android the keyboard's editor shows it (text_mirror.rs).
         #[cfg(target_os = "android")]
         if self.window.is_some() {

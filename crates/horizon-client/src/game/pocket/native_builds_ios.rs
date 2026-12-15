@@ -757,9 +757,6 @@ impl Game<'_> {
         let (wanted, build, untaken) = self.wanted_mods();
         let state = shared(&self.native_builds);
         let pending = state.pending.clone();
-        if built.is_empty() && wanted.is_empty() && untaken.is_empty() && pending.is_none() {
-            return None;
-        }
         let mut game = NativeGame::default();
         let name = horizon_client::ios_releases::EDITION.name();
         let version = crate::android::app_version().map_or_else(String::new, |(v, _)| v);
@@ -913,6 +910,9 @@ impl Game<'_> {
                         .to_owned(),
                 );
             }
+        }
+        if !missing && pending.is_none() && untaken.is_empty() && leftover.is_empty() {
+            text(&mut game, "No build needed. Enable a new native mod from the Catalog to build it into the app. Resource packs do not require a build.".to_owned());
         }
         if let Some((said, red)) = &state.message {
             if *red {

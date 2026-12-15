@@ -186,6 +186,7 @@ struct Geo {
     buttons: [[i32; 4]; 4],
     /// Open Mods Folder and Back.
     footer: [[i32; 4]; 2],
+    build: Option<[i32; 4]>,
 }
 
 fn hit(r: [i32; 4], x: f64, y: f64) -> bool {
@@ -379,8 +380,9 @@ impl ModsScreen {
         let button_w = PANEL_W / 4 - 1;
         let gap = ((PANEL_W + 2 * FRAME_PAD - 4 * button_w) / 5).max(1);
         let button_y = HEADER_H + view + (BUTTONS_H - CONTROL_H);
-        let footer_w = ((self.width - 4) / 2).clamp(1, 150);
-        let footer_x = (self.width - (2 * footer_w + 4)) / 2;
+        let count = if cfg!(target_os = "ios") { 3 } else { 2 };
+        let footer_w = ((self.width - 4 * (count - 1)) / count).clamp(1, 150);
+        let footer_x = (self.width - (count * (footer_w + 4) - 4)) / 2;
         let footer_y = self.height - FOOTER_H + 6 + 5;
         Geo {
             search: [left, top, SIDEBAR_W - SORT_W - 4, CONTROL_H],
@@ -400,7 +402,8 @@ impl ModsScreen {
                     CONTROL_H,
                 ]
             }),
-            footer: [0, 1].map(|i| [footer_x + i * (footer_w + 4), footer_y, footer_w, 20]),
+            footer: [0, count - 1].map(|i| [footer_x + i * (footer_w + 4), footer_y, footer_w, 20]),
+            build: (count == 3).then_some([footer_x + footer_w + 4, footer_y, footer_w, 20]),
         }
     }
     /// Puts the search box where the layout has it.
@@ -697,6 +700,10 @@ impl ModsScreen {
     pub fn click(&mut self, m: &Measure, x: f64, y: f64) -> (Action, bool) {
         self.place();
         let g = self.geo();
+        if g.build.is_some_and(|r| hit(r, x, y)) {
+            self.search.focused = false;
+            return (Action::BuildPage, true);
+        }
         for (i, r) in g.footer.into_iter().enumerate() {
             if hit(r, x, y) {
                 self.search.focused = false;
@@ -1063,6 +1070,12 @@ impl ModsScreen {
             );
         }
 
+        // Independent of selection and search; opening this page never submits a build.
+        if let Some([x, y, w, h]) = g.build {
+            let hover = d::inside(mouse, x, y, w, h);
+            crate::widgets::widget_cursor(hover, true);
+            d::button(&mut out, m, &tr("horizon.mods.screen.build"), x, y, w, h, true, hover, now_ms);
+        }
         // The footer.
         let labels = [tr("horizon.mods.open_folder"), tr("gui.back")];
         for (i, (r, label)) in g.footer.into_iter().zip(&labels).enumerate() {
@@ -1426,6 +1439,10 @@ mod tests {
                 .geo()
                 .footer
         };
+        if cfg!(target_os = "ios") {
+            assert_eq!(footer(427, 240), [[1, 213, 139, 20], [287, 213, 139, 20]]);
+            return;
+        }
         assert_eq!(footer(427, 240), [[61, 213, 150, 20], [215, 213, 150, 20]]);
         // Too narrow for 150 px: (240 - 4) / 2 = 118 each, flush to the edges.
         assert_eq!(footer(240, 180), [[0, 153, 118, 20], [122, 153, 118, 20]]);

@@ -328,7 +328,7 @@ impl Game<'_> {
         // UIKit can coalesce request_redraw to one event per refresh. Drive one
         // frame per event-loop turn while focused, yielding to touches between draws.
         let direct_render = cfg!(target_os = "ios") && self.focused
-            && self.settings.horizon.unlock_fps && !self.options.paced_by_split
+            && !self.settings.vsync && !self.options.paced_by_split
             && self.renderer.as_ref().is_some_and(|r| !r.detached && !r.suspended);
         if let Some(w) = &self.window {
             if self.options.offscreen || direct_render {

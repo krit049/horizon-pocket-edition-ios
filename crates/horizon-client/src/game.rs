@@ -8433,10 +8433,17 @@ impl Game<'_> {
                     [renderer.config.width, renderer.config.height],
                     self.settings.gui_scale_inputs(),
                 );
+                let line = reload.progress.line();
+                #[cfg(target_os = "ios")]
+                let line = {
+                    let free = horizon_client::system_stats::available_now()
+                        .map_or_else(|| "--".to_owned(), |b| (b >> 20).to_string());
+                    format!("{line} · {:.0}% · {free} MiB free", reload.progress.fraction()*100.)
+                };
                 horizon_client::level_loading::draw_loading_overlay(
                     &mut hud,
                     &self.gui.atlas,
-                    &reload.progress.line(),
+                    &line,
                     reload.progress.fraction(),
                     self.settings.file.bool("darkMojangStudiosBackground"),
                 );
@@ -10657,6 +10664,10 @@ impl Game<'_> {
                     self.advance_flight();
                     self.tick_world_icon();
                     let ticked = Instant::now();
+                    #[cfg(target_os = "ios")]
+                    if let Some(renderer) = &mut self.renderer {
+                        renderer.unlock_render = !self.settings.vsync;
+                    }
                     let rendered = self.render_and_flip(elapsed)?;
                     self.native_frame_end()?;
                     // The frame's spans, taken every frame they are recorded so they never
@@ -11819,7 +11830,7 @@ pub(crate) fn run_with(
     // slider's Unlimited (260), once. A player who wants 60 sets it back, or locks it with
     // the launcher's Battery mode; the marker in the app's own files keeps this from asking
     // again, so a cap picked later stays.
-    #[cfg(any(target_os = "android", target_os = "ios"))]
+    #[cfg(target_os = "android")]
     {
         let marker = options_txt.with_file_name("frame-cap-unlocked");
         if !marker.exists() {

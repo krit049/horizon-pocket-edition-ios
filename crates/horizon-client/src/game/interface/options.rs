@@ -34,6 +34,8 @@ fn catalog_shelf(shelf: horizon_client::options_ui::CatalogShelf) -> starling_ca
     }
 }
 
+const IOS_FRAME_POLICY: bool = cfg!(target_os = "ios");
+
 /// Starling: on a phone a menu over the world (pause, inventory, ...) draws at most 60 frames a
 /// second. A paused game's menu draws its kept backdrop (`menu_blur_cache`) so cheaply that it
 /// ran at 300+ FPS, warming the phone for nothing. A computer keeps its limit, and so does
@@ -1098,7 +1100,7 @@ impl Game<'_> {
             r.gamma = s.gamma;
             r.improved_transparency = s.improved_transparency;
             let (vsync, mode) = s.horizon.presentation(s.vsync);
-            r.unlock_render = s.horizon.unlock_fps;
+            r.unlock_render = s.horizon.unlock_fps && !s.vsync;
             r.set_present_mode(vsync, mode);
             r.animated_textures = s.horizon.animated_textures;
             r.screenshot_quality = s.horizon.screenshot_quality;
@@ -1277,7 +1279,11 @@ impl Game<'_> {
         };
         // Unlock FPS: 260 is the unlimited sentinel, not a 260 FPS ceiling.
         let unlock = self.settings.horizon.unlock_fps;
-        let limit = if unlock {
+        let limit = if IOS_FRAME_POLICY {
+            let cap = (self.settings.max_fps as i32).clamp(1, 260);
+            let active = if self.focused && !context.iconified { cap } else { cap.min(30) };
+            self.settings.horizon.battery_limit(active, self.title.is_none(), self.focused)
+        } else if unlock {
             260
         } else {
             framerate_limit(self.settings.max_fps as i32, context)
@@ -1309,20 +1315,9 @@ impl Game<'_> {
             limit
         }
     }
-    /// `Minecraft.runTick`'s frame limiter: `FramerateLimiter.limitDisplayFPS`
-    /// below 260 frames per second, sleeping then spin-waiting until the
-    /// frame's slot ends (not in scripted frame-count runs).
-    /// iOS: the frame cap, paced by the display. An iPhone presents only on its screen's
-    /// refreshes, whatever the VSync option says, and the limiter's own clock beside them
-    /// halved the frame rate for as long as the two stayed in step (60 became 30 until
-    /// something moved one of them: `window::display_paced_wait`). The wait is counted from
-    /// when the display handed this frame its image. False when no image was handed over
-    /// this frame (nothing drawn, or frame generation presents): the limiter paces it.
-    ///
-    /// Horizon PE: the screen is asked for the cap's own rate first (`prefer_display_rate`), and
-    /// the rate it then runs at is what a frame waits by: at the cap's rate, none.
+    /// Update iOS display hints and learn from drawable acquisition times.
     #[cfg(target_os = "ios")]
-    fn display_paced(&mut self, limit: i32) -> bool {
+    fn display_paced(&mut self, limit: i32) {
         use horizon_client::window::CapPacing;
         use std::sync::{Mutex, PoisonError};
         // Horizon PE: a cap of half the screen's highest rate is held the screen's way while
@@ -1334,9 +1329,15 @@ impl Game<'_> {
             .and_then(|w| w.current_monitor())
             .and_then(|m| m.refresh_rate_millihertz())
             .map_or(60.0, |mhz| f64::from(mhz) / 1000.0);
-        if self.settings.horizon.unlock_fps && limit >= 260 {
+        // Direct redraws may render to a scratch target between two presents.
+        // Pace every such frame, not just frames which acquired a drawable.
+        if !self.settings.vsync {
             Self::prefer_display_rate(highest);
-            return true;
+            return;
+        }
+        if limit >= 260 {
+            Self::prefer_display_rate(highest);
+            return;
         }
         let generated = self.settings.horizon.frame_generation
             != horizon_client::graphics::FrameGeneration::Off;
@@ -1351,7 +1352,7 @@ impl Game<'_> {
         pacing.context(limit, pack, std::time::Instant::now());
         Self::prefer_display_rate(pacing.rate(limit, generated, highest));
         let Some(acquired) = self.renderer.as_mut().and_then(|r| r.acquired_at.take()) else {
-            return false;
+            return;
         };
         if CapPacing::applies(limit, generated, highest)
             && let Some(mode) = pacing.frame(acquired, counting, scene)
@@ -1371,24 +1372,8 @@ impl Game<'_> {
                 log::warn!("Horizon: {} is not written: {e}", path.display());
             }
         }
-        // The rate the screen runs at, as iOS's display link says: never taken below 60, which
-        // is what was asked at least.
-        let refresh = horizon_gamecontroller::display_frame_rate()
-            .filter(|rate| (59.0..=highest + 1.0).contains(rate))
-            .unwrap_or(highest);
-        if let Some(wait) = horizon_client::window::display_paced_wait(limit, refresh) {
-            let until = acquired + wait;
-            // Short sleeps: a long one runs late by a share of its length.
-            loop {
-                let left = until.saturating_duration_since(std::time::Instant::now());
-                if left.is_zero() {
-                    break;
-                }
-                std::thread::sleep(left.min(std::time::Duration::from_millis(1)));
-            }
-        }
+        // The shared frame limiter owns the deadline; do not sleep twice.
         pacing.started(std::time::Instant::now());
-        true
     }
 
     /// Horizon PE: what `display_paced`'s frame cap pacing (`window::CapPacing`) is told of this
@@ -1444,9 +1429,17 @@ impl Game<'_> {
         }
         let limit = self.framerate_limit();
         #[cfg(target_os = "ios")]
-        if self.display_paced(limit) {
-            return;
-        }
+        let limit = {
+            let cap = if self.settings.vsync {
+                let hz = self.window.as_ref().and_then(|w| w.current_monitor())
+                    .and_then(|m| m.refresh_rate_millihertz())
+                    .filter(|&mhz| mhz > 0).unwrap_or(60_000);
+                limit.min(((hz + 500) / 1000).clamp(1, 259) as i32)
+            } else { limit };
+            // Keep display hints but also enforce non-divisor caps (e.g. 50 on 60 Hz).
+            self.display_paced(cap);
+            cap
+        };
         match self.settings.horizon.pacing {
             horizon_client::graphics::Pacing::Precise => {
                 horizon_client::window::end_frame(&mut self.limiter, limit, &mut self.frame_clock)

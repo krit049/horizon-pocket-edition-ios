@@ -935,7 +935,10 @@ pub fn lod_distance_capped(distance: u32, info: &wgpu::AdapterInfo, far_detail: 
 impl Graphics {
     /// Keep the saved VSync preference intact when uncapping the renderer.
     pub fn presentation(&self, vsync: bool) -> (bool, PresentMode) {
-        if self.unlock_fps {
+        if cfg!(target_os = "ios") && vsync {
+            return (true, PresentMode::Fifo);
+        }
+        if cfg!(target_os = "ios") || self.unlock_fps {
             // FIFO is the saved default. Do not override a specific non-blocking choice.
             (false, match self.present_mode {
                 PresentMode::Fifo => PresentMode::Auto,
@@ -1261,7 +1264,7 @@ impl Graphics {
             hdr_lighting: true,
             hdr_failed_start: None,
             battery: false,
-            unlock_fps: false,
+            unlock_fps: cfg!(target_os = "ios"),
             perf_mode: PerfMode::Balanced,
             ram_budget: RamBudget::Auto,
             jetsam_guard: true,
@@ -1504,7 +1507,7 @@ impl Graphics {
                 "hdrBlackLevel" => g.hdr_black_level = number(g.hdr_black_level).min(100),
                 "hdrFailedStart" => g.hdr_failed_start = Some(value.to_owned()),
                 "batteryMode" => g.battery = flag(g.battery),
-                "unlockFps" => g.unlock_fps = flag(g.unlock_fps),
+                "unlockFps" => g.unlock_fps = cfg!(target_os = "ios") || flag(g.unlock_fps),
                 "perfMode" => g.perf_mode = PerfMode::parse(value),
                 "ramBudget" => g.ram_budget = RamBudget::parse(value),
                 "jetsamGuard" => g.jetsam_guard = flag(g.jetsam_guard),

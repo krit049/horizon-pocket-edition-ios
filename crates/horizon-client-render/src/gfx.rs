@@ -2039,6 +2039,13 @@ fn box_mip_chain(pixels: &[u8], size: u32, layers: u32) -> Vec<u8> {
     out
 }
 impl PreparedTextures {
+    /// CPU upload payload sizes, not GPU allocation estimates.
+    #[cfg(target_os = "ios")]
+    pub fn upload_bytes(&self) -> (usize, usize) {
+        (self.sprites.iter().map(|(bytes, _)| bytes.len()).sum(),
+         self.pbr.as_ref().map_or(0, |(n, s, ..)| n.len() + s.len()))
+    }
+
     pub fn new(
         pixels: &[u8],
         size: u32,
@@ -2096,17 +2103,26 @@ impl PreparedTextures {
             return self;
         }
         let levels = self.sprites[0].1;
-        let all: Vec<u8> = self
-            .sprites
-            .drain(..)
-            .flat_map(|(bytes, _)| bytes)
-            .collect();
-        // Every layer's mip levels are contiguous (layer major).
-        let layer_bytes = all.len() / layers as usize;
-        self.sprites = all
-            .chunks(layer_bytes * split as usize)
-            .map(|chunk| (chunk.to_vec(), levels))
-            .collect();
+        // Drain complete source arrays as we go. A flattened copy of a large
+        // CTM atlas alongside the new arrays can exhaust iOS memory on reload.
+        let layer_bytes = self.sprites.iter().map(|(v, _)| v.len()).sum::<usize>() / layers as usize;
+        let mut input = std::mem::take(&mut self.sprites).into_iter();
+        let mut source = Vec::new();
+        let mut offset = 0;
+        for first in (0..layers).step_by(split as usize) {
+            let target = layer_bytes * (layers - first).min(split) as usize;
+            let mut bytes = Vec::with_capacity(target);
+            while bytes.len() < target {
+                if offset == source.len() {
+                    source = input.next().expect("prepared sprite layers").0;
+                    offset = 0;
+                }
+                let n = (target - bytes.len()).min(source.len() - offset);
+                bytes.extend_from_slice(&source[offset..offset+n]);
+                offset += n;
+            }
+            self.sprites.push((bytes, levels));
+        }
         self.split = split;
         self
     }
@@ -3821,10 +3837,16 @@ impl Renderer {
                         [("LabPBR normals", &normals), ("LabPBR specular", &specular)].map(
                             |(label, data)| {
                                 let start = first as usize * layer_bytes;
-                                let mut data =
-                                    data[start..start + used as usize * layer_bytes].to_vec();
-                                data.resize(layer_bytes * count as usize, 0);
-                                device.create_texture_with_data(
+                                let slice = &data[start..start + used as usize * layer_bytes];
+                                let mut padded;
+                                let pixels = if count == used {
+                                    slice
+                                } else {
+                                    padded = slice.to_vec();
+                                    padded.resize(layer_bytes * count as usize, 0);
+                                    padded.as_slice()
+                                };
+                                let texture = device.create_texture_with_data(
                                     &queue,
                                     &wgpu::TextureDescriptor {
                                         label: Some(label),
@@ -3843,8 +3865,11 @@ impl Renderer {
                                         view_formats: &[],
                                     },
                                     wgpu::util::TextureDataOrder::LayerMajor,
-                                    &data,
-                                )
+                                    pixels,
+                                );
+                                #[cfg(target_os = "ios")]
+                                if map_layers > 2048 { queue.submit([]); }
+                                texture
                             },
                         )
                     })
@@ -3861,7 +3886,7 @@ impl Renderer {
                 // The extra layers are empty.
                 mips.resize(mips.len() / used as usize * count as usize, 0);
                 mip_levels = levels;
-                device.create_texture_with_data(
+                let texture = device.create_texture_with_data(
                     &queue,
                     &wgpu::TextureDescriptor {
                         label: Some("Block sprites"),
@@ -3883,7 +3908,13 @@ impl Renderer {
                     },
                     wgpu::util::TextureDataOrder::LayerMajor,
                     &mips,
-                )
+                );
+                #[cfg(target_os = "ios")]
+                if layers > 2048 {
+                    queue.submit([]);
+                    log::info!("Metal: submitted sprite array {}/{}", array + 1, sprite_arrays);
+                }
+                texture
             })
             .collect();
         let material_animations = animations

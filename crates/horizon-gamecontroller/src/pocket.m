@@ -441,6 +441,12 @@ int hp_ui(int action,const char *path) {
 }
 
 #import <sys/utsname.h>
+void hp_system_version(char *out, size_t len) {
+    UIDevice *device = UIDevice.currentDevice;
+    NSString *os = device.userInterfaceIdiom == UIUserInterfaceIdiomPad ? @"iPadOS" : @"iOS";
+    strlcpy(out, [NSString stringWithFormat:@"%@ %@", os, device.systemVersion].UTF8String, len);
+}
+
 void hp_machine(char *out, size_t len) {
     struct utsname sys;
     if (uname(&sys)==0) strlcpy(out,sys.machine,len);
