@@ -2013,8 +2013,14 @@ pub fn draw_goy_hud(
             0.0,
             shadow_c,
         );
-        let fg_col = color::with_alpha(text_c, (alpha.max(0.75) * hud_scale).clamp(0.0, 1.0));
-        draw_button_icon_and_label(&mut ui, [rx, ry, rw, rh], p.icon_id, &label, fg_col);
+        let fg_col = if p.basic { color::with_alpha(0xffffffff, alpha) }
+            else { color::with_alpha(text_c, (alpha.max(0.75) * hud_scale).clamp(0.0, 1.0)) };
+        if p.basic && p.icon_id == 0 {
+            ui.centered_fit(crate::android_control_theme::Face::SemiBold, (rh*0.47).clamp(9.,18.),
+                [rx+2.,ry,(rw-4.).max(1.),rh],fg_col,&label);
+        } else {
+            draw_button_icon_and_label(&mut ui, [rx, ry, rw, rh], p.icon_id, &label, fg_col);
+        }
     }
 
     ui.finish();
@@ -4441,8 +4447,8 @@ impl TouchUi {
                 mdy + 27.0,
                 muted_c,
                 if settings.control_style == crate::android_controls::ControlStyle::GoyControl {
-                    "Pojav / Zalith JSON: control/Patch/"
-                } else { "controls/mcpe/" },
+                    "Pojav / Zalith JSON: control/goycontrol/"
+                } else { "control/mcpe/" },
             );
             let back_r = [mdx + mdw - 78.0, mdy + 10.0, 64.0, 28.0];
             ui.rounded(back_r[0], back_r[1], back_r[2], back_r[3], 9.0, card_bg);
@@ -6137,17 +6143,22 @@ pub fn draw_hud_editor(
             match ed.props_tab {
                 0 => {
                     // Button Tab 0: Studio Style Header + 3 Cards (Transparency, Hint Text, Icon Badge) + Right Live Preview + Bottom Color Swatch Bar
-                    ui.text(
-                        Face::SemiBold,
-                        9.6,
-                        wx + 12.0,
-                        body_y + 3.0,
-                        st_text,
-                        "BUTTON STYLE, ICON BADGE & OPACITY",
-                    );
-                    let is_goy =
-                        tc.settings.control_style == ControlStyle::GoyControl || p.use_goy_style;
-                    let st_pill_w = 216.0f32.min(ww * 0.46);
+                    let is_goy = tc.settings.control_style == ControlStyle::GoyControl || p.use_goy_style;
+                    let st_pill_w = (ww - 40.) / 3.;
+                    if ed.selected_custom.is_some() {
+                        let role = match p.drawer { 1 => "Drawer: Handle", 2 => "Drawer: Inside", _ => "Drawer: Off" };
+                        let effect = match tc.settings.key_drawer_motion {
+                            0 => "Open: Slide", 1 => "Open: Fade", 2 => "Open: Pop", _ => "Open: Off",
+                        };
+                        for (i, label) in [role,effect].into_iter().enumerate() {
+                            let x = wx + 12. + i as f32 * (st_pill_w + 8.);
+                            ui.rounded(x, body_y-2., st_pill_w, 24., 12., st_card);
+                            ui.border(x, body_y-2., st_pill_w, 24., 12., st_cyan);
+                            ui.centered_fit(Face::SemiBold, 9.5, [x,body_y-2.,st_pill_w,24.], st_cyan,label);
+                        }
+                    } else {
+                        ui.text(Face::SemiBold,9.6,wx+12.,body_y+3.,st_text,"BUTTON STYLE & OPACITY");
+                    }
                     let st_pill_r = [wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0];
                     ui.rounded(
                         st_pill_r[0],
@@ -6165,7 +6176,7 @@ pub fn draw_hud_editor(
                         12.0,
                         st_cyan,
                     );
-                    let st_lbl = if is_goy {
+                    let st_lbl = if p.basic { "Style: Basic" } else if is_goy {
                         "● Style: Static (GoyControl) ⌄"
                     } else {
                         "● Style: Default (MCPE) ⌄"
@@ -6896,7 +6907,7 @@ pub fn draw_hud_editor(
             "Default layout cannot be overwritten. Please create a new preset below.".to_owned()
         } else {
             format!(
-                "Update '{}' in controls/{}/",
+                "Update '{}' in {}/",
                 tc.settings.preset_name,
                 tc.settings.control_style.storage_subdir()
             )
@@ -7055,7 +7066,7 @@ pub fn draw_hud_editor(
             dy + 42.0,
             accent,
             &format!(
-                "1. {} PRESET ACTIONS (STORAGE: controls/{}/)",
+                "1. {} PRESET ACTIONS (STORAGE: {}/)",
                 tc.settings.control_style.section_title().to_uppercase(),
                 tc.settings.control_style.storage_subdir()
             ),
@@ -8044,10 +8055,30 @@ pub fn touch_hud_editor(
 
             match ed.props_tab {
                 0 => {
-                    let st_pill_w = 216.0f32.min(ww * 0.46);
+                    let st_pill_w = (ww - 40.) / 3.;
+                    if ed.selected_custom.is_some() && inside([wx+20.+st_pill_w,body_y-2.,st_pill_w,24.]) {
+                        push_undo_snapshot(&mut ed, &tc.settings);
+                        tc.settings.key_drawer_motion = match tc.settings.key_drawer_motion {
+                            0 => 1, 1 => 2, 2 => 3, _ => 0,
+                        };
+                        let _ = tc.settings.save();
+                        tc.clicked = true;
+                        return false;
+                    }
+                    if ed.selected_custom.is_some() && inside([wx+12.,body_y-2.,st_pill_w,24.]) {
+                        push_undo_snapshot(&mut ed, &tc.settings);
+                        mutate_placement(tc,&ed,&|pl| pl.drawer = match pl.drawer {0 => 1, 1 => 2, _ => 0});
+                        let _ = tc.settings.save();
+                        tc.clicked = true;
+                        return false;
+                    }
                     if inside([wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0]) {
                         push_undo_snapshot(&mut ed, &tc.settings);
-                        mutate_placement(tc, &ed, &|pl| pl.use_goy_style = !pl.use_goy_style);
+                        if tc.settings.control_style == ControlStyle::GoyControl {
+                            mutate_placement(tc, &ed, &|pl| pl.set_basic(!pl.basic));
+                        } else {
+                            mutate_placement(tc, &ed, &|pl| pl.use_goy_style = !pl.use_goy_style);
+                        }
                         let _ = tc.settings.save();
                         tc.clicked = true;
                         return false;
@@ -8285,6 +8316,7 @@ pub fn touch_hud_editor(
                                     nb.custom_label = format!("BTN {}", idx + 1);
                                     for m in 0..3 {
                                         nb.layouts[m].use_goy_style = is_goy;
+                                    if is_goy { nb.layouts[m].set_basic(true); }
                                     }
                                     tc.settings.custom_buttons.push(nb);
                                     ed.selected_custom = Some(idx);
@@ -8527,7 +8559,7 @@ pub fn touch_hud_editor(
                         }
                         3 => {
                             // + Add Button (supported in BOTH MCPE and GoyControl modes!)
-                            if tc.settings.custom_buttons.len() < 32 {
+                            if tc.settings.custom_buttons.len() < 64 {
                                 push_undo_snapshot(&mut ed, &tc.settings);
                                 let idx = tc.settings.custom_buttons.len();
                                 let is_goy = tc.settings.control_style == ControlStyle::GoyControl;
@@ -8535,6 +8567,7 @@ pub fn touch_hud_editor(
                                 nb.custom_label = format!("BTN {}", idx + 1);
                                 for m in 0..3 {
                                     nb.layouts[m].use_goy_style = is_goy;
+                                    if is_goy { nb.layouts[m].set_basic(true); }
                                 }
                                 tc.settings.custom_buttons.push(nb);
                                 ed.selected_custom = Some(idx);

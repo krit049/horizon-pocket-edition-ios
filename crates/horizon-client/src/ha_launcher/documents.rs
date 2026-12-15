@@ -22,6 +22,7 @@ use std::{
 struct Request {
     kind: Kind,
     appearance: Option<crate::ha_launcher::skins::library::Kind>,
+    controls: Option<PathBuf>,
     target_dir: Option<PathBuf>,
     home: PathBuf,
     cache: PathBuf,
@@ -124,6 +125,7 @@ pub fn begin(kind: Kind, home: PathBuf) -> std::result::Result<(), String> {
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind,
         appearance: None,
+        controls: None,
         target_dir: None,
         home,
         cache,
@@ -162,6 +164,7 @@ pub fn begin_appearance(
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
         appearance: Some(kind),
+        controls: None,
         target_dir: None,
         home,
         cache,
@@ -181,6 +184,15 @@ pub fn begin_appearance(
 /// Opens the file picker (Android's `ACTION_OPEN_DOCUMENT`, Files' on iOS) to import a file
 /// directly into `target_dir`.
 pub fn begin_into_dir(target_dir: PathBuf) -> std::result::Result<(), String> {
+    pick_local(Some(target_dir), None, PathBuf::new())
+}
+
+#[cfg(target_os = "ios")]
+pub fn pick_controls(home: PathBuf, profile: PathBuf) -> std::result::Result<(), String> {
+    pick_local(None, Some(profile), home)
+}
+
+fn pick_local(target_dir: Option<PathBuf>, controls: Option<PathBuf>, home: PathBuf) -> std::result::Result<(), String> {
     if busy() {
         return Err("Finish or cancel the current import first".into());
     }
@@ -196,8 +208,9 @@ pub fn begin_into_dir(target_dir: PathBuf) -> std::result::Result<(), String> {
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
         appearance: None,
-        target_dir: Some(target_dir),
-        home: PathBuf::new(),
+        controls,
+        target_dir,
+        home,
         cache,
     });
     if !crate::ha_launcher::native_ime::pick_document() {
@@ -391,6 +404,47 @@ pub fn picked(paths: Vec<std::path::PathBuf>) {
 }
 
 fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()> {
+    if let Some(profile) = request.controls {
+        use std::io::{Read, Write};
+        use crate::ha_launcher::client::touch::Settings;
+        let mut bytes = Vec::new();
+        input.take(2_097_153).read_to_end(&mut bytes)?;
+        if bytes.len() > 2_097_152 { return Err("Control map exceeds 2 MiB".into()); }
+        let root: serde_json::Value = serde_json::from_slice(&bytes)?;
+        let mut map: Settings = if root.get("mControlDataList").is_some() || root.get("layers").is_some() {
+            Settings::launcher_layout(&bytes).ok_or("Unsupported launcher buttons")?
+        } else if root["layouts"].is_array() || root["custom_buttons"].is_array() {
+            serde_json::from_value(root)?
+        } else { return Err("Not a control map".into()); };
+        map.sanitize();
+        let style = map.control_style;
+        let base = style.storage_subdir();
+        let dir = crate::ha_launcher::document_store::resolve_fm_path(&request.home,&profile,base)?;
+        std::fs::create_dir_all(&dir)?;
+        let title: String = std::path::Path::new(&name).file_stem().and_then(|v|v.to_str())
+            .unwrap_or("Import").chars().filter(|c| !c.is_control()).take(28).collect();
+        let stem = Settings::sanitize_profile_name(&title);
+        for n in 1..=999 {
+            let id = format!("import-{:.24}-{n}",stem);
+            let dest = dir.join(format!("{id}.json"));
+            map.preset_id = id.clone();
+            map.active_profile = id;
+            map.preset_name = format!("{title} ({n})");
+            let data = serde_json::to_vec_pretty(&map)?;
+            if CANCEL.load(Ordering::Relaxed) { return Err("Import cancelled".into()); }
+            let mut out = match std::fs::File::create_new(&dest) {
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                other => other?,
+            };
+            if let Err(e) = out.write_all(&data).and_then(|_|out.sync_all()) {
+                let _ = std::fs::remove_file(dest);
+                return Err(e.into());
+            }
+            notice(format!("{} · {}", style.label(), map.preset_name),false);
+            return Ok(());
+        }
+        return Err("No free preset name".into());
+    }
     if let Some(target_dir) = request.target_dir {
         crate::ha_launcher::document_store::validate_entry_name(&name)?;
         std::fs::create_dir_all(&target_dir)?;

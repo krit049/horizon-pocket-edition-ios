@@ -2324,7 +2324,7 @@ impl Catalog {
                         };
                         let _ = touch.save_new_preset(&game_home, &final_name, &desc);
                         self.status = format!(
-                            "Saved new {} preset '{}' (controls/{}/{}.json).",
+                            "Saved new {} preset '{}' ({}/{}.json).",
                             touch.control_style.label(),
                             touch.preset_name,
                             touch.control_style.storage_subdir(),

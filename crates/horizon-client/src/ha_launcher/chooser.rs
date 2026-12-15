@@ -321,43 +321,20 @@ impl Launcher {
                 let touch = crate::ha_launcher::client::touch::Settings::load_from(
                     &game_home.join("horizon-touch.json"),
                 );
-                let style = touch.control_style;
-                let presets = crate::ha_launcher::client::touch::Settings::list_presets(&game_home, style);
-                let choices = presets
-                    .into_iter()
-                    .enumerate()
-                    .map(|(idx, meta)| {
-                        let active = touch.preset_id.eq_ignore_ascii_case(&meta.id);
-                        let mut title = meta.name.clone();
-                        if meta.is_default {
-                            title.push_str("  [Protected Default]");
-                        }
-                        let sub = format!(
-                            "{}  •  controls/{}/{}.json",
-                            meta.description,
-                            style.storage_subdir(),
-                            meta.id
-                        );
-                        (title, sub, Action::ChooseControlProfile(idx as u32), active)
-                    })
-                    .collect();
-                (
-                    match style {
-                        crate::ha_launcher::client::touch::ControlStyle::Mcpe => "MCPE Control Presets",
-                        crate::ha_launcher::client::touch::ControlStyle::GoyControl => {
-                            "GoyControl Control Presets"
-                        }
-                    },
-                    match style {
-                        crate::ha_launcher::client::touch::ControlStyle::Mcpe => {
-                            "Independent MCPE presets stored in controls/mcpe/. Default is protected."
-                        }
-                        crate::ha_launcher::client::touch::ControlStyle::GoyControl => {
-                            "Independent GoyControl presets stored in controls/goycontrol/. Default is protected."
-                        }
-                    },
-                    choices,
-                )
+                use crate::ha_launcher::client::touch::{ControlStyle, Settings};
+                let mut choices = Vec::new();
+                for style in [ControlStyle::GoyControl, ControlStyle::Mcpe] {
+                    let presets = Settings::list_presets(&game_home, style);
+                    for (idx, meta) in presets.into_iter().enumerate() {
+                        let active = style == touch.control_style && touch.preset_id.eq_ignore_ascii_case(&meta.id);
+                        choices.push((
+                            format!("{} · {}", style.label(), meta.name),
+                            format!("{}  •  {}/{}.json",meta.description,style.storage_subdir(),meta.id),
+                            Action::ChooseControlProfile(style, idx as u32), active,
+                        ));
+                    }
+                }
+                ("Control Presets", "Pojav / Zalith → GoyControl · MCPE", choices)
             }
         };
         self.chooser = Some(Chooser {

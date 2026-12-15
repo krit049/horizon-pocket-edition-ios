@@ -395,6 +395,8 @@ pub(super) enum Action {
     CameraDamping,
     LogTab(usize),
     TraceAnimation,
+    CopyConsole,
+    FilterConsole,
     CloseDiagnosticsSummary,
     OpenReportsFolder,
     // Experimental settings actions
@@ -416,7 +418,7 @@ pub(super) enum Action {
     OpenControlEditor,
     CloseControlEditor,
     ControlProfileChooser,
-    ChooseControlProfile(u32),
+    ChooseControlProfile(crate::ha_launcher::client::touch::ControlStyle, u32),
     SaveControlProfileAsNew,
     ExportControlProfile,
     ImportControlProfile,
@@ -2625,7 +2627,7 @@ impl Launcher {
                     content_w,
                     card_h,
                     row_radius,
-                    if item.enabled {
+                    if item.enabled && !self.catalog.config.desktop_shell {
                         my3_accent()
                     } else {
                         my3_card_border()
@@ -4064,17 +4066,21 @@ impl Launcher {
                 let width = content_w - rail - 12.;
                 ui.rounded(content_x, top, rail, height, 12., my3_surface());
                 let step = (height - 12.) / cards.len() as f32;
-                for (i, (_, label, _, action)) in cards.into_iter().enumerate() {
+                for (i, (icon, label, _, action)) in cards.into_iter().enumerate() {
                     let rect = [content_x + 6., top + 6. + step*i as f32, rail - 12., step - 2.];
-                    ui.centered_fit(Face::Medium, 13., rect, my3_text(), label);
+                    let cy = rect[1] + rect[3]*0.5;
+                    ui.icon(icon, rect[0]+9., cy-7.,14.,my3_muted());
+                    let text = ui.fit_text(Face::Medium,12.,label,rect[2]-38.);
+                    ui.text(Face::Medium,12.,rect[0]+31.,cy-8.,my3_text(),&text);
                     self.targets.push((rect, action));
                 }
                 let account = self.login.profile.as_deref().unwrap_or(&self.catalog.config.name);
-                let name = ui.fit_text(Face::SemiBold, 16., account, width-36.);
+                let name = ui.fit_text(Face::SemiBold, 16., account, width-83.);
                 ui.rounded(right,top,width,65.,12.,my3_surface());
-                ui.text(Face::SemiBold,16.,right+16.,top+6.,my3_text(),&name);
+                ui.avatar_head_2d(right+14.,top+15.,35.,account);
+                ui.text(Face::SemiBold,16.,right+61.,top+10.,my3_text(),&name);
                 let status = if self.login.signed_in { "Microsoft" } else if vi { "Ngoại tuyến" } else { "Offline" };
-                ui.text(Face::Regular,12.,right+16.,top+32.,my3_muted(),status);
+                ui.text(Face::Regular,12.,right+61.,top+33.,my3_muted(),status);
                 self.targets.push(([right,top,width,65.],Action::Account));
                 ui.rounded(right,top+74.,width,height-74.,12.,my3_surface());
                 ui.text(Face::SemiBold,15.,right+16.,top+83.,my3_text(),"AI Control");
@@ -5060,7 +5066,7 @@ impl Launcher {
                     sys_presets.len()
                 );
                 let preset_sub = format!(
-                    "{}  •  controls/{}/{}.json{}",
+                    "{}  •  {}/{}.json{}",
                     touch_cfg.preset_description,
                     style.storage_subdir(),
                     touch_cfg.preset_id,
@@ -5802,6 +5808,22 @@ impl Launcher {
         }
     }
 
+    #[cfg(target_os = "ios")]
+    fn open_profile_folder(&mut self, folder: &str) {
+        use crate::ha_launcher::{catalog::InstalledSubTab, platform};
+        platform::hide();
+        self.error = None;
+        self.catalog.show_installed(None);
+        self.catalog.installed_sub_tab = InstalledSubTab::FileManager;
+        self.catalog.fm_selected.clear();
+        self.catalog.fm_modal = None;
+        self.catalog.scroll = 0.;
+        self.catalog.fm_navigate(&self.home, folder.to_owned());
+        self.catalog.status = if self.catalog.fm_current_dir == folder {
+            String::new()
+        } else { format!("Cannot open {folder}") };
+    }
+
     pub(super) fn activate(&mut self, events: &ActiveEventLoop) -> Result<()> {
         let (Some(r), Some(gui)) = (&self.renderer, &self.gui) else {
             return Ok(());
@@ -6204,16 +6226,22 @@ impl Launcher {
             Some(Action::ControlProfileChooser) => {
                 self.open_chooser(chooser::Kind::ControlProfile);
             }
-            Some(Action::ChooseControlProfile(idx)) => {
+            Some(Action::ChooseControlProfile(style, idx)) => {
                 let game_home = self.catalog.config.game_home(&self.home);
                 let mut touch = crate::ha_launcher::client::touch::Settings::load_from(
                     &game_home.join("horizon-touch.json"),
                 );
-                let style = touch.control_style;
                 let presets =
                     crate::ha_launcher::client::touch::Settings::list_presets(&game_home, style);
                 if let Some(meta) = presets.get(idx as usize) {
                     touch.select_preset(&game_home, style, &meta.id);
+                    let saved = crate::ha_launcher::client::touch::Settings::load_from(
+                        &game_home.join("horizon-touch.json"),
+                    );
+                    if saved.control_style != style || saved.preset_id != meta.id {
+                        self.catalog.status = format!("Could not activate {}",meta.name);
+                        return Ok(());
+                    }
                     self.catalog.status = format!(
                         "Selected {} preset '{}' ({}).",
                         style.label(),
@@ -6282,40 +6310,58 @@ impl Launcher {
                 );
                 match touch.export_profile(&self.home, &game_home, &touch.preset_id) {
                     Ok(path) => {
-                        let file_name = path
-                            .file_name()
-                            .unwrap_or_default()
-                            .to_string_lossy()
-                            .into_owned();
-                        let _ = crate::ha_launcher::platform::open_documents("reports");
-                        self.catalog.status = format!(
-                            "Exported '{}' to Reports & controls/{}/{}.json.",
-                            file_name,
-                            touch.control_style.storage_subdir(),
-                            touch.preset_id
-                        );
+                        #[cfg(target_os = "ios")]
+                        {
+                            self.catalog.status = crate::ha_launcher::documents::export_file(
+                                &self.home,self.catalog.config.profile,&path,
+                            ).unwrap_or_else(|e| e);
+                        }
+                        #[cfg(not(target_os = "ios"))]
+                        {
+                            let file_name = path
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .into_owned();
+                            let _ = crate::ha_launcher::platform::open_documents("reports");
+                            self.catalog.status = format!(
+                                "Exported '{}' to Reports & {}/{}.json.",
+                                file_name,
+                                touch.control_style.storage_subdir(),
+                                touch.preset_id
+                            );
+                        }
                     }
                     Err(e) => self.catalog.status = e.to_string(),
                 }
             }
             Some(Action::ImportControlProfile) => {
-                let game_home = self.catalog.config.game_home(&self.home);
-                let touch = crate::ha_launcher::client::touch::Settings::load_from(
-                    &game_home.join("horizon-touch.json"),
-                );
-                let _ = std::fs::create_dir_all(
-                    game_home
-                        .join("controls")
-                        .join(touch.control_style.storage_subdir()),
-                );
-                let _ = crate::ha_launcher::platform::open_documents(
-                    crate::ha_launcher::document_store::ROOT,
-                );
-                self.catalog.status = format!(
-                    "Place any .json preset file in controls/{}/ and select it under {} Preset Selector.",
-                    touch.control_style.storage_subdir(),
-                    touch.control_style.label()
-                );
+                #[cfg(target_os = "ios")]
+                {
+                    let dir = self.catalog.config.game_home(&self.home);
+                    if let Err(e) = crate::ha_launcher::documents::pick_controls(self.home.clone(), dir) {
+                        self.catalog.status = e;
+                    }
+                }
+                #[cfg(not(target_os = "ios"))]
+                {
+                    let game_home = self.catalog.config.game_home(&self.home);
+                    let touch = crate::ha_launcher::client::touch::Settings::load_from(
+                        &game_home.join("horizon-touch.json"),
+                    );
+                    let _ = std::fs::create_dir_all(
+                        game_home
+                            .join(touch.control_style.storage_subdir()),
+                    );
+                    let _ = crate::ha_launcher::platform::open_documents(
+                        crate::ha_launcher::document_store::ROOT,
+                    );
+                    self.catalog.status = format!(
+                        "Place any .json preset file in {}/ and select it under {} Preset Selector.",
+                        touch.control_style.storage_subdir(),
+                        touch.control_style.label()
+                    );
+                }
             }
             Some(Action::MouseSensDelta(delta)) => {
                 self.modify_game_settings(|s| {
@@ -6498,18 +6544,28 @@ impl Launcher {
                 self.toggle_bundled_mod(id)?;
             }
             Some(Action::GameFiles) => {
-                self.catalog.status = if crate::ha_launcher::platform::open_documents(crate::ha_launcher::document_store::ROOT) {
-                    "Game files opened. Worlds, mods, packs, shaders and reports are available here."
-                } else { "Open system Files > Starling." }.into();
+                #[cfg(target_os = "ios")]
+                self.open_profile_folder("");
+                #[cfg(not(target_os = "ios"))]
+                {
+                    self.catalog.status = if crate::ha_launcher::platform::open_documents(crate::ha_launcher::document_store::ROOT) {
+                        "Game files opened. Worlds, mods, packs, shaders and reports are available here."
+                    } else { "Open system Files > Starling." }.into();
+                }
             }
             Some(Action::WorldFiles) => {
-                let id = crate::ha_launcher::document_store::folder_id(
-                    self.catalog.config.profile,
-                    "worlds",
-                );
-                self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
-                    "In Android Files, select a complete world folder, then Copy to a folder you choose."
-                } else { "Open system Files > Starling > Worlds. Copy complete world folders while the game is closed." }.into();
+                #[cfg(target_os = "ios")]
+                self.open_profile_folder("saves");
+                #[cfg(not(target_os = "ios"))]
+                {
+                    let id = crate::ha_launcher::document_store::folder_id(
+                        self.catalog.config.profile,
+                        "worlds",
+                    );
+                    self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
+                        "In Android Files, select a complete world folder, then Copy to a folder you choose."
+                    } else { "Open system Files > Starling > Worlds. Copy complete world folders while the game is closed." }.into();
+                }
             }
             Some(Action::WorkerLimit) => self.open_chooser(chooser::Kind::WorkerLimit),
             Some(Action::ChooseWorkerLimit(limit)) => {
@@ -6556,21 +6612,26 @@ impl Launcher {
                 self.catalog.browse(&self.home);
             }
             Some(Action::OpenFolder(kind)) => {
-                crate::ha_launcher::platform::hide();
-                let folder = match kind {
-                    crate::ha_launcher::client::content_files::Kind::Mods => "mods",
-                    crate::ha_launcher::client::content_files::Kind::Packs => "packs",
-                    crate::ha_launcher::client::content_files::Kind::Shaders => "shaders",
-                };
-                let id = crate::ha_launcher::document_store::folder_id(
-                    self.catalog.config.profile,
-                    folder,
-                );
-                self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
-                    "Opened in Files. Return here after copying files.".into()
-                } else {
-                    "Open the system Files app and choose Starling.".into()
-                };
+                #[cfg(target_os = "ios")]
+                self.open_profile_folder(kind.folder());
+                #[cfg(not(target_os = "ios"))]
+                {
+                    crate::ha_launcher::platform::hide();
+                    let folder = match kind {
+                        crate::ha_launcher::client::content_files::Kind::Mods => "mods",
+                        crate::ha_launcher::client::content_files::Kind::Packs => "packs",
+                        crate::ha_launcher::client::content_files::Kind::Shaders => "shaders",
+                    };
+                    let id = crate::ha_launcher::document_store::folder_id(
+                        self.catalog.config.profile,
+                        folder,
+                    );
+                    self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
+                        "Opened in Files. Return here after copying files.".into()
+                    } else {
+                        "Open the system Files app and choose Starling.".into()
+                    };
+                }
             }
             Some(Action::Import(kind)) => {
                 crate::ha_launcher::platform::hide();
@@ -6726,6 +6787,9 @@ impl Launcher {
                 }
                 if self.catalog.page.is_catalog() && !page.is_catalog() && !self.catalog.busy() {
                     self.catalog.status.clear();
+                }
+                if page == Page::Installed {
+                    self.catalog.installed_sub_tab = crate::ha_launcher::catalog::InstalledSubTab::Library;
                 }
                 self.catalog.page = page;
                 if !self.catalog.busy() && (page == Page::Installed || page.is_catalog()) {
@@ -6936,6 +7000,8 @@ impl Launcher {
             Some(Action::LogTab(tab)) => {
                 self.console.select(tab, &self.catalog.config.game_home(&self.home));
             }
+            Some(Action::CopyConsole) => self.console.copy(),
+            Some(Action::FilterConsole) => self.console.filter(),
             Some(Action::TraceAnimation) => {
                 self.console.toggle(&self.catalog.config.game_home(&self.home))?;
             }
@@ -6944,11 +7010,16 @@ impl Launcher {
             }
             Some(Action::OpenReportsFolder) => {
                 self.diagnostics_modal_open = false;
-                self.catalog.status = if crate::ha_launcher::platform::open_documents("reports") {
-                    "Opened Reports folder in system Files.".into()
-                } else {
-                    "Reports are saved in Starling's diagnostics.".into()
-                };
+                #[cfg(target_os = "ios")]
+                self.open_profile_folder("performance");
+                #[cfg(not(target_os = "ios"))]
+                {
+                    self.catalog.status = if crate::ha_launcher::platform::open_documents("reports") {
+                        "Opened Reports folder in system Files.".into()
+                    } else {
+                        "Reports are saved in Starling's diagnostics.".into()
+                    };
+                }
             }
             Some(Action::ToggleOpenDirectly) => {
                 self.catalog.config.open_directly = !self.catalog.config.open_directly;
@@ -7431,25 +7502,39 @@ impl Launcher {
                 }
             }
             Some(Action::FmExportSelected) => {
-                if let Some(rel) = self.catalog.fm_selected.iter().next().cloned() {
-                    let game_home = self.catalog.config.game_home(&self.home);
-                    match crate::ha_launcher::document_store::resolve_fm_path(
-                        &self.home, &game_home, &rel,
+                #[cfg(target_os = "ios")]
+                {
+                    let dir = self.catalog.config.game_home(&self.home);
+                    self.catalog.status = match crate::ha_launcher::document_store::export_selection(
+                        &self.home, &dir, &self.catalog.fm_selected,
                     ) {
-                        Ok(path) => {
-                            self.catalog.status = match crate::ha_launcher::documents::export_file(
-                                &self.home,
-                                self.catalog.config.profile,
-                                &path,
-                            ) {
-                                Ok(msg) => msg,
-                                Err(e) => e,
-                            };
+                        Ok(paths) if horizon_gamecontroller::export(&paths) => format!("Files · {}",paths.len()),
+                        Ok(_) => "Cannot open Files".into(),
+                        Err(e) => e,
+                    };
+                }
+                #[cfg(not(target_os = "ios"))]
+                {
+                    if let Some(rel) = self.catalog.fm_selected.iter().next().cloned() {
+                        let game_home = self.catalog.config.game_home(&self.home);
+                        match crate::ha_launcher::document_store::resolve_fm_path(
+                            &self.home, &game_home, &rel,
+                        ) {
+                            Ok(path) => {
+                                self.catalog.status = match crate::ha_launcher::documents::export_file(
+                                    &self.home,
+                                    self.catalog.config.profile,
+                                    &path,
+                                ) {
+                                    Ok(msg) => msg,
+                                    Err(e) => e,
+                                };
+                            }
+                            Err(e) => self.catalog.status = e,
                         }
-                        Err(e) => self.catalog.status = e,
+                    } else {
+                        self.catalog.status = "Select a file to export.".into();
                     }
-                } else {
-                    self.catalog.status = "Select a file to export.".into();
                 }
             }
             Some(Action::FmCloseModal) => {
@@ -7636,7 +7721,7 @@ impl Launcher {
                 }
                 if closed || tc.editor.is_none() {
                     self.catalog.status = format!(
-                        "Saved {} preset '{}' (controls/{}/{}.json).",
+                        "Saved {} preset '{}' ({}/{}.json).",
                         tc.settings.control_style.label(),
                         tc.settings.preset_name,
                         tc.settings.control_style.storage_subdir(),

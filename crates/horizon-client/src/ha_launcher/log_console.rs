@@ -5,6 +5,8 @@ use std::{io::{Read, Seek, SeekFrom}, time::{Duration, Instant}};
 #[derive(Default)]
 pub(crate) struct Console {
     pub(crate) tab: usize,
+    source: Vec<String>,
+    warnings: bool,
     lines: Vec<String>,
     offset: f32,
     pending: Option<std::sync::mpsc::Receiver<Vec<String>>>,
@@ -32,6 +34,20 @@ fn tail(path: &std::path::Path) -> std::io::Result<Vec<String>> {
 }
 
 impl Console {
+    pub(super) fn copy(&self) {
+        if !self.lines.is_empty() { crate::ha_launcher::platform::clipboard_set(&self.lines.join("\n")); }
+    }
+    pub(super) fn filter(&mut self) {
+        self.warnings = !self.warnings;
+        self.update();
+    }
+    fn update(&mut self) {
+        self.offset = 0.;
+        self.lines = self.source.iter().filter(|line| {
+            !self.warnings || ["WARN","ERROR","INVALID","NONFINITE","PANIC","FAILED"]
+                .iter().any(|w| line.to_ascii_uppercase().contains(*w))
+        }).cloned().collect();
+    }
     pub(crate) fn scroll(&mut self, delta: f32) {
         self.offset = (self.offset - delta).max(0.);
     }
@@ -54,8 +70,9 @@ impl Console {
     fn poll(&mut self, home: &std::path::Path) {
         if let Some(rx) = &self.pending {
             match rx.try_recv() {
-                Ok(lines) if self.offset == 0. && lines != self.lines => {
-                    self.lines = lines;
+                Ok(lines) if self.offset == 0. && lines != self.source => {
+                    self.source = lines;
+                    self.update();
                     self.changed = Some(Instant::now());
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
@@ -102,7 +119,7 @@ impl Launcher {
         let end = console.lines.len().saturating_sub((console.offset/17.).round() as usize);
         let shift = if desktop_home::still() { 0. } else { console.changed.map_or(0., |at| 6.*(1.-PC_POP.ease((at.elapsed().as_secs_f32()/PC_POP.secs()).min(1.)))) };
         if console.lines.is_empty() {
-            let hint = if console.tab == 3 { if vi { "Bật ghi, chơi rồi mở lại để xem hoạt ảnh." } else { "Enable trace, play, then reopen to inspect animations." } } else if vi { "Chưa có nhật ký. Chơi rồi mở lại để xem." } else { "No log yet. Play and reopen to inspect the session." };
+            let hint = if console.warnings { if vi {"Không có lỗi hoặc cảnh báo."} else {"No errors or warnings."} } else if console.tab == 3 { if vi { "Bật ghi, chơi rồi mở lại để xem hoạt ảnh." } else { "Enable trace, play, then reopen to inspect animations." } } else if vi { "Chưa có nhật ký. Chơi rồi mở lại để xem." } else { "No log yet. Play and reopen to inspect the session." };
             ui.centered_fit(Face::Regular,13.,[24.,top,w-48.,34.],my3_muted(),hint);
         }
         for (i,line) in console.lines[end.saturating_sub(rows)..end].iter().enumerate() {
@@ -111,16 +128,18 @@ impl Launcher {
             let text = ui.fit_text(Face::Mono,11.5,line,w-58.);
             ui.text(Face::Mono,11.5,28.,top+i as f32*17.+shift,color::hex(tint,255),&text);
         }
-        let bw = (w-44.)/if console.tab==3 {4.} else {3.};
+        let bw = (w-44.)/if console.tab==3 {6.} else {5.};
         let bottom = h-59.;
         for (i,(label,action)) in [(if vi {"Đóng"} else {"Close"},Action::CloseDiagnosticsSummary),
             (if console.offset>0. {if vi {"Cuối"} else {"End"}} else {"Live"},Action::LogTab(console.tab)),
+            (if vi {"Lỗi"} else {"Issues"},Action::FilterConsole),
+            (if vi {"Chép"} else {"Copy"},Action::CopyConsole),
             ("ZIP",Action::ExportDiagnostics)].into_iter().enumerate() {
-            button(ui,&mut self.targets,[22.+i as f32*bw,bottom,bw-4.,34.],label,action,false);
+            button(ui,&mut self.targets,[22.+i as f32*bw,bottom,bw-4.,34.],label,action,i==2 && console.warnings);
         }
         if console.tab==3 {
             let label = match (vi,console.tracing) { (true,true)=>"Ghi: Bật",(true,false)=>"Ghi: Tắt",(false,true)=>"Trace: On",_=>"Trace: Off" };
-            button(ui,&mut self.targets,[22.+3.*bw,bottom,bw-4.,34.],label,Action::TraceAnimation,console.tracing);
+            button(ui,&mut self.targets,[22.+5.*bw,bottom,bw-4.,34.],label,Action::TraceAnimation,console.tracing);
         }
     }
 }
@@ -137,4 +156,13 @@ fn bounded_tail_redacts_and_keeps_newest_lines() {
     assert_eq!(lines.len(),240);
     assert_eq!(lines.last().unwrap(),"hand=main");
     assert!(!lines.iter().any(|s| s.contains("example-secret")));
+}
+
+#[test]
+fn issues_filter_preserves_snapshot() {
+    let mut console = Console { source: vec!["frame".into(), "warn: slow".into(), "ERROR".into()], ..Default::default() };
+    console.filter();
+    assert_eq!(console.lines, ["warn: slow", "ERROR"]);
+    console.filter();
+    assert_eq!(console.lines,console.source);
 }

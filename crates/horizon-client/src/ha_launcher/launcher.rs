@@ -164,6 +164,11 @@ impl Launcher {
         // First run: ensure independent MCPE and GoyControl storage directories exist,
         // and initialize MCPE Controls as the default active control system on fresh installs.
         let game_home = catalog.config.game_home(&home);
+        for sub in ["control/goycontrol", "control/mcpe"] {
+            if let Ok(path) = crate::ha_launcher::document_store::resolve_fm_path(&home, &game_home, sub) {
+                let _ = std::fs::create_dir_all(path);
+            }
+        }
         crate::ha_launcher::client::touch::Settings::ensure_system_storage(
             &game_home,
             crate::ha_launcher::client::touch::ControlStyle::Mcpe,
@@ -756,6 +761,9 @@ impl ApplicationHandler for Launcher {
             if notice.changed {
                 self.catalog.refresh(&self.home);
                 self.catalog.show_installed(notice.kind);
+                if self.catalog.installed_sub_tab == crate::ha_launcher::catalog::InstalledSubTab::FileManager {
+                    self.catalog.refresh_fm(&self.home);
+                }
             }
         }
         for result in crate::ha_launcher::gallery::poll() {

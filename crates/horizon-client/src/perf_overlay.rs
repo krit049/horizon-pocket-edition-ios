@@ -80,10 +80,7 @@ fn offscreen_frames_are_not_presents() {
 
 impl FrameGraph {
     #[cfg(target_os = "ios")]
-    pub fn rates(&self) -> Option<(f32,f32)> { self.rates.sample }
-
-    #[cfg(target_os = "ios")]
-    fn fps_label(&self) -> String {
+    pub fn fps_label(&self) -> String {
         self.rates.sample.map_or_else(|| "Present -- · Render --".into(), |(render,present)|
             format!("Present {present:.0}/s · Render {render:.0} fps"))
     }

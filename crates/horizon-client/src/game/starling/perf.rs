@@ -216,8 +216,7 @@ impl Game<'_> {
                 rows.push(format!("{}×{} · 3D {scale}% · RD {}",r.config.width,r.config.height,self.streaming.radius));
             }
             if let Some(f) = self.frame_graph.summary() {
-                rows.push(self.frame_graph.rates().map_or_else(|| "Present -- · Render --".into(),
-                    |(render,present)| format!("Present {present:.0}/s · Render {render:.0} fps")));
+                rows.push(self.frame_graph.fps_label());
                 rows.push(format!("1% low {:.0} · Frame {:.2}ms", f.low_1pct_fps,f.frame_ms));
                 rows.push(format!("CPU {:.2}ms · GPU {gpu}",f.cpu_ms));
             }
