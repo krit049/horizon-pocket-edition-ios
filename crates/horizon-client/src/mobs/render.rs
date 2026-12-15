@@ -1413,7 +1413,7 @@ fn draw_normals(
     // `skips` is a name lookup: ask once per part, not once per polygon. A part
     // hidden this way still draws its children, so only the polygons are gated.
     if !poses.skips(part) {
-        for poly in &part.polygons {
+        let mut emit = |poly: &super::Polygon| {
             let normal = poly.vertex_normal(normals);
             for v in poly.vertices {
                 let pos = m.transform_point3(glam::Vec3::new(v[0], v[1], v[2]) / 16.0);
@@ -1437,6 +1437,16 @@ fn draw_normals(
                     glint_uv,
                 });
             }
+        };
+        #[cfg(target_os = "ios")]
+        let joint = poses.joint(&part.name);
+        for poly in &part.polygons {
+            #[cfg(target_os = "ios")]
+            if let Some((pivot, angle)) = joint {
+                super::joints::bend(poly, pivot, angle, &mut emit);
+                continue;
+            }
+            emit(poly);
         }
     }
     for c in &part.children {
@@ -1649,6 +1659,8 @@ pub fn back_attachment_base(m: &Mob, alpha: f32, camera: glam::DVec3, data: &Mob
     let state = anim::state(m, alpha);
     let mut poses = Poses::new(&layer.model);
     anim::setup(m, &state, &mut poses, &data.animations);
+    #[cfg(target_os = "ios")]
+    poses.restore_for_cem();
     let torso = |poses: &Poses| part_matrix(&layer.model, Mat4::IDENTITY, poses, "body", 0.);
     let Some(before) = torso(&poses) else { return base; };
     if before.determinant().abs() < 1e-6 { return base; }
@@ -2212,6 +2224,8 @@ fn render_visible(
     let mut poses = Poses::pooled();
     poses.reset(&model);
     anim::setup(m, &s, &mut poses, &data.animations);
+    #[cfg(target_os = "ios")]
+    if custom_body.is_some() { poses.restore_for_cem(); }
     if let Some(animation) = body_animation {
         animation.run(m, &s, &mut poses);
     }
@@ -2270,6 +2284,8 @@ fn render_visible(
         }
         None => false,
     };
+    #[cfg(target_os = "ios")]
+    let posable = posable && !(m.extra.local_jump_input.is_some() && poses.pose_of("starling:limb_angles").is_some());
     if !posable {
         skin = None;
     }
@@ -2687,6 +2703,10 @@ fn hand_base(
     } else {
         part_matrix(model, base, poses, arm, offset)?
     };
+    #[cfg(target_os = "ios")]
+    if let Some((_, angle)) = poses.joint(arm) {
+        t *= super::joints::wrist(angle);
+    }
     if m.species() == Species::Vex {
         // `VexModel.translateToHand`: the held item is drawn at 0.55 scale.
         t *= glam::Mat4::from_scale(glam::Vec3::splat(0.55));

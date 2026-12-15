@@ -77,6 +77,8 @@ impl Renderer {
             // The Simulator's smoke check reads this line.
             log::info!("Horizon: the launcher drew its first frame");
             crate::android::first_frame_shown();
+            #[cfg(target_os = "ios")]
+            super::preload::begin(horizon_client::logging::private_home().join("resources"));
         }
         Ok(true)
     }

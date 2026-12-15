@@ -15,6 +15,8 @@
 //! skips the launcher until the player turns that off there.
 #![allow(dead_code, clippy::all)]
 
+#[cfg(target_os = "ios")]
+pub mod preload;
 pub(crate) mod catalog;
 pub(crate) mod device_preferences;
 #[cfg(target_os = "android")]

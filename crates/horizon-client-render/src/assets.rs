@@ -228,13 +228,21 @@ static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
+pub type PreparedRegistry = (BlockRegistry, Vec<(bool, bool)>);
+
 impl Assets {
     pub fn load(root: &Path) -> Result<Self> {
+        Self::load_with_registry(root, None)
+    }
+    pub fn load_with_registry(root: &Path, prepared: Option<PreparedRegistry>) -> Result<Self> {
         let manifest: Value = horizon_world::json_file::read(&root.join("horizon-resources.json"))?;
         if manifest["data_version"].as_i64() != Some(i64::from(DATA_VERSION)) {
             return Err(invalid("resources do not match Horizon's pinned data version").into());
         }
-        let (registry, flags) = horizon_world::level::data::load_registry_with_flags(root)?;
+        let (registry, flags) = match prepared {
+            Some(data) => data,
+            None => horizon_world::level::data::load_registry_with_flags(root)?,
+        };
         let bundle: Value = horizon_world::json_file::read(&root.join("block-tags.json"))?;
         let mut definitions = TagDefinitions::default();
         for (name, text) in bundle

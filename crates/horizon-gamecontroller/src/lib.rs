@@ -1371,7 +1371,26 @@ pub mod pocket {
         fn hp_system_version(out: *mut c_char, len: usize);
         fn hp_machine(out: *mut c_char, len: usize);
         fn hp_stats(data: *mut u8, poll: i32) -> i32;
+        fn hp_set_cursor_import(callback: unsafe extern "C" fn(*const c_char, *const c_char) -> i32);
         fn hp_ui(action: i32, path: *const c_char) -> i32;
+    }
+    type CursorImport = fn(&std::path::Path, &std::path::Path) -> bool;
+    static IMPORT: std::sync::OnceLock<CursorImport> = std::sync::OnceLock::new();
+    pub fn install_cursor_import(import: CursorImport) {
+        unsafe extern "C" fn copy(src: *const c_char, dst: *const c_char) -> i32 {
+            if src.is_null() || dst.is_null() { return 0; }
+            std::panic::catch_unwind(|| {
+                // SAFETY: both NSStrings live throughout this synchronous call.
+                let [a,b] = [src,dst].map(|p| unsafe { std::ffi::CStr::from_ptr(p) }.to_str().ok());
+                match (IMPORT.get(), a, b) {
+                    (Some(f), Some(a), Some(b)) => i32::from(f(a.as_ref(), b.as_ref())),
+                    _ => 0,
+                }
+            }).unwrap_or(0)
+        }
+        let _ = IMPORT.set(import);
+        // SAFETY: static function, registered on the main thread before UIKit opens.
+        unsafe { hp_set_cursor_import(copy); }
     }
     type ProviderSave = fn(&str, &str, &str, i32) -> i32;
     static SAVE: std::sync::OnceLock<ProviderSave> = std::sync::OnceLock::new();
@@ -1457,5 +1476,31 @@ pub mod pocket {
         let path = path.and_then(|p| CString::new(p.as_os_str().as_encoded_bytes()).ok());
         // SAFETY: the C string lives through the call and is copied before returning.
         unsafe { hp_ui(action, path.as_ref().map_or(std::ptr::null(), |p| p.as_ptr())) }
+    }
+}
+
+/// Experimental, bundled interpreter only. No user JAR entry points.
+#[cfg(target_os = "ios")]
+pub fn jvm_probe(start: bool) -> i32 {
+    #[cfg(not(starling_jvm))]
+    { let _ = start; -5 }
+    #[cfg(starling_jvm)]
+    {
+        use std::sync::atomic::{AtomicI32, Ordering};
+        static STATE: AtomicI32 = AtomicI32::new(0);
+        if start && STATE.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire).is_ok() {
+            if available_memory().is_none_or(|n| n < 1024 << 20) {
+                STATE.store(0, Ordering::Release);
+                return -6;
+            }
+            if std::thread::Builder::new().name("Java probe".into()).stack_size(4 << 20).spawn(|| {
+                unsafe extern "C" { fn hp_probe_jvm() -> i32; }
+                // SAFETY: one process-wide invocation on a dedicated thread.
+                let result = unsafe { hp_probe_jvm() };
+                log::info!("JVM probe result: {result}");
+                STATE.store(result, Ordering::Release);
+            }).is_err() { STATE.store(-7, Ordering::Release); }
+        }
+        STATE.load(Ordering::Acquire)
     }
 }

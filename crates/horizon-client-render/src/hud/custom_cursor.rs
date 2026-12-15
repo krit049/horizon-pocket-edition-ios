@@ -1,5 +1,6 @@
 //! The launcher's PNG/GIF is shared across instances. Decode only when building the
 //! GUI atlas, never while moving the pointer. Frame selection follows elapsed time.
+mod ani;
 use std::{
     fs,
     io::Read,
@@ -78,12 +79,83 @@ pub fn current<T>(draw: impl FnOnce(&str) -> T) -> T {
     draw(&timeline[timeline.partition_point(|(end, _)| *end <= t)].1)
 }
 
+fn normalized(source: &Path) -> Option<Vec<u8>> {
+    normalize(read(source)?)
+}
+
+fn normalize(bytes: Vec<u8>) -> Option<Vec<u8>> {
+    let data = if bytes.starts_with(b"RIFF") || bytes.starts_with(&[0,0,2,0]) {
+        ani::convert(&bytes)?
+    } else { bytes };
+    frames(&data)?;
+    Some(data)
+}
+
+pub fn gallery_copy(source: &Path, destination: &Path) -> bool {
+    normalized(source).is_some_and(|data| fs::write(destination, data).is_ok())
+}
+
 /// A failed selection must leave the last usable cursor intact.
 pub fn import(source: &Path) -> Option<()> {
-    let data = read(source)?;
-    frames(&data)?;
+    if source.extension().is_some_and(|s| s.eq_ignore_ascii_case("zip")) {
+        return import_theme(source);
+    }
+    install(source, normalized(source)?)
+}
+
+// Only inspect image entries. Never extract archive paths or run install.inf.
+fn import_theme(source: &Path) -> Option<()> {
+    let file = fs::File::open(source).ok()?;
+    if file.metadata().ok()?.len() > 16 << 20 { return None; }
+    let mut zip = zip::ZipArchive::new(file).ok()?;
+    if zip.len() > 256 { return None; }
+    let mut ready = Vec::new();
+    let mut budget = 16usize << 20;
+    let mut output = 0usize;
+    for i in 0..zip.len() {
+        let entry = zip.by_index(i).ok()?;
+        if entry.is_dir() || entry.name().starts_with("__MACOSX/") { continue; }
+        let Some(name) = Path::new(entry.name()).file_name() else { continue };
+        let file = PathBuf::from(name);
+        let ext = file.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !matches!(ext.as_str(), "ani" | "cur" | "gif" | "png") { continue; }
+        if ready.len() >= 32 || entry.size() > MAX_BYTES { return None; }
+        let limit = budget.min(MAX_BYTES as usize);
+        let mut bytes = Vec::new();
+        entry.take(limit as u64 + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() > limit { return None; }
+        budget -= bytes.len();
+        let data = normalize(bytes)?;
+        output += data.len();
+        if output > 16 << 20 { return None; }
+        ready.push((file, data));
+    }
+    if ready.is_empty() { return None; }
+    for (file, data) in ready {
+        let stem = file.file_stem()?.to_str()?.to_ascii_lowercase();
+        if role_name(&file).is_some() || matches!(stem.as_str(), "normal" | "arrow" | "default" | "cursor-arrow") {
+            install(&file, data)?;
+        } else {
+            let folder = path().parent()?.join("cursors");
+            fs::create_dir_all(&folder).ok()?;
+            archive_as(&folder, &data, "extra")?;
+        }
+    }
+    Some(())
+}
+
+fn install(source: &Path, data: Vec<u8>) -> Option<()> {
     // UIKit stores each role separately, but the archive holds all variants.
     let role = role_name(source);
+    // Windows has extra states that the game never requests. Preserve them
+    // for manual assignment without replacing the normal arrow on bulk import.
+    if source.extension().is_some_and(|s| s.eq_ignore_ascii_case("ani") || s.eq_ignore_ascii_case("cur"))
+        && role.is_none() && let Some(stem) = source.file_stem().and_then(|s| s.to_str())
+        && matches!(stem.to_ascii_lowercase().as_str(), "busy" | "working" | "alternate" | "help" | "precision" | "handwriting" | "diagonal1" | "diagonal2" | "person" | "pin" | "location" | "wait" | "appstarting") {
+        let folder = path().parent()?.join("cursors");
+        fs::create_dir_all(&folder).ok()?;
+        return archive_as(&folder, &data, stem);
+    }
     let target = if let Some(role) = role {
         path().with_file_name(format!("cursor-{role}.png"))
     } else { path() };
@@ -130,10 +202,10 @@ fn role_name(source: &Path) -> Option<&'static str> {
     match name {
         "pointer" | "hand" | "link" | "pointing_hand" => Some("pointer"),
         "text" | "ibeam" | "i-beam" => Some("text"),
-        "blocked" | "forbidden" | "not-allowed" | "not_allowed" => Some("blocked"),
-        "vertical" | "resize_ns" | "ns-resize" => Some("vertical"),
-        "horizontal" | "resize_ew" | "ew-resize" => Some("horizontal"),
-        "drag" | "move" | "grab" | "grabbing" => Some("drag"),
+        "blocked" | "unavailable" | "no" | "forbidden" | "not-allowed" | "not_allowed" => Some("blocked"),
+        "vertical" | "sizens" | "resize_ns" | "ns-resize" => Some("vertical"),
+        "horizontal" | "sizewe" | "resize_ew" | "ew-resize" => Some("horizontal"),
+        "drag" | "sizeall" | "move" | "grab" | "grabbing" => Some("drag"),
         _ => None,
     }
 }
@@ -141,7 +213,7 @@ fn role_name(source: &Path) -> Option<&'static str> {
 #[cfg(test)]
 #[test]
 fn pc_cursor_file_roles() {
-    for (file,role) in [("HAND.GIF","pointer"),("cursor-text.png","text"),
+    for (file,role) in [("unavailable.ANI","blocked"),("vertical.ani","vertical"),("HAND.GIF","pointer"),("cursor-text.png","text"),
         ("forbidden.png","blocked"),("resize_ns.gif","vertical"),
         ("ew-resize.png","horizontal"),("move.gif","drag")] {
         assert_eq!(role_name(Path::new(file)), Some(role));

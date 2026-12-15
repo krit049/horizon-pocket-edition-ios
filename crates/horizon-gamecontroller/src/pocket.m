@@ -38,6 +38,9 @@ static NSString *active(void) { return [home stringByAppendingPathComponent:@"cu
 static NSString *library(void) { return [home stringByAppendingPathComponent:@"cursors"]; }
 static NSInteger preference(NSString *key) { return [NSUserDefaults.standardUserDefaults integerForKey:key]; }
 // Decode only when the image changes. Core Animation advances GIF frames without a game draw.
+typedef int (*HPCursorImport)(const char *, const char *);
+static HPCursorImport cursorImport;
+void hp_set_cursor_import(HPCursorImport callback) { cursorImport=callback; }
 static BOOL loadImage(UIImageView *view, NSString *file) {
     [view.layer removeAllAnimations];
     view.image = nil;
@@ -311,17 +314,21 @@ static void editRole(UIViewController *parent,NSInteger role);
     self.label.text=ok?(all?@"Đã gán cho cả 7 kiểu":[NSString stringWithFormat:@"Đã gán · %@",[self name:self.selected]]):@"Không lưu được một số ảnh";
 }
 - (void)pick {
-    UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.png",@"com.compuserve.gif"] inMode:UIDocumentPickerModeImport];
+    UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.item"] inMode:UIDocumentPickerModeImport];
     picker.delegate=self;
     [self presentViewController:picker animated:YES completion:nil];
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *url=urls.firstObject;
-    if (!url || !loadImage(self.preview,url.path)) { self.label.text=@"PNG/GIF không hợp lệ hoặc quá lớn"; return; }
+    if (!url || !cursorImport) return;
     NSFileManager *fm=NSFileManager.defaultManager;
     [fm createDirectoryAtPath:library() withIntermediateDirectories:YES attributes:nil error:nil];
     NSString *path=[library() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@.cursor", NSUUID.UUID.UUIDString,roles()[self.selected]]];
-    if (![fm copyItemAtPath:url.path toPath:path error:nil]) { self.label.text=@"Không lưu được ảnh"; return; }
+    if (!cursorImport(url.path.UTF8String,path.UTF8String) || !loadImage(self.preview,path)) {
+        [fm removeItemAtPath:path error:nil];
+        self.label.text=@"PNG/GIF/ANI/CUR không hợp lệ hoặc quá lớn";
+        return;
+    }
     self.files=[self.files arrayByAddingObject:path]; self.index=self.files.count-1;
     [self assignAll:NO];
 }

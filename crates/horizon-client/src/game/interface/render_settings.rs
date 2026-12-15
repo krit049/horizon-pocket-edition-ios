@@ -285,7 +285,7 @@ impl Game<'_> {
     /// The Jetsam guard's tick (from the particle tick, as the thermal relief's): while the
     /// guard is on and the platform says the headroom, a headroom below a floor sheds
     /// quality a notch at a time (the chat says what went) instead of the system ending the
-    /// app. At most one notch every ten seconds, at once on a critical pressure; nothing is
+    /// app. Normally one notch every ten seconds, faster below 256 MiB, at once on a critical pressure; nothing is
     /// saved, so a calmer start restores the player's file.
     pub(crate) fn tick_jetsam_guard(&mut self) {
         use horizon_client_render::{jetsam, system_stats};
@@ -315,14 +315,19 @@ impl Game<'_> {
         // At the level or below a deeper floor: shed another notch when one is due, at once
         // on a critical pressure.
         let now = std::time::Instant::now();
+        let delay_ms = if headroom < 128 << 20 { 1000 } else if headroom < 256 << 20 { 3000 } else { 10000 };
         let due = !self
             .jetsam
             .last_step
-            .is_some_and(|at| now - at < std::time::Duration::from_secs(10));
+            .is_some_and(|at| now - at < std::time::Duration::from_millis(delay_ms));
         // Do not repeat expensive purges every tick while the OS pressure
         // flag stays critical. Escalating to critical still reacts immediately.
         if !due && (pressure < 2 || self.jetsam.level == 3) {
             return;
+        }
+        #[cfg(target_os = "ios")]
+        if let Some(renderer) = &mut self.renderer {
+            renderer.release_idle_frame_target();
         }
         horizon_threads::release_free_memory();
         let shed = jetsam::shed_step(&mut self.settings);

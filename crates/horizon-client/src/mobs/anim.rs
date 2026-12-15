@@ -240,6 +240,44 @@ impl Poses {
     pub fn has(&self, name: &str) -> bool {
         self.map.contains_key(&key(name))
     }
+    #[cfg(target_os = "ios")]
+    pub(super) fn save_before_motion(&mut self) {
+        for name in ["body","head","left_arm","right_arm","left_leg","right_leg"] {
+            if let Some(pose) = self.pose_of(name) {
+                self.map.insert(!key(name), pose);
+            }
+        }
+    }
+    #[cfg(target_os = "ios")]
+    pub(super) fn restore_for_cem(&mut self) {
+        if self.map.remove(&key("starling:limb_angles")).is_none() { return; }
+        for name in ["body","head","left_arm","right_arm","left_leg","right_leg"] {
+            if let Some(pose) = self.map.remove(&!key(name)) {
+                self.map.insert(key(name), pose);
+            }
+        }
+        self.changed();
+    }
+    #[cfg(target_os = "ios")]
+    pub(super) fn set_joints(&mut self, angles: [f32;5]) {
+        let mut values = [0.;9];
+        values[..5].copy_from_slice(&angles);
+        self.map.insert(key("starling:limb_angles"), values);
+        self.changed();
+    }
+    #[cfg(target_os = "ios")]
+    pub(super) fn joint(&self, part: &str) -> Option<(f32,f32)> {
+        let i = match part {
+            "right_leg" | "right_pants" => 0,
+            "left_leg" | "left_pants" => 1,
+            "right_arm" | "right_sleeve" => 2,
+            "left_arm" | "left_sleeve" => 3,
+            "body" | "jacket" => 4,
+            _ => return None,
+        };
+        let angle = self.pose_of("starling:limb_angles")?[i];
+        (angle.abs() > 0.001).then_some((if matches!(i,2|3) { 4. } else { 6. },angle))
+    }
     pub fn xrot(&mut self, n: &str, v: f32) {
         self.get(n)[3] = v;
     }
@@ -1024,6 +1062,8 @@ fn vanilla_setup(
             humanoid_spears(m, &mut h, s.partial);
             humanoid(p, s, &h);
             if player {
+                #[cfg(target_os = "ios")]
+                super::spa::apply(m, s, p);
                 player_model_visibility(p, m.extra.hidden_model_parts, m.extra.spectator);
             }
             if m.ai.aggressive && !bow {

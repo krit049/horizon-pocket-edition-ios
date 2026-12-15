@@ -913,20 +913,6 @@ impl Game<'_> {
         let WindowEvent::Touch(t) = event else {
             return false;
         };
-        // Every finger down and up, before anything can take it: a report of "nothing is
-        // tappable" then says whether touches still arrive, which card swallowed them, and
-        // which touch the game stopped on (the last line before a freeze).
-        if matches!(
-            t.phase,
-            winit::event::TouchPhase::Started | winit::event::TouchPhase::Ended
-        ) {
-            log::info!(
-                "Horizon: touch {:?} at {:.0},{:.0}",
-                t.phase,
-                t.location.x,
-                t.location.y
-            );
-        }
         // Calibrate... holds the camera: no finger moves it until it ends (Back stops it).
         if self.perf_calibrating() {
             return true;

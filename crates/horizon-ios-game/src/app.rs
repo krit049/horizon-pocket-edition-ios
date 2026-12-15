@@ -243,6 +243,7 @@ impl App {
 
     /// Starling's start, as the desktop binary's `main` makes it, up to the game it hands over.
     fn start_game(&mut self, event_loop: &ActiveEventLoop) {
+        horizon_client::ha_launcher::preload::game_started();
         horizon_gamecontroller::pocket::ui(10, Some(&self.private));
         let (home, folder, private) = (
             self.home.clone(),
@@ -318,6 +319,8 @@ impl App {
     }
 
     fn resume_parked(&mut self, event_loop: &ActiveEventLoop) {
+        horizon_client::ha_launcher::preload::discard();
+        horizon_threads::release_free_memory();
         horizon_client::ha_launcher::clear_window();
         horizon_client::ha_launcher::acknowledge_play(&self.private);
         // Do not start the performance recorder or register engine hooks twice.
@@ -396,6 +399,7 @@ impl App {
             // ran yet (that is start_game's), so unlike a restart this needs no new process.
             log::info!("Horizon: Play pressed: starting the game in this process");
             horizon_client::ha_launcher::clear_window();
+            horizon_threads::release_free_memory();
             let choice = horizon_client::ha_launcher::start_from_play(&self.private, &self.folder);
             let instance = match choice {
                 horizon_client::ha_launcher::Start::Game(instance) => instance,
@@ -637,6 +641,7 @@ impl App {
 
     fn memory_warning_inner(&mut self, event_loop: &ActiveEventLoop) {
         log::warn!("Horizon: iOS is short of memory: freeing what the game does not use");
+        horizon_client::ha_launcher::preload::discard();
         horizon_threads::release_free_memory();
         if let Some(game) = self.parked.as_mut() {
             on_game_stack(|| game.memory_warning(event_loop));

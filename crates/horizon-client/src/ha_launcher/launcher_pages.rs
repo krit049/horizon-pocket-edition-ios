@@ -29,6 +29,71 @@ thread_local! {
 #[cfg(target_os = "ios")]
 static CURSOR_RESULT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
+#[cfg(target_os = "ios")]
+static MOTION_IMPORT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+#[cfg(target_os = "ios")]
+fn import_motion(home: &std::path::Path, source: &std::path::Path, spa: bool) -> bool {
+    use std::{fs, io::Read};
+    let folder = home.join("animations");
+    let name = if spa { "smooth.jar" } else { "punchy-code.hnmod" };
+    let limit = if spa { 16_u64 << 20 } else { 8_u64 << 20 };
+    let Ok(input) = fs::File::open(source) else { return false };
+    if fs::create_dir_all(&folder).is_err() { return false; }
+    let tmp = folder.join(format!(".{name}.part"));
+    let _ = fs::remove_file(&tmp);
+    let Ok(mut output) = fs::File::create_new(&tmp) else { return false };
+    let copied = std::io::copy(&mut input.take(limit + 1), &mut output);
+    drop(output);
+    let valid = copied.is_ok_and(|n| n <= limit) && if spa {
+        crate::mobs::spa::valid_archive(&tmp)
+    } else {
+        crate::mobs::punchy_motion::valid_archive(&tmp)
+    };
+    if valid && fs::rename(&tmp, folder.join(name)).is_ok() { return true; }
+    let _ = fs::remove_file(tmp);
+    false
+}
+
+/// Identify packages by payload, not by desktop/mobile filename convention.
+/// Never forward a native-only package to the build queue from this action.
+#[cfg(target_os = "ios")]
+fn portable_mod(home: &std::path::Path, source: &std::path::Path) -> u8 {
+    use horizon_mod_package::Package;
+    use std::{fs, io::Read};
+    let dir = home.join("horizon-mods");
+    let stage = dir.join(".portable-import.part");
+    if fs::create_dir_all(&dir).is_err() { return 4; }
+    let _ = fs::remove_file(&stage);
+    let install = || -> Option<u8> {
+        let mut file = fs::File::create_new(&stage).ok()?;
+        let mut input = fs::File::open(source).ok()?.take((32 << 20) + 1);
+        if std::io::copy(&mut input, &mut file).ok()? > 32 << 20 { return None; }
+        drop(file);
+        if let Ok(package) = Package::read(&stage)
+            && !package.is_native()
+        {
+            if package.manifest.wasm.is_some() { Package::read_wasm(&stage).ok()?; }
+            let id = &package.manifest.id;
+            let destination = dir.join(format!("{id}.hmod"));
+            if destination.parent() != Some(dir.as_path()) { return None; }
+            if destination.exists() { return Some(7); }
+            fs::rename(&stage, destination).ok()?;
+            return Some(5);
+        }
+        if crate::mobs::punchy_motion::valid_archive(&stage) && import_motion(home,&stage,false) {
+            return Some(3);
+        }
+        if crate::mobs::spa::valid_archive(&stage) && import_motion(home,&stage,true) {
+            return Some(2);
+        }
+        Some(6)
+    };
+    let status = install().unwrap_or(4);
+    let _ = fs::remove_file(stage);
+    status
+}
+
 /// Centralized dynamic theme accessors backed by `crate::ha_launcher::client::ui_theme::active_theme()`.
 #[inline]
 fn my3_bg() -> u32 {
@@ -399,6 +464,10 @@ pub(super) enum Action {
     MetalHud,
     #[cfg(target_os = "ios")]
     HandMotion,
+    #[cfg(target_os = "ios")]
+    ImportMotion(Option<bool>),
+    #[cfg(target_os = "ios")]
+    ProbeJvm,
     #[cfg(target_os = "ios")]
     CameraDamping,
     LogTab(usize),
@@ -5194,22 +5263,22 @@ impl Launcher {
                     ),
                     #[cfg(target_os = "ios")]
                     (
-                        if vi { "Ảnh con trỏ PNG/GIF" } else { "Cursor PNG/GIF" },
+                        if vi { "Ảnh con trỏ PNG/GIF/ANI/CUR" } else { "Cursor PNG/GIF/ANI/CUR" },
                         match (CURSOR_RESULT.load(Ordering::Acquire), vi) {
                             (5, true) => "Chỉ nhập được một phần. Tối đa 32 ảnh mỗi lần.",
                             (5, false) => "Partial import. Select up to 32 files at once.",
                             (1, true) => "Đã lưu. Xem thư viện để gán từng kiểu chuột.",
                             (1, false) => "Saved. Enable virtual mouse and press Play.",
-                            (2, true) => "Không thể nhập. Chọn PNG/GIF tối đa 512×512, 2 MB.",
-                            (2, false) => "Import failed. Choose a PNG/GIF up to 512×512, 2 MB.",
+                            (2, true) => "Không thể nhập. Chọn PNG/GIF/ANI/CUR tối đa 512×512, 2 MB.",
+                            (2, false) => "Import failed. Choose a PNG/GIF/ANI/CUR up to 512×512, 2 MB.",
                             (3, true) => "Đã khôi phục con trỏ mặc định.",
                             (3, false) => "Default cursor restored.",
                             (4, true) => "Không thể khôi phục con trỏ.",
                             (4, false) => "Could not reset cursor.",
-                            (_, true) => "PNG/GIF ≤ 512×512, 2 MB. GIF ≤ 48 khung, 1 triệu pixel tổng.",
-                            (_, false) => "PNG/GIF up to 512×512, 2 MB. GIF ≤ 48 frames, 1 MP total.",
+                            (_, true) => "Chọn ảnh hoặc bộ ZIP (tối đa 32 ảnh, 16 MB). ANI/GIF tối đa 48 khung.",
+                            (_, false) => "Images or ZIP themes (32 images, 16 MB). ANI/GIF up to 48 frames.",
                         },
-                        SettingControl::Button(if vi { "Chọn PNG/GIF" } else { "Pick PNG/GIF" }, Action::PickCursor, true),
+                        SettingControl::Button(if vi { "Chọn tệp" } else { "Pick files" }, Action::PickCursor, true),
                     ),
                     #[cfg(target_os = "ios")]
                     (if vi { "Tự đổi kiểu chuột" } else { "Context cursors" },
@@ -5217,7 +5286,7 @@ impl Launcher {
                      SettingControl::Toggle(opts.allow_cursor_changes,Action::CursorRoles)),
                     #[cfg(target_os = "ios")]
                     (if vi { "Thư viện con trỏ" } else { "Cursor library" },
-                     "arrow, pointer, text, blocked, vertical, horizontal, drag · PNG/GIF",
+                     "arrow, pointer, text, blocked, vertical, horizontal, drag · PNG/GIF/ANI/CUR",
                      SettingControl::Button(if vi { "Xem ›" } else { "View ›" }, Action::PocketUi(5), true)),
                     #[cfg(target_os = "ios")]
                     (
@@ -5699,6 +5768,50 @@ impl Launcher {
                     rows.remove(3); // GPU profiling belongs in Diagnostics, not performance presets.
                     rows.insert(5,("Starling Metal HUD", if vi { "FPS, Present, thời gian GPU, bộ nhớ Metal và nhiệt. Thay bảng FPS khi chơi." } else { "FPS, present rate, GPU time, Metal memory and thermal state. Replaces the regular overlay." }, SettingControl::Toggle(c.metal_hud, Action::MetalHud)));
                     rows.insert(5,(if vi { "Bố trí FPS & bộ đếm" } else { "FPS and counters" }, if vi { "Kéo từng ô, chỉnh màu và kích thước. Lưu để bật Full Stats." } else { "Drag, resize and recolor counters. Save to enable Full Stats." }, SettingControl::Button(if vi { "Chỉnh HUD ›" } else { "Edit HUD ›" }, Action::PocketUi(14), true)));
+                    let vm = horizon_gamecontroller::jvm_probe(false);
+                    if vm != -5 {
+                        let detail = match (vm, vi) {
+                            (0,true) => "Thử JNI. JVM giữ RAM đến khi thoát ứng dụng. Có thể gây văng.",
+                            (0,false) => "Test JNI. VM stays in memory until exit. May crash.",
+                            (1,true) => "Đang khởi động JVM…",
+                            (1,false) => "Starting JVM…",
+                            (25..,true) => "Đã chạy Java 25+. Chưa có Fabric.",
+                            (25..,false) => "Java 25+ verified. No Fabric loader.",
+                            (8..=24,true) => "Java chạy được nhưng chưa đủ Java 25 cho SPA.",
+                            (8..=24,false) => "Java works but SPA requires Java 25.",
+                            (_,true) => "Không khởi động được JVM. Xem nhật ký Launcher.",
+                            (_,false) => "JVM failed. See launcher log.",
+                        };
+                        rows.push(("OpenJDK Zero · JNI", detail, SettingControl::Button(
+                            if vi { "Kiểm tra" } else { "Test" }, Action::ProbeJvm, false)));
+                    }
+                    let motion_status = match (MOTION_IMPORT.load(Ordering::Acquire), vi) {
+                        (1, true) => "Đang kiểm tra tệp…",
+                        (1, false) => "Checking file…",
+                        (2, true) => "Đã nhập SPA. Mở lại ứng dụng để áp dụng.",
+                        (2, false) => "SPA imported. Reopen the app to apply.",
+                        (3, true) => "Đã nhập Punchy. Bật chuyển động tay và mở lại ứng dụng.",
+                        (3, false) => "Punchy imported. Enable hand motion and reopen the app.",
+                        (4, true) => "Không nhập được. Chọn đúng một tệp tương thích.",
+                        (4, false) => "Import failed. Select one compatible file.",
+                        (5, true) => "Đã cài gói. Mở lại ứng dụng, xem quyền và bật trong Mods.",
+                        (5, false) => "Installed. Reopen the app, review permissions and enable in Mods.",
+                        (6, true) => "Không có dữ liệu tương thích. Mã native mới vẫn cần build.",
+                        (6, false) => "No compatible payload. New native code still needs a build.",
+                        (7, true) => "Đã có mod cùng ID. Không ghi đè.",
+                        (7, false) => "Mod ID already installed. No files replaced.",
+                        (_, true) => "Đọc dữ liệu chuyển động, không chạy mã trong tệp.",
+                        _ => "Only animation data is read. No archive code is run.",
+                    };
+                    rows.push((if vi { "Hoạt ảnh người chơi" } else { "Player animations" }, motion_status,
+                        SettingControl::SectionHeader("SPA", Icon::Gear)));
+                    rows.push((if vi { "Cài mod không build IPA" } else { "Install without IPA build" },
+                        "HMOD / HNMOD / DMOD · Horizon WASM / Data / SPA / Punchy ≤ 32 MB",
+                        SettingControl::Button(if vi { "Chọn tệp" } else { "Choose file" }, Action::ImportMotion(None), false)));
+                    rows.push(("Smooth Player Animations", "Fabric 26.3 · 2.1.0 · JAR ≤ 16 MB",
+                        SettingControl::Button(if vi { "Nhập JAR" } else { "Import JAR" }, Action::ImportMotion(Some(true)), false)));
+                    rows.push(("Punchy", "punchy-code.hnmod ≤ 8 MB",
+                        SettingControl::Button(if vi { "Nhập HNMOD" } else { "Import HNMOD" }, Action::ImportMotion(Some(false)), false)));
                     rows.push((if vi { "Chuyển động tay nâng cao" } else { "Expressive hands" },
                         if vi { "Thêm độ nghiêng khi vung tay và đổi vật phẩm. Ưu tiên tư thế của mod." }
                         else { "Swing and item swap arcs. Native mod poses take priority." },
@@ -7117,6 +7230,30 @@ impl Launcher {
             Some(Action::MetalHud) => {
                 self.catalog.config.metal_hud ^= true;
                 self.catalog.config.save(&self.home)?;
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::ProbeJvm) => {
+                let code = horizon_gamecontroller::jvm_probe(true);
+                log::info!("JVM probe: {code}");
+                if code == -6 { self.catalog.status = "JVM: cần ít nhất 1 GiB RAM khả dụng".into(); }
+            }
+            #[cfg(target_os = "ios")]
+            Some(Action::ImportMotion(spa)) => {
+                if MOTION_IMPORT.swap(1, Ordering::AcqRel) != 1 {
+                    let home = self.catalog.config.profile_home(&self.home);
+                    if !horizon_gamecontroller::pick(horizon_gamecontroller::Pick::Files, Box::new(move |files| {
+                        let status = match files.as_slice() {
+                            [] => 0,
+                            [file] => match spa {
+                                None => portable_mod(&home, file),
+                                Some(body) if import_motion(&home, file, body) => if body { 2 } else { 3 },
+                                _ => 4,
+                            },
+                            _ => 4,
+                        };
+                        MOTION_IMPORT.store(status, Ordering::Release);
+                    })) { MOTION_IMPORT.store(4, Ordering::Release); }
+                }
             }
             #[cfg(target_os = "ios")]
             Some(Action::HandMotion) => {

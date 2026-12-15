@@ -91,6 +91,17 @@ targets:
             exit 1
           }
           bundle="$BUILT_PRODUCTS_DIR/$WRAPPER_NAME"
+          rm -rf "$bundle/JavaHome"
+          if [ -n "${STARLING_JVM_HOME:-}" ]; then
+            vm="$STARLING_JVM_HOME/lib/zero/libjvm.dylib"
+            xcrun lipo -verify_arch arm64 "$vm"
+            xcrun vtool -show-build "$vm" | grep -Eq 'platform IOS$'
+            test -f "$STARLING_JVM_HOME/lib/modules" || test -f "$STARLING_JVM_HOME/lib/rt.jar"
+            ditto "$STARLING_JVM_HOME" "$bundle/JavaHome"
+            if [ "${CODE_SIGNING_ALLOWED:-YES}" != NO ]; then
+              find "$bundle/JavaHome" -type f -name '*.dylib' -exec codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" {} +
+            fi
+          fi
           cp "$game" "$bundle/$EXECUTABLE_NAME"
           chmod +x "$bundle/$EXECUTABLE_NAME"
           echo "Horizon PE: $bundle/$EXECUTABLE_NAME is now the Rust game, $(stat -f %z "$bundle/$EXECUTABLE_NAME") bytes."

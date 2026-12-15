@@ -240,6 +240,7 @@ pub fn game_ended() {
 
 /// Registers the platform's hooks and probes, before the game starts.
 pub fn install() {
+    horizon_gamecontroller::pocket::install_cursor_import(crate::hud::custom_cursor::gallery_copy);
     crate::platform::set(crate::platform::Hooks {
         open_folder,
         pick_file,

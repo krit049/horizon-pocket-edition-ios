@@ -307,7 +307,17 @@ impl Game<'_> {
                 && item.as_ref().is_none_or(|stack| maps::map_id(stack).is_none())
             {
                 let left = self.settings.main_hand_left != (hand == Hand::Off);
-                (render.translation, render.rotation) = hand_arc(attack, inverse_height, left);
+                let authored = horizon_client::mobs::punchy_motion::swing(
+                    attack, left, item.is_some(), self.mining.is_some() && hand == Hand::Main,
+                );
+                (render.translation, render.rotation) = hand_arc(if authored.is_some() { 0. } else { attack }, inverse_height, left);
+                if let Some((offset, angles)) = authored {
+                    let weight = 1. - inverse_height.clamp(0., 1.);
+                    for i in 0..3 {
+                        render.translation[i] += offset[i] * weight;
+                        render.rotation[i] += angles[i] * weight;
+                    }
+                }
                 // Four-second breathing cycle on simulation time, fading out during actions.
                 let phase = ((self.ticks % 80) as f32 + a) * (std::f32::consts::TAU / 80.);
                 let idle = (1. - inverse_height.clamp(0., 1.)) * (1. - 4. * attack * (1. - attack));

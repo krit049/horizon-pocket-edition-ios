@@ -71,7 +71,7 @@ pub(super) fn sample(anim: &Animation, m: &Mob, s: &State, frame: &Frame) {
         m.extra.swing_right_arm == Some(false), m.extra.using_item > 0, frame.paused];
     let bits = flags.iter().enumerate().fold(0u16, |v,(i,b)| v | (u16::from(*b)<<i));
     let now = Instant::now();
-    let interval = if s.swing > 0. || m.extra.swing_right_arm.is_some() { 16 } else { 100 };
+    let interval = if s.swing > 0. || m.extra.swing_right_arm.is_some() { 50 } else { 200 };
     if let Some((prev,old,at)) = LAST.get() && (prev == frame.frame_counter ||
         (old == bits && now.duration_since(at).as_millis() < interval)) { return; }
     LAST.set(Some((frame.frame_counter,bits,now)));

@@ -21,6 +21,12 @@ pub mod camel;
 pub mod caravan;
 pub mod cem;
 pub mod cem_anim;
+#[cfg(target_os = "ios")]
+pub mod spa;
+#[cfg(target_os = "ios")]
+mod joints;
+#[cfg(target_os = "ios")]
+pub mod punchy_motion;
 pub mod combat;
 pub mod control;
 pub mod conversion;

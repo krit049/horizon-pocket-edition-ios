@@ -492,6 +492,8 @@ fn flag(b: bool) -> f32 {
 impl Animation {
     /// Runs the animation for `m` over `poses`, which the vanilla animation has set.
     pub fn run(&self, m: &Mob, s: &State, poses: &mut Poses) {
+        #[cfg(target_os = "ios")]
+        poses.restore_for_cem();
         self.run_in(&frame(), m, s, poses);
     }
 
@@ -759,9 +761,11 @@ fn params(m: &Mob, s: &State, frame: &Frame, rule_index: f32, slots: &mut [f32])
             OffSpear => flag(m.extra.off_hand_id().is_some_and(|id| id.contains("spear"))),
             MainMap => flag(m.extra.main_hand_id().is_some_and(|id| id.contains("filled_map"))),
             OffMap => flag(m.extra.off_hand_id().is_some_and(|id| id.contains("filled_map"))),
-            // A jump input can precede takeoff. Rising during flight is not a jump.
-            Jumping => flag(!glide_pose && !m.extra.creative_flight
-                && m.extra.local_jump_input.unwrap_or(!m.on_ground && m.velocity.y > 0.0)),
+            // Touch jump is a pulse, not a pose. Keep the legs in takeoff through
+            // ascent, but never restart the jump on descent with a held button.
+            Jumping => flag(!glide_pose && !m.extra.creative_flight && !m.on_ground
+                && m.velocity.y > 0.0 && (m.extra.local_jump_input.is_none()
+                    || !(m.climbing || m.fluids.in_water || m.fluids.in_lava || m.extra.passenger))),
             Paused => flag(frame.paused),
             InGui => flag(IN_GUI.get()),
             FirstPerson => flag(frame.first_person),
@@ -1087,6 +1091,7 @@ mod tests {
         ]);
         let mut m = mob();
         m.velocity.y = 0.5;
+        m.extra.local_jump_input = Some(false);
         for (flight, grounded, expected) in [(true,false,[1.,0.,0.]), (false,false,[0.,1.,1.]), (false,true,[0.,1.,0.])] {
             m.extra.creative_flight = flight;
             m.on_ground = grounded;
@@ -1094,6 +1099,12 @@ mod tests {
             animation.run_in(&Frame::default(), &m, &still(), &mut poses);
             assert_eq!(poses.get("root")[..3], expected);
         }
+        m.extra.local_jump_input = Some(true);
+        m.on_ground = false;
+        m.velocity.y = -0.1;
+        let mut poses = Poses::new(&model);
+        animation.run_in(&Frame::default(), &m, &still(), &mut poses);
+        assert_eq!(poses.get("root")[2], 0.0);
     }
 
     #[test]

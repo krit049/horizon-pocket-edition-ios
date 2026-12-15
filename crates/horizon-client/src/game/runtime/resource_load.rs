@@ -204,11 +204,21 @@ pub(super) fn load_core(
         let entity_models = (!headless).then(|| {
             Step::spawn(scope, parallel, "entity_models", || {
                 startup::time("core.entity_models", || {
+                    #[cfg(target_os = "ios")]
+                    if let Some(doc) = crate::ha_launcher::preload::entities(root) {
+                        return Some(doc);
+                    }
                     horizon_client::mobs::EntityModelDocument::load(root).ok()
                 })
             })
         });
-        let assets = startup::time("core.assets", || Assets::load(root));
+        let assets = startup::time("core.assets", || {
+            #[cfg(target_os = "ios")]
+            let prepared = crate::ha_launcher::preload::registry(root);
+            #[cfg(not(target_os = "ios"))]
+            let prepared = None;
+            Assets::load_with_registry(root, prepared)
+        });
         let models = models.map(|m| m.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
         let entity_models = entity_models.and_then(|step| step.join()).map(Arc::new);
         (assets, models, entity_models)

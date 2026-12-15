@@ -1298,6 +1298,8 @@ pub struct Renderer {
     /// Which steps of the first frame on this device still go to the log
     /// (see `startup_step`).
     first_frame: FirstFrame,
+    pub sample_gpu: bool,
+    pub count_presents: bool,
     gpu_timer: Option<timing::GpuTimer>,
     /// GPU frame times (ms) read back since the caller last drained them.
     pub gpu_times: Vec<f32>,
@@ -5462,6 +5464,8 @@ impl Renderer {
             } else {
                 FirstFrame::Drawn
             },
+            sample_gpu: !cfg!(target_os = "ios"),
+            count_presents: false,
             gpu_timer,
             gpu_times: Vec::new(),
             lightmap_pixels: [0; 16 * 16 * 4],
@@ -5978,6 +5982,8 @@ impl Renderer {
     /// as the spare (`release_surface`): `resume` would take it back, on a window that is gone,
     /// and draw to nothing (a black screen on the way back from the browser or the file picker).
     pub fn suspend(&mut self) {
+        #[cfg(target_os = "ios")]
+        self.release_idle_frame_target();
         self.surface = None;
         *self
             .spare_surface
@@ -10873,7 +10879,7 @@ impl Renderer {
             format: Some(self.output.frame.format),
             ..Default::default()
         });
-        if let Some(timer) = &mut self.gpu_timer {
+        if self.sample_gpu && let Some(timer) = &mut self.gpu_timer {
             timer.begin(&mut encoder);
         }
         // The frame's statistics (`show_stats`): a CPU frame's at once; a GPU frame's when the
@@ -12982,7 +12988,7 @@ impl Renderer {
         if gpu_frame && let Some(gpu) = &mut self.gpu_culling {
             gpu.copy_stats(&mut encoder, serial, cpu);
         }
-        if let Some(timer) = &mut self.gpu_timer {
+        if self.sample_gpu && let Some(timer) = &mut self.gpu_timer {
             timer.end(&self.device, &mut encoder, (&view_target, overlay_format));
         }
         laps.lap("r_passes");
@@ -13121,7 +13127,7 @@ impl Renderer {
         if let Some(read) = after.or_else(|| self.after_submit()) {
             read();
         }
-        if let Some(timer) = &mut self.gpu_timer {
+        if self.sample_gpu && let Some(timer) = &mut self.gpu_timer {
             timer.submitted(&self.queue);
             timer.collect(&self.device, &mut self.gpu_times);
         }
@@ -13187,7 +13193,9 @@ impl Renderer {
             }
             self.queue.present(surface_frame);
             #[cfg(target_os = "ios")]
-            SURFACE_PRESENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if self.count_presents {
+                SURFACE_PRESENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             if self.hdr.is_some()
                 && let Some(marker) = self.hdr_marker.take()
             {
@@ -13286,7 +13294,9 @@ impl Renderer {
             }
             self.queue.present(surface_frame);
             #[cfg(target_os = "ios")]
-            SURFACE_PRESENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if self.count_presents {
+                SURFACE_PRESENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             if reconfigure {
                 self.configure_surface();
             }

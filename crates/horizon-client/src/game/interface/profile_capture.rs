@@ -528,7 +528,7 @@ impl Game<'_> {
         }
     }
 
-    fn profile_busy(&self) -> bool {
+    pub(super) fn profile_busy(&self) -> bool {
         self.profile.perf.capturing()
             || self.profile.perf.saving()
             || self.profile.server_only_live()
