@@ -114,8 +114,9 @@ fn import_theme(source: &Path) -> Option<()> {
     let mut output = 0usize;
     for i in 0..zip.len() {
         let entry = zip.by_index(i).ok()?;
-        if entry.is_dir() || entry.name().starts_with("__MACOSX/") { continue; }
-        let Some(name) = Path::new(entry.name()).file_name() else { continue };
+        let Ok(entry_name) = entry.name() else { continue };
+        if entry.is_dir() || entry_name.starts_with("__MACOSX/") { continue; }
+        let Some(name) = Path::new(entry_name.as_ref()).file_name() else { continue };
         let file = PathBuf::from(name);
         let ext = file.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
         if !matches!(ext.as_str(), "ani" | "cur" | "gif" | "png") { continue; }
