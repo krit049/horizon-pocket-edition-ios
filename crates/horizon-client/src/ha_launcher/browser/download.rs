@@ -206,7 +206,7 @@ pub(super) fn save_from_anywhere(
     let result = (|| {
         let mut out = fs::File::create(&part).map_err(|e| format!("{}: {e}", part.display()))?;
         let mut hasher = Hasher::for_file(file);
-        let (mut done, mut buf) = (0u64, vec![0u8; 1 << 16]);
+        let (mut done, mut buf) = (0u64, vec![0u8; 256 * 1024]);
         loop {
             let n = reader
                 .read(&mut buf)

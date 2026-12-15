@@ -171,6 +171,14 @@ pub(super) fn active_pack<'a>(picked: &'a str, mods: &ModList) -> &'a str {
     }
 }
 
+// On small iPhones, enabling a shader over Patrix otherwise rebuilds the
+// entire atlas alongside the live renderer solely for optional LabPBR maps.
+fn compact_materials(settings: &horizon_client::settings::Settings) -> bool {
+    cfg!(target_os = "ios")
+        && horizon_client::system_stats::device_ram().is_some_and(|bytes| bytes <= 4_u64 << 30)
+        && settings.resource_packs.iter().any(|id| id.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"patrix")))
+}
+
 /// A selected pack may read resource-pack material maps, whether native or GLSL.
 pub(super) fn picks_material_pack(settings: &horizon_client::settings::Settings) -> bool {
     let dev = std::env::var("HORIZON_SHADER_PACK").ok();
@@ -178,7 +186,7 @@ pub(super) fn picks_material_pack(settings: &horizon_client::settings::Settings)
         dev.as_deref().unwrap_or(&settings.horizon.shader_pack),
         &settings.mods,
     );
-    if picked.is_empty() {
+    if picked.is_empty() || compact_materials(settings) {
         return false;
     }
     let dir = Game::shader_packs_dir();
@@ -352,14 +360,16 @@ impl Game<'_> {
             dev_pack().is_some(),
         );
         let file = path.file_name().unwrap_or_default().to_string_lossy();
-        let picked = if selected.is_empty() || active_pack(&file, &self.settings.mods).is_empty() {
+        #[allow(unused_mut)]
+        let mut picked = if selected.is_empty() || active_pack(&file, &self.settings.mods).is_empty() {
             String::new()
         } else {
             path.to_string_lossy().into_owned()
         };
         // A new choice, once the options close (each load takes seconds): what ran for the old
         // one goes, of either kind.
-        let choice = self
+        #[allow(unused_mut)]
+        let mut choice = self
             .settings
             .horizon
             .shader_choice()
@@ -367,6 +377,25 @@ impl Game<'_> {
         if (choice != self.shader_choice || self.native_shaders.picked != picked)
             && self.screen != super::Screen::Options
         {
+            #[cfg(target_os = "ios")]
+            if !picked.is_empty() && dev_pack().is_none()
+                && let Some(room) = horizon_client::system_stats::available_now()
+            {
+                let mib = room >> 20;
+                log::info!("iOS shader switch: headroom={mib} MiB, packs={}", self.settings.resource_packs.len());
+                // Avoid starting a pipeline build with almost no iOS headroom.
+                // Only drop the shader; keep the resource pack selection intact.
+                if mib < 192 {
+                    self.settings.horizon.shader_pack.clear();
+                    self.settings.save(&Self::options_path());
+                    self.system_message(Text::colored(
+                        format!("Shader off: only {mib} MiB free. Reduce view distance or texture budget."),
+                        0xFFAA00,
+                    ));
+                    choice = None;
+                    picked.clear();
+                }
+            }
             self.shader_choice = choice;
             self.native_shaders.select(&picked);
             self.set_translucent_layers(Vec::new());
@@ -425,7 +454,14 @@ impl Game<'_> {
         if picked.is_empty() {
             return PackInputs::default();
         }
-        if !horizon_client::sprites::labpbr_maps() {
+        // Never start a second resource generation or shader compilation
+        // while options are open or the new renderer is still being staged.
+        if cfg!(target_os = "ios") && (self.pending_pack_reload || self.pack_reload.is_some()
+            || self.screen == super::Screen::Options && self.native_shaders.picked != picked)
+        {
+            return PackInputs::default();
+        }
+        if !horizon_client::sprites::labpbr_maps() && !compact_materials(&self.settings) {
             horizon_client::sprites::set_labpbr_maps(true);
             self.reload_packs();
             return PackInputs::default();

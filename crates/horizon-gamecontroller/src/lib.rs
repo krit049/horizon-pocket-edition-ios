@@ -468,7 +468,7 @@ mod uikit {
         );
     }
 
-    pub fn safe_insets() -> Option<[u32; 4]> {
+    pub fn view_insets(housing_only: bool) -> Option<[u32; 4]> {
         let view = root_view()?;
         // SAFETY: properties of the live view, on the main thread.
         let (insets, scale) = unsafe {
@@ -477,13 +477,15 @@ mod uikit {
             (insets, scale)
         };
         let pixels = |points: f64| (points.max(0.0) * scale).round() as u32;
-        Some(super::housing_insets(
-            [
+        let edges = [
                 pixels(insets.left),
                 pixels(insets.top),
                 pixels(insets.right),
                 pixels(insets.bottom),
-            ],
+        ];
+        if !housing_only { return Some(edges); }
+        Some(super::housing_insets(
+            edges,
             interface_rotation().unwrap_or(0),
             pixels(HOUSING_POINTS),
         ))
@@ -1100,9 +1102,15 @@ pub fn housing_insets(insets: [u32; 4], rotation: i32, housing: u32) -> [u32; 4]
 /// the main thread and off iOS.
 pub fn safe_insets() -> [u32; 4] {
     #[cfg(target_os = "ios")]
-    return uikit::safe_insets().unwrap_or_default();
+    return uikit::view_insets(true).unwrap_or_default();
     #[cfg(not(target_os = "ios"))]
     [0; 4]
+}
+
+/// Full UIKit safe area, including both rounded corners and the home indicator.
+#[cfg(target_os = "ios")]
+pub fn overlay_insets() -> [u32; 4] {
+    uikit::view_insets(false).unwrap_or_default()
 }
 
 /// The software keyboard's top edge in the game view's pixels, or `None` while it is closed.
@@ -1359,6 +1367,7 @@ pub mod pocket {
         fn hp_process_time() -> f64;
         fn hp_metrics(out: *mut u64);
         fn hp_cores() -> i32;
+        fn hp_pack_transfer(delta: i32);
         fn hp_system_version(out: *mut c_char, len: usize);
         fn hp_machine(out: *mut c_char, len: usize);
         fn hp_stats(data: *mut u8, poll: i32) -> i32;
@@ -1392,6 +1401,10 @@ pub mod pocket {
     pub fn process_sample() -> (f64, i32) {
         // SAFETY: both native calls return scalar snapshots and take no pointers.
         unsafe { (hp_process_time(), hp_cores()) }
+    }
+    pub fn pack_transfer(start: bool) {
+        // SAFETY: only a scalar crosses FFI; UIKit work is dispatched to the main thread.
+        unsafe { hp_pack_transfer(if start { 1 } else { -1 }) };
     }
     pub fn system_version() -> &'static str {
         static OS: std::sync::OnceLock<String> = std::sync::OnceLock::new();

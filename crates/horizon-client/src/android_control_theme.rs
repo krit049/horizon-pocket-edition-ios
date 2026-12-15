@@ -1889,7 +1889,7 @@ impl<'a> Ui<'a> {
                 cx,
                 sub_y,
                 color::with_alpha(theme.text_muted, title_t * 0.9),
-                "RUST EDITION  •  ANDROID LAUNCHER",
+                if cfg!(target_os = "ios") { "RUST EDITION  •  iOS Launcher" } else { "RUST EDITION  •  ANDROID LAUNCHER" },
             );
 
             // Real initialization progress indicator

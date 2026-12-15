@@ -565,6 +565,9 @@ pub const HNMOD_CHANNEL: &str = "hnmod";
 /// so, with how many are ahead when the service knows, so nobody takes the wait for a build
 /// that hangs.
 pub fn waiting_line(ahead: Option<u32>, minutes: u64) -> String {
+    if minutes >= 15 {
+        return format!("Queued for {minutes} min. Still waiting for a GitHub macOS runner; no IPA yet. You can leave this screen.");
+    }
     let line = match ahead {
         Some(0) => "Yours is next: waiting for a free machine".to_owned(),
         Some(1) => "In line: 1 other player's build is ahead of yours".to_owned(),
@@ -827,6 +830,7 @@ mod tests {
 
     #[test]
     fn a_waiting_build_says_whose_builds_it_waits_for() {
+        assert!(waiting_line(Some(0), 1148).contains("no IPA yet"));
         let said = |ahead| waiting_line(ahead, 4);
         assert_eq!(
             said(Some(12)),

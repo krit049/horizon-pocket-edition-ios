@@ -5,6 +5,8 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 
 [vars]
+# Deploy only after main accepts release_tag.
+MOD_BUILD_REF = "main"
 # The repository whose `mod-build` workflow builds the app: this one, or your fork.
 REPO = "vetcuongje-boop/horizon-pocket-edition-ios"
 # How many builds one device may start in a day, how many everyone may, and how many mods a build

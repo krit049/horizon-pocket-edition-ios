@@ -278,19 +278,39 @@ impl Game<'_> {
         }
     }
 
+    pub(super) fn overlay_margins(&self, batch: &HudBatch, base: [f32; 4]) -> [f32; 4] {
+        #[cfg(target_os = "ios")]
+        {
+            use horizon_client::android_display::{DisplayOption as D, safe_zone};
+            let edges = horizon_gamecontroller::overlay_insets();
+            let extra = safe_zone([batch.width, batch.height], [
+                D::F3Horizontal.value(&self.settings), D::F3Vertical.value(&self.settings),
+            ]);
+            std::array::from_fn(|i| {
+                let edge = (edges[i] as f32 / batch.scale.max(1.0)).ceil();
+                (base[i].max(edge) + extra[i]).min([batch.width, batch.height][i % 2] * 0.4)
+            })
+        }
+        #[cfg(not(target_os = "ios"))]
+        {
+            let _ = batch;
+            base
+        }
+    }
+
     pub(super) fn draw_performance_overlays(&mut self, batch: &mut HudBatch) {
         #[cfg(target_os = "ios")]
         if crate::ha_launcher::METAL_HUD.load(std::sync::atomic::Ordering::Relaxed) {
-            let area = HudArea::begin(batch, self.hud_safe_insets(batch));
+            let area = HudArea::begin(batch, self.overlay_margins(batch, self.hud_safe_insets(batch)));
             self.draw_metal_hud(batch);
             area.finish(batch);
             return;
         }
-        let hud = self.hud_safe_insets(batch);
+        let hud = self.overlay_margins(batch, self.hud_safe_insets(batch));
         #[cfg(any(target_os = "android", target_os = "ios"))]
         if self.title.is_some() || self.screen != Screen::Playing {
             // The compact counter sits below Back in the utility buttons' layout.
-            let area = HudArea::begin(batch, self.button_safe_insets(batch));
+            let area = HudArea::begin(batch, self.overlay_margins(batch, self.button_safe_insets(batch)));
             self.frame_graph.draw_compact(
                 self.settings.horizon.overlay,
                 batch,
@@ -390,6 +410,7 @@ impl Game<'_> {
     ) {
         use horizon_client::android_display::SafeZone;
         let (margins, color) = match zone {
+            SafeZone::Debug => (self.overlay_margins(batch, self.hud_safe_insets(batch)), 0xffdd77ff),
             SafeZone::Hud => (self.hud_safe_insets(batch), 0xffffffff),
             SafeZone::Interface => (
                 self.menu_margins(batch, false),

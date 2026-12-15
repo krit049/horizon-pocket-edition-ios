@@ -115,6 +115,7 @@ pub(crate) struct AnimState {
     pub intro_start: Option<std::time::Instant>,
     pub intro_elapsed: f32,
     pub intro_done: bool,
+    versions_open: bool,
 }
 
 impl Default for AnimState {
@@ -137,6 +138,7 @@ impl Default for AnimState {
             intro_start: Some(std::time::Instant::now()),
             intro_elapsed: 0.0,
             // iOS already displayed its native launch screen. Accept input immediately.
+            versions_open: false,
             intro_done: cfg!(target_os = "ios"),
         }
     }
@@ -279,6 +281,7 @@ pub(super) enum Action {
     Page(Page),
     SettingsCat(SettingsCategory),
     Play,
+    Versions,
     ChooseSetupDestination(bool),
     PauseInstall,
     CancelInstall,
@@ -1621,7 +1624,9 @@ impl Launcher {
                     }
                 }
                 let btn_y = (h - 92.0).max(card_y + card_h + 12.0);
-                let play_w = content_w.min(256.0);
+                let version_w = if cfg!(target_os = "ios") { (content_w * 0.30).min(116.) } else { 0. };
+                let profile_w = if content_w > 402. { 146. } else { 0. };
+                let play_w = (content_w - version_w - profile_w - 12.).clamp(1., 256.);
                 let is_launching = self.launching;
                 if is_launching {
                     let radius = 19.0;
@@ -1661,11 +1666,23 @@ impl Launcher {
                         true,
                     );
                 }
-                if content_w > 390.0 && !is_launching {
+                if version_w > 0. && !is_launching {
+                    let x = content_x + play_w + 12.;
+                    button(&mut ui, &mut self.targets, [x, btn_y, version_w, 46.], "26.3 v", Action::Versions, false);
+                    if self.anim.versions_open {
+                        let w = content_w.min(232.);
+                        let x = x.min(content_x + content_w - w);
+                        ui.rounded(x, btn_y - 96., w, 90., 12., my3_track());
+                        button(&mut ui, &mut self.targets, [x + 4., btn_y - 92., w - 8., 39.], "26.3", Action::Versions, true);
+                        ui.centered_fit(Face::SemiBold, 13., [x, btn_y - 51., w, 40.], my3_text(),
+                            if vi { "26.4 · Chưa hỗ trợ" } else { "26.4 · Not supported" });
+                    }
+                }
+                if profile_w > 0. && !is_launching {
                     button(
                         &mut ui,
                         &mut self.targets,
-                        [content_x + play_w + 12.0, btn_y, 134.0, 46.0],
+                        [content_x + play_w + 12.0 + if version_w > 0. { version_w + 12. } else { 0. }, btn_y, 134.0, 46.0],
                         &format!("Profile {} v", self.catalog.config.profile + 1),
                         Action::Profile,
                         false,
@@ -2047,7 +2064,7 @@ impl Launcher {
                         my3_surface_high(),
                     );
                     ui.icon(
-                        Icon::Check,
+                        if state == "Installed" { Icon::Check } else { Icon::ChevronDown },
                         btn_rect[0] + 10.0,
                         btn_rect[1] + 11.0,
                         15.0,
@@ -5690,7 +5707,10 @@ impl Launcher {
                         if vi { "Cần bật Lắc góc nhìn. Không đổi hướng ngắm hoặc rung do mod." }
                         else { "Requires View Bobbing. Leaves aiming and mod camera effects unchanged." },
                         SettingControl::Button(["100% ›", "65% ›", "35% ›", "0% ›"][usize::from(c.camera_damping.min(3))], Action::CameraDamping, false)));
-                    rows.push((if vi { "Tắt riêng hoạt ảnh texture" } else { "Freeze textures only" }, if vi { "Giữ nguyên chuyển động camera và menu" } else { "Keep camera and menu motion" }, SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
+                    // Keep both animation switches directly below Sodium Extra.
+                    let animations = rows.remove(8);
+                    rows.insert(4, animations);
+                    rows.insert(5, (if vi { "Tắt riêng hoạt ảnh texture" } else { "Freeze textures only" }, if vi { "Giữ nguyên chuyển động camera và menu" } else { "Keep camera and menu motion" }, SettingControl::Toggle(c.freeze_textures, Action::ToggleTextureFreeze)));
                     let particles = match (vi, opts.particles) {
                         (true, 0) => "Tất cả ›", (true, 1) => "Giảm ›", (true, _) => "Tối thiểu ›",
                         (false, 0) => "All ›", (false, 1) => "Reduced ›", (false, _) => "Minimal ›",
@@ -6833,6 +6853,7 @@ impl Launcher {
                 self.catalog.offset = 0;
                 self.catalog.browse(&self.home);
             }
+            Some(Action::Versions) => self.anim.versions_open ^= true,
             Some(Action::Play) => self.action(events)?,
             Some(Action::ChooseSetupDestination(directly)) => {
                 self.setup_destination_open = false;
@@ -7057,6 +7078,11 @@ impl Launcher {
             }
             Some(Action::ToggleOpenDirectly) => {
                 self.catalog.config.open_directly = !self.catalog.config.open_directly;
+                #[cfg(target_os = "ios")]
+                if crate::ha_launcher::client::official_install::ready(&self.home) {
+                    self.catalog.config.onboarding = crate::ha_launcher::catalog::OnboardingState::Complete;
+                    crate::ha_launcher::acknowledge_play(&crate::ha_launcher::client::logging::private_home());
+                }
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = if self.catalog.config.open_directly {
                     format!(

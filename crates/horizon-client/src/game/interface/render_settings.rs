@@ -349,7 +349,15 @@ impl Game<'_> {
         if !self.settings.horizon.jetsam_guard {
             return;
         }
-        // A warning sheds at once, whatever the tick's ten seconds say.
+        // UIKit can deliver a burst for one pressure event. Avoid repeating
+        // renderer changes before the first release is reflected in headroom.
+        #[cfg(target_os = "ios")]
+        if self.jetsam.last_step.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(750))
+            && system_stats::available_now().is_some_and(|bytes| bytes >= 192 << 20)
+        {
+            return;
+        }
+        // Critical pressure still sheds at once.
         self.jetsam.last_step = None;
         if let Some(what) = jetsam::shed_step(&mut self.settings) {
             self.jetsam.level = self.jetsam.level.max(1);

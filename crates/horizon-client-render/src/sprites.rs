@@ -196,6 +196,27 @@ fn side_within(start: u32, layers: u64, bytes: u64) -> u32 {
     }
     size
 }
+// 9,733 layers need 152 MiB at 64px, 38 MiB at 32px and 9.5 MiB
+// at 16px before mipmaps. Never increase an explicit user budget.
+#[cfg(any(target_os = "ios", test))]
+fn mobile_atlas_budget(budget: u64, layers: u64, ram: Option<u64>, free: Option<u64>) -> u64 {
+    if layers < 4096 { return budget; }
+    if free.is_some_and(|n| n < 640 << 20) {
+        budget.min(24 << 20)
+    } else if ram.is_some_and(|n| n <= 4 << 30) {
+        budget.min(48 << 20)
+    } else { budget }
+}
+
+#[test]
+fn large_ios_atlas_reserves_shader_headroom() {
+    let side = |room| side_within(128, 9733, mobile_atlas_budget(256 << 20, 9733,
+        Some(4 << 30), Some(room << 20)));
+    assert_eq!(side(1144_u64), 32);
+    assert_eq!(side(491_u64), 16);
+    assert_eq!(mobile_atlas_budget(8 << 20, 9733, None, Some(74 << 20)), 8 << 20);
+}
+
 /// Reduce data maps by selecting whole texels: material IDs and sentinel bytes cannot be averaged.
 fn shrink_map(frame: Vec<u8>, side: u32, max: u32) -> (u32, Vec<u8>) {
     if side <= max || !side.is_power_of_two() || !max.is_power_of_two() {
@@ -295,6 +316,11 @@ impl Sprites {
         let largest = self.native.iter().map(|n| n.0).max().unwrap_or(SPRITE_SIZE);
         self.minimum_size = self.native.iter().map(|n| n.0).min().unwrap_or(SPRITE_SIZE);
         let budget = TEXTURE_BUDGET.load(std::sync::atomic::Ordering::Relaxed);
+        // A single atlas has CPU pixels, mip chains and a Metal copy; the old
+        // renderer may still be alive while swapping packs. Leave shader room.
+        #[cfg(target_os = "ios")]
+        let budget = mobile_atlas_budget(budget, layers, crate::system_stats::device_ram(),
+            crate::system_stats::available_now());
         let size = side_within(largest, layers, budget);
         if pixels {
             log::info!(
@@ -309,9 +335,19 @@ impl Sprites {
             self.size = size;
             return;
         }
+        // Static sprites only need their initial frame. Do not retain a second
+        // resized copy of every layer until the entire array is assembled.
+        let mut animated = vec![false; self.native.len()];
+        for animation in &self.animations { animated[animation.layer as usize] = true; }
         let mut resized = Vec::with_capacity(self.native.len());
         self.pixels.clear();
-        for (from, frames, initial) in &self.native {
+        self.pixels.reserve((layers * u64::from(size).pow(2) * 4) as usize);
+        for (layer, (from, frames, initial)) in self.native.iter().enumerate() {
+            if !animated[layer] && *from != size {
+                self.pixels.extend(resample(&frames[*initial], *from, size));
+                resized.push(Arc::clone(frames));
+                continue;
+            }
             // Native frames already match the atlas size: share the immutable
             // buffers with animations rather than copying every frame again.
             let frames: Arc<Vec<Vec<u8>>> = if *from == size {
@@ -330,7 +366,7 @@ impl Sprites {
         self.specular.clear();
         let largest_map = self.pbr.iter().flatten().flatten().map(|m| m.0).max();
         self.pbr_size = largest_map.map_or(SPRITE_SIZE, |l| {
-            side_within(l.min(size), layers, max_map_bytes())
+            side_within(l.min(size), layers, map_bytes(budget))
         });
         if largest_map.is_some() {
             let pbr_size = self.pbr_size;

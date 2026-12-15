@@ -62,6 +62,10 @@ fn official_snapshot(value: &Value) -> Snapshot {
         capes: list("capes"),
     }
 }
+static RETRY: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+pub fn retry_after() -> std::time::Duration {
+    RETRY.lock().unwrap_or_else(|e| e.into_inner()).map_or(std::time::Duration::ZERO, |at| at.saturating_duration_since(std::time::Instant::now()))
+}
 fn response(result: Result<ureq::Response, ureq::Error>) -> Result<Value, String> {
     match result {
         Ok(r) => {
@@ -79,8 +83,10 @@ fn response(result: Result<ureq::Response, ureq::Error>) -> Result<Value, String
         Err(ureq::Error::Status(401 | 403, _)) => {
             Err("Sign in again before changing your cloud appearance.".into())
         }
-        Err(ureq::Error::Status(429, _)) => {
-            Err("The profile service is busy. Try again later.".into())
+        Err(ureq::Error::Status(429, response)) => {
+            let seconds = response.header("Retry-After").and_then(|v| v.parse::<u64>().ok()).unwrap_or(60).max(1);
+            *RETRY.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now().checked_add(std::time::Duration::from_secs(seconds));
+            Err(format!("Máy chủ giới hạn đổi ngoại hình. Thử lại sau {seconds} giây."))
         }
         Err(_) => Err(
             "Could not contact the profile service. Your local gallery is still available.".into(),

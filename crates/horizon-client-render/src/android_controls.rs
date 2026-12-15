@@ -246,7 +246,7 @@ pub struct TouchControls {
     pub editor: Option<editor::Editor>,
     fingers: BTreeMap<u64, (Role, [f32; 2])>,
     passthrough_fingers: BTreeSet<u64>,
-    key_drawer_open: bool,
+    key_drawer_open: Option<u8>,
     key_drawer_since: Option<Instant>,
     custom_fingers: BTreeMap<u64, String>,
     latched_custom: BTreeSet<String>,
@@ -336,7 +336,7 @@ impl Default for TouchControls {
             editor: None,
             fingers: BTreeMap::new(),
             passthrough_fingers: BTreeSet::new(),
-            key_drawer_open: false,
+            key_drawer_open: None,
             key_drawer_since: None,
             custom_fingers: BTreeMap::new(),
             latched_custom: BTreeSet::new(),
@@ -547,11 +547,7 @@ impl TouchControls {
     }
     pub fn control_at(&self, point: [f32; 2]) -> Option<Control> {
         Control::ALL.into_iter().rev().find(|c| {
-            let vis = if self.editor.is_some() || self.inventory_mode {
-                self.visible(*c)
-            } else {
-                self.visible_for_state(*c, self.in_menu)
-            };
+            let vis = self.visible_for_state(*c, self.in_menu);
             if !vis {
                 return false;
             }
@@ -637,10 +633,12 @@ impl TouchControls {
         if !self.visible(c) {
             return false;
         }
-        if self.editor.is_some() || self.inventory_mode {
-            return true;
-        }
         let p = self.placement(c);
+        if self.editor.is_some() { return true; }
+        if p.menu_override && (in_menu || self.inventory_mode || self.in_inventory) {
+            return p.visible_in_menu;
+        }
+        if self.inventory_mode { return true; }
         if in_menu {
             if self.in_inventory
                 && self.settings.control_style == ControlStyle::Mcpe

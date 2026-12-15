@@ -44,8 +44,10 @@ impl Console {
     fn update(&mut self) {
         self.offset = 0.;
         self.lines = self.source.iter().filter(|line| {
-            !self.warnings || ["WARN","ERROR","INVALID","NONFINITE","PANIC","FAILED"]
-                .iter().any(|w| line.to_ascii_uppercase().contains(*w))
+            if !self.warnings { return true; }
+            let upper = line.to_ascii_uppercase();
+            ["WARN","ERROR","INVALID","NONFINITE","PANIC","FAILED","BAD_EXPRESSION","UNKNOWN_INPUT","DROPPED="]
+                .iter().any(|w| upper.contains(*w))
         }).cloned().collect();
     }
     pub(crate) fn scroll(&mut self, delta: f32) {
@@ -160,9 +162,9 @@ fn bounded_tail_redacts_and_keeps_newest_lines() {
 
 #[test]
 fn issues_filter_preserves_snapshot() {
-    let mut console = Console { source: vec!["frame".into(), "warn: slow".into(), "ERROR".into()], ..Default::default() };
+    let mut console = Console { source: vec!["frame".into(), "warn: slow".into(), "ERROR".into(), "player BAD_EXPRESSION".into(), "UNKNOWN_INPUT".into()], ..Default::default() };
     console.filter();
-    assert_eq!(console.lines, ["warn: slow", "ERROR"]);
+    assert_eq!(console.lines, ["warn: slow", "ERROR", "player BAD_EXPRESSION", "UNKNOWN_INPUT"]);
     console.filter();
     assert_eq!(console.lines,console.source);
 }

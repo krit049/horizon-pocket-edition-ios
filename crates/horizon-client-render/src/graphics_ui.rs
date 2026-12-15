@@ -766,6 +766,17 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
         && let Some((_, groups)) = pages.iter_mut().find(|(p, _)| *p == Page::Display)
     {
         groups.retain(|(name, _)| *name != "Display");
+        groups.insert(0, ("F3 & FPS", [
+            (DisplayOption::F3Horizontal, "Extra horizontal spacing inside the safe area."),
+            (DisplayOption::F3Vertical, "Extra vertical spacing inside the safe area."),
+            (DisplayOption::F3Layout, "Compact starts with FPS and XYZ only."),
+            (DisplayOption::F3Position, "Override this line while F3 is open."),
+            (DisplayOption::F3Fps, "Override this line while F3 is open."),
+            (DisplayOption::F3Biome, "Override this line while F3 is open."),
+            (DisplayOption::F3Memory, "Override this line while F3 is open."),
+            (DisplayOption::F3Gpu, "Override this line while F3 is open."),
+            (DisplayOption::F3Speed, "Override this line while F3 is open."),
+        ].into_iter().map(display_setting).collect()));
     }
     // The fork forces ticking serial, so Parallel Tick would be a no-op setting.
     for (_, groups) in &mut pages {

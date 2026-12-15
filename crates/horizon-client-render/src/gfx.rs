@@ -5895,9 +5895,14 @@ impl Renderer {
     pub fn set_lines_shader(&mut self, program: Option<&crate::core_shader::CoreProgram>) {
         let format = self.output.frame.format;
         // A pack's GLSL writes vanilla's gamma: a frame of linear light keeps the built-in one.
+        if program.is_some() && self.output.frame.linear_light {
+            log::warn!("[BlockOutline] linear output: using native lines instead of gamma shader");
+        }
         let program = program.filter(|_| !self.output.frame.linear_light);
         self.core_lines =
             program.and_then(|program| core_lines::CoreLines::new(&self.device, format, program));
+        log::info!("[BlockOutline] shader={} output={}x{} width_px={:.2} format={format:?}",
+            self.core_lines.is_some(), self.config.width, self.config.height, outline_width(self.config.width));
     }
     /// The resource packs' `core/sky` and `core/stars` (`HudAtlas::sky_shader`,
     /// `stars_shader`), or the built-in sky and stars.
@@ -6074,6 +6079,13 @@ impl Renderer {
             })
             .create_view(&Default::default())
     }
+
+    #[cfg(target_os = "ios")]
+    pub fn release_idle_frame_target(&mut self) {
+        self.render_scratch = None;
+        self.next_present = None;
+    }
+
     /// A FIFO drawable may block until the next refresh. Between display slots,
     /// render the complete scene into one reusable texture, not a duplicate FPS tick.
     fn intermediate_frame(&mut self, eligible: bool) -> Option<wgpu::Texture> {
@@ -8827,6 +8839,18 @@ impl Renderer {
             && self.screenshot.is_none() && checks.is_none() && frame.menu_blur.is_none()
             && self.first_frame == FirstFrame::Drawn && self.start_marker.is_none()
             && self.output.frame.format == self.config.format.remove_srgb_suffix();
+        #[cfg(target_os = "ios")]
+        {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static MODE: AtomicU32 = AtomicU32::new(u32::MAX);
+            let flags = [self.unlock_render, self.config.present_mode == wgpu::PresentMode::Fifo,
+                self.frame_gen.on, self.hdr.is_some(), frame.menu_blur.is_some(), eligible];
+            let state = flags.iter().fold(0u32, |n, &flag| n * 2 + u32::from(flag));
+            if MODE.swap(state, Ordering::Relaxed) != state {
+                log::info!("Metal pacing: unlock={} fifo={} frameGen={} hdr={} blur={} intermediateEligible={}",
+                    flags[0], flags[1], flags[2], flags[3], flags[4], flags[5]);
+            }
+        }
         let intermediate = self.intermediate_frame(eligible);
         let acquired = if fg || intermediate.is_some() {
             None
@@ -10200,7 +10224,11 @@ impl Renderer {
                 }
             };
             // A custom outline (PvP & HUD) takes the bright stroke's colour, scales both widths.
-            let (custom, scale) = frame.pvp.outline.map_or((None, 1.0), |(c, s)| (Some(c), s));
+            let (custom, scale) = if self.core_lines.is_some() {
+                (None, 1.0)
+            } else {
+                frame.pvp.outline.map_or((None, 1.0), |(c, s)| (Some(c), s))
+            };
             if frame.outline_high_contrast {
                 stroke(0xff00_0000, 7.0 * scale, lines);
                 stroke(custom.unwrap_or(0xff57_ffe1), width * scale, lines);
@@ -10914,7 +10942,7 @@ impl Renderer {
                 .as_ref()
                 .and_then(|p| p.1.as_ref())
                 .is_some_and(|p| p.has_clouds());
-        let pack_draws_outline = pack_post
+        let pack_draws_outline = pack_post && self.core_lines.is_none()
             && self
                 .pack_post
                 .as_ref()

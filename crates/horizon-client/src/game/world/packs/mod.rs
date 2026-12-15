@@ -95,6 +95,7 @@ pub(super) fn mark_loading(selected: &[String]) {
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis()));
     }
     if selected.is_empty() {
+        let _ = std::fs::remove_file(path.with_file_name(".pack-retry.json"));
         let _ = std::fs::remove_file(path);
     } else if let Ok(bytes) = serde_json::to_vec(selected) {
         let _ = std::fs::write(path, bytes);
@@ -102,12 +103,29 @@ pub(super) fn mark_loading(selected: &[String]) {
 }
 
 #[cfg(target_os = "ios")]
-pub(super) fn recover_loading(selected: &mut Vec<String>) -> bool {
+pub(super) fn recover_loading(selected: &mut Vec<String>, shader: &mut String) -> bool {
     let path = Game::options_path().with_file_name(".pack-loading.json");
     let Some(previous) = std::fs::read(&path).ok()
         .and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()) else {return false};
     if previous != *selected || selected.is_empty() {return false;}
     let _ = std::fs::rename(&path, path.with_file_name("interrupted-packs.json"));
+    if !shader.is_empty() {
+        log::warn!("Interrupted pack load: retry without shader, keeping resource packs");
+        shader.clear();
+        return true;
+    }
+    // A force quit is not evidence of a broken pack. Retry the exact list
+    // once; only repeated interruptions of that same list enter recovery.
+    let retry = path.with_file_name(".pack-retry.json");
+    if std::fs::read(&retry).ok().and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok())
+        .as_ref() != Some(&previous)
+        && let Ok(bytes) = serde_json::to_vec(&previous)
+        && std::fs::write(&retry, bytes).is_ok()
+    {
+        log::warn!("Interrupted pack load: retrying original selection");
+        return false;
+    }
+    let _ = std::fs::remove_file(retry);
     let count = selected.len();
     selected.retain(|id| !id.to_ascii_lowercase().contains("patrix"));
     if selected.len() == count {
@@ -472,6 +490,17 @@ impl Game<'_> {
     /// progress meanwhile, and the overlay takes no input (`LoadingOverlay`),
     /// so what is held is released (`KeyMapping.releaseAll`).
     pub(super) fn spawn_pack_reload(&mut self, kind: ReloadKind) -> std::io::Result<()> {
+        // LabPBR is process-wide. Re-evaluate it on live changes as well as
+        // startup: a previous shader may have left map decoding enabled.
+        #[cfg(target_os = "ios")]
+        {
+            let maps = super::shader_packs::picks_material_pack(&self.settings);
+            horizon_client::sprites::set_labpbr_maps(maps);
+            patrix_stage(if maps { "reload LabPBR on" } else { "reload LabPBR off" });
+            if let Some(renderer) = &mut self.renderer {
+                renderer.release_idle_frame_target();
+            }
+        }
         self.keys.clear();
         self.physical_keys.clear();
         self.left = false;
@@ -568,6 +597,7 @@ impl Game<'_> {
             ReloadKind::Selection => {
                 #[cfg(target_os = "ios")]
                 {
+                    if result.is_ok() { self.settings.save(&Self::options_path()); }
                     finish_trace(if result.is_ok() {"RELOAD_OK"} else {"RELOAD_ERROR"});
                     mark_loading(&[]);
                 }
@@ -859,7 +889,8 @@ pub(super) fn stage_pack(
     patrix_stage("reload models / sprites / HUD");
     let (render, atlas, panorama, (sounds, ui_metadata, language)) = std::thread::scope(|s| {
         let atlas = super::resource_load::named_scope(s, "pack-assets", || {
-            HudAtlas::build_over_with_image(&source, &source, mod_image).map_err(|e| e.to_string())
+            let defaults = horizon_assets::resource_source::ResourceSource::directory(vanilla_root.to_path_buf());
+            HudAtlas::build_over_with_image(&source, &defaults, mod_image).map_err(|e| e.to_string())
         });
         let panorama = super::resource_load::named_scope(s, "pack-assets", || {
             horizon_client::gfx::panorama::Faces::load(&source, &source)

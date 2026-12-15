@@ -40,13 +40,43 @@ pub(super) struct ServerDebug {
 }
 
 impl Game<'_> {
+    pub(super) fn compact_f3(&self) -> bool {
+        #[cfg(target_os = "ios")]
+        return self.debug && horizon_client::android_display::DisplayOption::F3Layout.value(&self.settings) == 1;
+        #[cfg(not(target_os = "ios"))]
+        false
+    }
+
     /// Every enabled entry's lines, by identifier.
     pub(super) fn debug_entry_lines(&self, d: &mut Displayer, framebuffer: [i32; 2]) {
         let reduced = self.reduced_debug_info();
         let mut paths: Vec<&str> = ENTRIES
             .iter()
+            .filter(|e| {
+                let profile = self.debug_entries.enabled(e.path, self.debug, reduced);
+                #[cfg(target_os = "ios")]
+                if self.debug {
+                    use horizon_client::android_display::DisplayOption as D;
+                    if reduced && !e.reduced { return false; }
+                    let option = match e.path {
+                        "player_position" => D::F3Position,
+                        "fps" => D::F3Fps,
+                        "biome" => D::F3Biome,
+                        "memory" => D::F3Memory,
+                        "gpu_utilization" => D::F3Gpu,
+                        "player_speed" => D::F3Speed,
+                        _ => return !self.compact_f3() && profile,
+                    };
+                    return match option.value(&self.settings) {
+                        1 => true,
+                        2 => false,
+                        _ if self.compact_f3() => matches!(e.path, "fps" | "player_position"),
+                        _ => profile,
+                    };
+                }
+                profile
+            })
             .map(|e| e.path)
-            .filter(|path| self.debug_entries.enabled(path, self.debug, reduced))
             .collect();
         paths.sort_unstable();
         let server = self.server_debug(paths.iter().any(|p| SERVER_ENTRIES.contains(p)));
@@ -66,6 +96,7 @@ impl Game<'_> {
                         d.line(line);
                     }
                 }
+                "fps" if self.compact_f3() => d.priority(format!("{} fps", self.fps.round() as i32)),
                 "fps" => self.debug_fps_line(d),
                 "game_version" => d.priority(format!(
                     "Minecraft {v} ({v}/horizon)",
@@ -110,6 +141,10 @@ impl Game<'_> {
                 "particle_render_stats" => d.line(format!("P: {}", self.particles.len())),
                 "player_position" | "player_section_position" => {
                     if let Some(p) = self.player.as_ref() {
+                        if self.compact_f3() {
+                            d.line(format!("XYZ: {:.1} / {:.1} / {:.1}", p.position.x, p.position.y, p.position.z));
+                            continue;
+                        }
                         let mut lines = overlay::position(
                             [p.position.x, p.position.y, p.position.z],
                             self.yaw,

@@ -550,7 +550,7 @@ jobs:
     name: Build the app
     needs: [check, stage, older]
     if: ${{ !cancelled() && needs.check.result == 'success' && needs.check.outputs.done != 'true' && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.older.result == 'success' || needs.older.result == 'skipped') }}
-    runs-on: macos-26
+    runs-on: ${{ vars.MOD_BUILD_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 240
     permissions:
       contents: read

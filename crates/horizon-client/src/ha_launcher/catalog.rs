@@ -738,7 +738,13 @@ pub fn format_file_size(bytes: u64) -> String {
     }
 }
 
+#[cfg(target_os = "ios")]
+#[path = "pack_queue.rs"]
+mod pack_queue;
+
 pub struct Catalog {
+    #[cfg(target_os = "ios")]
+    transfer_home: PathBuf,
     pub local: Vec<LocalItem>,
     pub bundled_enabled: std::collections::BTreeSet<String>,
     pub sections: [bool; 3],
@@ -832,6 +838,8 @@ impl Catalog {
     pub fn new(home: &Path) -> Self {
         let config = Config::load(home);
         let mut result = Self {
+            #[cfg(target_os = "ios")]
+            transfer_home: config.game_home(home),
             local: vec![],
             bundled_enabled: Default::default(),
             sections: [true, true, true],
@@ -908,6 +916,8 @@ impl Catalog {
     }
     pub fn refresh(&mut self, home: &Path) {
         let game = self.config.game_home(home);
+        #[cfg(target_os = "ios")]
+        { self.transfer_home = game.clone(); }
         let installed = Installed::load(&game);
         self.downloaded = installed
             .entries
@@ -919,6 +929,8 @@ impl Catalog {
         self.bundled_enabled = on.enabled.difference(&on.disabled).cloned().collect();
         let settings =
             crate::ha_launcher::client::settings::Settings::load(&game.join("options.txt"));
+        let active_shader = horizon_client_render::shader_pack_list::resolve(
+            &game.join("shaderpacks"), &settings.horizon.shader_pack).1;
         self.local.clear();
         for kind in crate::ha_launcher::client::content_files::Kind::ALL {
             let dir = game.join(kind.folder());
@@ -947,7 +959,7 @@ impl Catalog {
                         settings.resource_packs.contains(&format!("file/{name}"))
                     }
                     crate::ha_launcher::client::content_files::Kind::Shaders => {
-                        settings.horizon.shader_pack == name
+                        !settings.horizon.shader_pack.is_empty() && active_shader == entry.path()
                     }
                     crate::ha_launcher::client::content_files::Kind::Mods => {
                         on.enabled.contains(&mod_id) && !on.disabled.contains(&mod_id)
@@ -1323,6 +1335,11 @@ impl Catalog {
             }
         }
     }
+    #[cfg(target_os = "ios")]
+    pub fn changing_home_during_download(&self, home: &Path) -> bool {
+        self.config.game_home(home) != home && pack_queue::running()
+    }
+
     pub fn busy(&self) -> bool {
         self.worker.is_some()
     }
@@ -1353,6 +1370,8 @@ impl Catalog {
         self.status = "Download cancelled.".into();
     }
     pub fn download_label(&self, project: &Project) -> Option<String> {
+        #[cfg(target_os = "ios")]
+        if let Some(label) = pack_queue::label(&self.transfer_home, project) { return Some(label); }
         if native_unsupported(project) {
             return Some("Unsupported".into());
         }
@@ -1411,10 +1430,17 @@ impl Catalog {
         let (tx, rx) = mpsc::channel();
         self.worker = Some(rx);
         std::thread::spawn(move || {
+            #[cfg(target_os = "ios")]
+            let _guard = pack_queue::commit_lock();
             let _ = tx.send(job());
         });
     }
     pub fn poll(&mut self, home: &Path) {
+        #[cfg(target_os = "ios")]
+        if let Some(message) = pack_queue::poll(&self.transfer_home) {
+            self.status = message;
+            self.refresh(home);
+        }
         if let Some(rx) = &self.icon_worker {
             while let Ok((key, w, h, rgba, summary)) = rx.try_recv() {
                 self.icons.insert(key.clone(), (w, h, rgba));
@@ -1940,6 +1966,11 @@ impl Catalog {
         if !matches!(project.kind, Kind::ResourcePack | Kind::Shader | Kind::Mod) {
             return;
         }
+        #[cfg(target_os = "ios")]
+        if matches!(project.kind, Kind::ResourcePack | Kind::Shader) {
+            self.status = pack_queue::enqueue(game, project);
+            return;
+        }
         self.downloading = Some((project.source, project.id.clone()));
         self.downloading_title = project.title.clone();
         self.downloading_size_mib = match project.kind {
@@ -2073,9 +2104,8 @@ impl Catalog {
             }
             crate::ha_launcher::client::content_files::Kind::Packs => {
                 let id = format!("file/{}", item.file);
-                if item.enabled {
-                    settings.resource_packs.retain(|p| p != &id);
-                } else {
+                settings.resource_packs.retain(|p| p != &id);
+                if !item.enabled {
                     settings.resource_packs.push(id);
                 }
                 settings.save(&path);
@@ -2093,6 +2123,8 @@ impl Catalog {
         self.refresh(home);
     }
     pub fn remove_local(&mut self, home: &Path) {
+        #[cfg(target_os = "ios")]
+        let _guard = pack_queue::commit_lock();
         let Some(item) = self.pending_delete.take() else {
             return;
         };
@@ -2167,7 +2199,7 @@ impl Catalog {
                     .retain(|p| p != &format!("file/{}", item.file));
             }
             if item.kind == crate::ha_launcher::client::content_files::Kind::Shaders
-                && settings.horizon.shader_pack == item.file
+                && item.enabled
             {
                 settings.horizon.shader_pack.clear();
             }

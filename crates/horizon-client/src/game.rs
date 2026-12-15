@@ -10666,7 +10666,9 @@ impl Game<'_> {
                     let ticked = Instant::now();
                     #[cfg(target_os = "ios")]
                     if let Some(renderer) = &mut self.renderer {
-                        renderer.unlock_render = !self.settings.vsync;
+                        // Do not allocate a full-size intermediate target while the
+                        // old and staged texture arrays coexist.
+                        renderer.unlock_render = !self.settings.vsync && self.pack_reload.is_none();
                     }
                     let rendered = self.render_and_flip(elapsed)?;
                     self.native_frame_end()?;
@@ -11792,7 +11794,7 @@ pub(crate) fn run_with(
     #[cfg(target_os = "ios")]
     horizon_client::mobs::cem_anim::start_trace(&Game::game_dir());
     #[cfg(target_os = "ios")]
-    if packs::recover_loading(&mut early_settings.resource_packs) {
+    if packs::recover_loading(&mut early_settings.resource_packs, &mut early_settings.horizon.shader_pack) {
         early_settings.save(&options_txt);
     }
     // A phone's first start: settings for what it can take, saved before anything reads them.

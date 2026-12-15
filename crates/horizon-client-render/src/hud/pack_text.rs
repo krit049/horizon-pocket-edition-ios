@@ -51,11 +51,19 @@ pub(super) fn load_core(
     let vertex_path = format!("assets/minecraft/shaders/core/{name}.vsh");
     let fragment_path = format!("assets/minecraft/shaders/core/{name}.fsh");
     let (own_vertex, own_fragment) = (own(&vertex_path), own(&fragment_path));
+    if name == "rendertype_lines" {
+        log::info!("[BlockOutline] pack_vertex={} pack_fragment={} vanilla_vertex={} vanilla_fragment={}",
+            own_vertex.is_some(), own_fragment.is_some(), defaults.contains(&vertex_path), defaults.contains(&fragment_path));
+    }
     if own_vertex.is_none() && own_fragment.is_none() {
         return None;
     }
-    let vertex = own_vertex.or_else(|| read(defaults, &vertex_path))?;
-    let fragment = own_fragment.or_else(|| read(defaults, &fragment_path))?;
+    let vertex = own_vertex.or_else(|| read(defaults, &vertex_path));
+    let fragment = own_fragment.or_else(|| read(defaults, &fragment_path));
+    let (Some(vertex), Some(fragment)) = (vertex, fragment) else {
+        log::warn!("[CoreShader] missing vertex or fragment for {name}; using native rendering");
+        return None;
+    };
     let include = |id: &str| {
         let (namespace, path) = id.split_once(':')?;
         let path = format!("assets/{namespace}/{path}");

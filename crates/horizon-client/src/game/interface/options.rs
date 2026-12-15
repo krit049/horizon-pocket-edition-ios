@@ -1278,7 +1278,7 @@ impl Game<'_> {
             has_overlay: false,
         };
         // Unlock FPS: 260 is the unlimited sentinel, not a 260 FPS ceiling.
-        let unlock = self.settings.horizon.unlock_fps;
+        let unlock = IOS_FRAME_POLICY || self.settings.horizon.unlock_fps;
         let limit = if IOS_FRAME_POLICY {
             let cap = (self.settings.max_fps as i32).clamp(1, 260);
             let active = if self.focused && !context.iconified { cap } else { cap.min(30) };
@@ -1437,6 +1437,16 @@ impl Game<'_> {
                 limit.min(((hz + 500) / 1000).clamp(1, 259) as i32)
             } else { limit };
             // Keep display hints but also enforce non-divisor caps (e.g. 50 on 60 Hz).
+            // Only log transitions, not every frame. Distinguish policy from
+            // Metal drawable backpressure on fixed-refresh displays.
+            static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let state = cap as u64 | (u64::from(self.settings.vsync) << 32)
+                | (u64::from(self.settings.horizon.battery) << 33)
+                | (u64::from(self.settings.max_fps) << 40);
+            if LAST.swap(state, std::sync::atomic::Ordering::Relaxed) != state {
+                log::info!("iOS FPS: requested={} effective={cap} (260=unlimited) vsync={} battery={}",
+                    self.settings.max_fps, self.settings.vsync, self.settings.horizon.battery);
+            }
             self.display_paced(cap);
             cap
         };

@@ -318,16 +318,32 @@ pub enum Start {
 /// after its button, the game after Play (or a restart the game asked for), else the launcher
 /// unless the chosen instance opens directly.
 pub fn start(private: &Path, home: &Path) -> Start {
+    choose_start(private, home, false)
+}
+
+#[cfg(target_os = "ios")]
+pub fn start_from_play(private: &Path, home: &Path) -> Start {
+    choose_start(private, home, true)
+}
+
+fn choose_start(private: &Path, home: &Path, from_play: bool) -> Start {
     let open = std::fs::remove_file(private.join(OPEN)).is_ok();
+    // Consume an explicit restart once on iOS. A killed Play handoff must not
+    // turn into a permanent startup preference.
+    #[cfg(target_os = "ios")]
+    let play = std::fs::read(private.join(PLAY)).is_ok_and(|bytes| bytes == b"restart");
+    #[cfg(target_os = "ios")]
+    acknowledge_play(private);
+    #[cfg(not(target_os = "ios"))]
     let play = private.join(PLAY).is_file();
     if open {
         acknowledge_play(private);
     }
     let config = catalog::Config::load(home);
     display::migrate_preferences(&config, home);
-    if !open
-        && (play || config.open_directly || config.onboarding == catalog::OnboardingState::Chosen)
-    {
+    let unfinished_setup = config.onboarding == catalog::OnboardingState::Chosen
+        && (!cfg!(target_os = "ios") || !private.join("resources/horizon-resources.json").is_file());
+    if from_play || (!open && (play || config.open_directly || unfinished_setup)) {
         let instance = config.profile_home(home);
         let _ = std::fs::create_dir_all(&instance);
         #[cfg(target_os = "ios")]
@@ -404,7 +420,7 @@ pub fn launcher_next() -> bool {
 /// comes back to the game.
 pub fn restart_into_game() {
     if !launcher_next() {
-        let _ = std::fs::write(horizon_client::logging::private_home().join(PLAY), b"");
+        let _ = std::fs::write(horizon_client::logging::private_home().join(PLAY), b"restart");
     }
 }
 

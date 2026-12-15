@@ -603,10 +603,10 @@ fn follow(shared: Arc<Mutex<Shared>>, service: &'static str, device: String) {
                 keyed(&key, mod_builds::building_line(minutes, full))
             }
             Ok((_, State::Failed { reason })) => {
-                return fail(format!(
-                    "{reason} One of the mods may not fit this game's version: turn it off and \
-                     build again."
-                ));
+                if reason.contains("no machine free") {
+                    return fail("GitHub could not assign a macOS runner. No IPA was created. Retry later with the same mods.".to_owned());
+                }
+                return fail(reason);
             }
             // Known by its key and gone: asked for again, unless it never starts.
             Ok((_, State::None)) if now().saturating_sub(p.asked) > NEVER_STARTED.as_secs() => {
@@ -790,7 +790,10 @@ impl Game<'_> {
             let of = p.tag.trim_start_matches('v');
             if let Some(why) = &p.failed {
                 title(&mut game, "The build failed");
-                warning(&mut game, why.clone());
+                let message = if why.contains("no machine free") || why.contains("could not assign a macOS runner") {
+                    "GitHub chưa cấp máy macOS. Chưa tạo IPA. Giữ nguyên danh sách mod và thử lại sau.".to_owned()
+                } else { why.clone() };
+                warning(&mut game, message);
                 text(&mut game, format!("It was a build with {mods}."));
                 game.buttons
                     .push(("Dismiss".to_owned(), NativeGameAct::PlayWithout));
@@ -812,19 +815,19 @@ impl Game<'_> {
                 text(&mut game, format!("{name} {of} with {mods}."));
                 text(
                     &mut game,
-                    "Tap Install... and pick the app you sideload with (SideStore, AltStore, \
+                    "Tap Install and pick the app you sideload with (SideStore, AltStore, \
                      LiveContainer). It installs over this app: your worlds, settings and \
                      accounts stay."
                         .to_owned(),
                 );
                 game.buttons
-                    .push(("Install...".to_owned(), NativeGameAct::Install));
+                    .push(("Install".to_owned(), NativeGameAct::Install));
                 game.buttons
                     .push(("Save to Files".to_owned(), NativeGameAct::SaveIpa));
                 game.buttons
                     .push(("Dismiss".to_owned(), NativeGameAct::PlayWithout));
             } else {
-                title(&mut game, "Building");
+                title(&mut game, "Mod build status");
                 text(&mut game, format!("{name} {of} with {mods}."));
                 if !state.progress.is_empty() {
                     text(&mut game, state.progress.clone());

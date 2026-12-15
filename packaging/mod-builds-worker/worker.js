@@ -582,14 +582,19 @@ async function start(request, env, s, api, fetcher, now) {
   const fast = await plan();
   let by = "o";
   let asked = null;
-  if (fast?.tags.has(tag) && !whole) {
+  if (!env.MOD_BUILD_REF && fast?.tags.has(tag) && !whole) {
     const ref = fast.fromTag.has(tag) ? tag : fast.ref;
     asked = await post(BUILDER, { ref, inputs: { tag, mods, key, serve: "true" } });
     if (asked.ok) by = "b";
     // The builder can't be started: the release builds itself, as before.
     else asked = null;
   }
-  // The workflow as the release itself has it, at the release's tag.
+  // Use current runner policy even for older tags. Never silently fall back to
+  // the saturated release runner if the configured workflow isn't deployed.
+  if (env.MOD_BUILD_REF) {
+    asked = await post(WORKFLOW, { ref: env.MOD_BUILD_REF, inputs: { mods, key, release_tag: tag } });
+    if (!asked.ok) return refuse(502, `Release builder unavailable (${asked.status}).`);
+  }
   if (!asked) asked = await post(WORKFLOW, { ref: tag, inputs: { mods, key } });
   if (asked.status === 404 || asked.status === 422) {
     return refuse(400, "This app's version has no builds with mods.");

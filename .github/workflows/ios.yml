@@ -53,6 +53,12 @@ on:
         default: macos-26
   workflow_call:
     inputs:
+      source_sha:
+        type: string
+        default: ""
+      release_tag:
+        type: string
+        default: ""
       deliver:
         type: boolean
         default: true
@@ -104,14 +110,14 @@ env:
   # Where the app builds itself again with native mods (game/native_builds_ios.rs): this
   # repository's ios workflow, on this branch.
   HORIZON_IOS_REPO: ${{ github.repository }}
-  HORIZON_IOS_BRANCH: ${{ github.ref_name }}
+  HORIZON_IOS_BRANCH: ${{ inputs.release_tag || github.ref_name }}
   # The mod builds service the app asks for a build with catalog mods (a repository variable:
   # packaging/mod-builds-worker/README.md). Without it the app says it has none.
   HORIZON_MOD_BUILDS_URL: ${{ vars.HORIZON_MOD_BUILDS_URL }}
   # The edition the app is (crates/horizon-client/src/ios_releases.rs): by the tag it is built at,
   # `v1.1.6-shared-worlds` being the plain build (no mods built in) and `-shared-worlds-mods` the
   # Mods one; at a branch, the branch's own. A mod build the app asks for is made at its tag.
-  HORIZON_IOS_EDITION: ${{ inputs.edition || (endsWith(github.ref_name, '-shared-worlds') && 'shared-worlds') || (endsWith(github.ref_name, '-shared-worlds-mods') && 'shared-worlds-mods') || '' }}
+  HORIZON_IOS_EDITION: ${{ inputs.edition || (endsWith(inputs.release_tag || github.ref_name, '-shared-worlds') && 'shared-worlds') || (endsWith(inputs.release_tag || github.ref_name, '-shared-worlds-mods') && 'shared-worlds-mods') || '' }}
 
 jobs:
   # The older-format native mods (the Mods edition's fifteen) applied to the source, once, on
@@ -128,6 +134,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
       # First, so a mod id that isn't one stops the run in seconds.
       - name: Fetch and check the native mods
@@ -149,7 +156,7 @@ jobs:
           json.dump(index, open(index_path, 'w', encoding='utf-8'))
           PY
           python3 tools/ios_native_mods.py fetch "$RUNNER_TEMP/index.json" "$RUNNER_TEMP/native" ${MODS//,/ }
-          python3 tools/ios_native_mods.py info "$RUNNER_TEMP/native" "$GITHUB_SHA" > "$RUNNER_TEMP/native-mods.json"
+          python3 tools/ios_native_mods.py info "$RUNNER_TEMP/native" "${{ inputs.source_sha || github.sha }}" > "$RUNNER_TEMP/native-mods.json"
           if [[ " ${MODS//,/ } " == *" viahorizon "* ]]; then
             python3 - "$RUNNER_TEMP/native-mods.json" <<'PY'
           import json, sys
@@ -282,7 +289,8 @@ jobs:
     # After the stage when there is one (a build without those mods has none).
     needs: stage
     if: ${{ inputs.edition != 'experimental-26.4' && !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && inputs.runner != 'compile-check' }}
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    # Player builds use the Intel pool; preserve normal iOS dispatch defaults.
+    runs-on: ${{ inputs.runner || (startsWith(inputs.artifact, 'mod-build-') && (vars.MOD_BUILD_RUNNER || 'macos-15-intel')) || 'macos-26' }}
     timeout-minutes: 240
     env:
       IOS_TARGET: aarch64-apple-ios
@@ -292,6 +300,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
       - name: Check the Apple toolchain
         run: bash tools/ci/ios-toolchain.sh
@@ -343,7 +352,7 @@ jobs:
           # The Microsoft sign-in app (shared/account.rs): a repository variable, else the built-in one.
           HORIZON_MSA_CLIENT_ID: ${{ vars.HORIZON_MSA_CLIENT_ID }}
         run: |
-          export HORIZON_IOS_BUILD_COMMIT="$GITHUB_SHA"
+          export HORIZON_IOS_BUILD_COMMIT="${{ inputs.source_sha || github.sha }}"
           # --message-format short: a failure's errors are surfaced as annotations (the job log
           # itself is on a host this repo's tooling cannot read back).
           set -o pipefail

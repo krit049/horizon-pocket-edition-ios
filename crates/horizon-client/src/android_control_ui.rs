@@ -192,11 +192,13 @@ impl Default for TouchUi {
 /// scale's card, the two sizes together, and under them the row that puts both back
 /// ([`RESET_SIZES_Y`]), then the hotbar magnifier's switch ([`HOTBAR_MAGNIFIER_Y`]). The tab's
 /// rows stand three steps lower for them.
-const HOTBAR_SIZE_Y: f32 = 72.0;
+const HUD_OPACITY_Y: f32 = 72.;
+const HUD_MENUS_Y: f32 = 126.;
+const HOTBAR_SIZE_Y: f32 = 180.;
 /// Horizon PE: where the Buttons tab's "Reset Sizes" row starts.
-const RESET_SIZES_Y: f32 = 126.0;
+const RESET_SIZES_Y: f32 = 234.0;
 /// Horizon PE: where the Buttons tab's "Hotbar Magnifier" row starts, under "Reset Sizes".
-const HOTBAR_MAGNIFIER_Y: f32 = 180.0;
+const HOTBAR_MAGNIFIER_Y: f32 = 288.0;
 
 /// Horizon PE: the slot width (millimetres) the "Hotbar Size" slider means with a finger at `x`,
 /// its card starting at `cx` and `cw` wide.
@@ -243,6 +245,8 @@ pub enum InGameMenuAction {
     HubQuick(usize),
     ToggleSprintMode,
     ToggleInventoryControls,
+    ToggleHudMenus,
+    CycleHudOpacity,
     ToggleVibrate,
     ToggleUiVibrate,
     ToggleAutoJump,
@@ -1938,7 +1942,7 @@ pub fn draw_goy_hud(
         let jy = ry + (rh - side) * 0.5;
         let base_fill = color::with_alpha(js.base_color, js.base_opacity * alpha);
         let base_stroke = color::with_alpha(js.base_stroke_color, js.base_opacity * alpha);
-        let br = (side * (js.base_roundness / 100.0)).clamp(0.0, side * 0.5);
+        let br = if p.basic { side * 0.06 } else { (side * (js.base_roundness / 100.0)).clamp(0.0, side * 0.5) };
         ui.rounded(jx, jy, side, side, br, base_fill);
         if js.base_stroke > 0.1 {
             ui.stroke_rounded(jx, jy, side, side, br, js.base_stroke, base_stroke);
@@ -1946,7 +1950,7 @@ pub fn draw_goy_hud(
         let kside = side * js.stick_size.clamp(0.20, 0.85);
         let kx = jx + (side - kside) * 0.5 + state.left[0] * (side * 0.26);
         let ky = jy + (side - kside) * 0.5 - state.left[1] * (side * 0.26);
-        let kr = kside * 0.5;
+        let kr = kside * if p.basic { 0.10 } else { 0.5 };
         let stick_fill = color::with_alpha(js.stick_color, js.stick_opacity * alpha);
         let stick_stroke = color::with_alpha(js.stick_stroke_color, js.stick_opacity * alpha);
         ui.rounded(kx, ky, kside, kside, kr, stick_fill);
@@ -3026,14 +3030,20 @@ impl TouchUi {
                 }
             }
             3 => {
+                if inside([cx, body_y + HUD_OPACITY_Y, cw, 46.]) {
+                    return Some(InGameMenuAction::CycleHudOpacity);
+                }
+                if inside([cx, body_y + HUD_MENUS_Y, cw, 46.]) {
+                    return Some(InGameMenuAction::ToggleHudMenus);
+                }
                 if inside([cx, body_y + HOTBAR_SIZE_Y, cw, 50.0]) {
                     let size = hotbar_size_at(p[0], cx, cw);
                     return Some(InGameMenuAction::SetHotbarSize(size));
                 }
-                if inside([cx, body_y + 396., cw, 46.]) {
+                if inside([cx, body_y + 504., cw, 46.]) {
                     return Some(InGameMenuAction::ToggleOffhandButton);
                 }
-                if inside([cx, body_y + 450., cw, 46.]) {
+                if inside([cx, body_y + 558., cw, 46.]) {
                     return Some(InGameMenuAction::ToggleShieldButton);
                 }
                 if inside([cx, body_y + RESET_SIZES_Y, cw, 46.]) {
@@ -3052,13 +3062,13 @@ impl TouchUi {
                     let t = ((p[0] - sl_x) / sl_w).clamp(0.0, 1.0);
                     return Some(InGameMenuAction::SetButtonScale(0.50 + t * 1.50));
                 }
-                if inside([cx, body_y + 18.0 + step * 4.0, cw, row_h]) {
+                if inside([cx, body_y + 18.0 + step * 6.0, cw, row_h]) {
                     return Some(InGameMenuAction::ToggleLeftHanded);
                 }
-                if inside([cx, body_y + 18.0 + step * 5.0, cw, row_h]) {
+                if inside([cx, body_y + 18.0 + step * 7.0, cw, row_h]) {
                     return Some(InGameMenuAction::ToggleSprintMode);
                 }
-                if inside([cx, body_y + 18.0 + step * 6.0, cw, row_h]) {
+                if inside([cx, body_y + 18.0 + step * 8.0, cw, row_h]) {
                     return Some(InGameMenuAction::ToggleInventoryControls);
                 }
             }
@@ -3370,7 +3380,7 @@ impl TouchUi {
             1 => 430.0 + QUICK_HEIGHT,
             2 => 470.0,
             // Horizon PE: with the hotbar size slider's card and the magnifier's row among the rows.
-            3 => 512.0,
+            3 => 620.0,
             _ => 340.0,
         };
         let max_scroll = (content_height - body_h).max(0.0);
@@ -4108,6 +4118,16 @@ impl TouchUi {
                 ui.border(gyro_thumb_x - 7.0, gyro_sl_y - 4.0, 14.0, 14.0, 7.0, text_c);
             }
             3 => {
+                let opacity = settings.layouts[0][0].opacity;
+                let uniform = settings.layouts.iter().flatten()
+                    .chain(settings.custom_buttons.iter().flat_map(|b| &b.layouts))
+                    .all(|p| (p.opacity - opacity).abs() < 0.001);
+                let label = if uniform { format!("HUD · Độ hiện nút: {:.0}%", opacity * 100.) }
+                    else { "HUD · Độ hiện nút: Tùy chỉnh".to_owned() };
+                draw_toggle_row(&mut ui, body_y + HUD_OPACITY_Y, &label,
+                    "Chạm để đặt tất cả: 20 / 40 / 60 / 80 / 100%", None, None);
+                draw_toggle_row(&mut ui, body_y + HUD_MENUS_Y, "Hiện tất cả nút trong UI",
+                    "Tắt để ẩn khi mở kho đồ và menu", Some(settings.all_menus_visible()), None);
                 // Horizon PE: the hotbar's size, drawn as the button scale's card is.
                 {
                     let y = body_y + HOTBAR_SIZE_Y;
@@ -4161,7 +4181,7 @@ impl TouchUi {
                 );
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 396.,
+                    body_y + 504.,
                     "Offhand Button",
                     "Show the swap-hands button",
                     Some(settings.offhand_button),
@@ -4169,7 +4189,7 @@ impl TouchUi {
                 );
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 450.,
+                    body_y + 558.,
                     "Separate Shield Button",
                     "Off uses crouching to raise the shield",
                     Some(settings.shield_button),
@@ -4239,7 +4259,7 @@ impl TouchUi {
                 ui.border(sc_thumb_x - 7.0, sc_sl_y - 4.0, 14.0, 14.0, 7.0, text_c);
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 18.0 + step * 4.0,
+                    body_y + 18.0 + step * 6.0,
                     "Left-Handed Layout",
                     "Mirror movement and action buttons horizontally",
                     Some(settings.left_handed),
@@ -4247,7 +4267,7 @@ impl TouchUi {
                 );
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 18.0 + step * 5.0,
+                    body_y + 18.0 + step * 7.0,
                     "Toggle Sprint",
                     "Latch sprint on tap instead of holding",
                     Some(settings.sprint_toggle || settings.toggle_sprint),
@@ -4255,7 +4275,7 @@ impl TouchUi {
                 );
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 18.0 + step * 6.0,
+                    body_y + 18.0 + step * 8.0,
                     "Inventory Walk Controls",
                     "Keep movement controls active while inventory is open",
                     Some(settings.inventory_controls),
@@ -4745,12 +4765,12 @@ fn clamp_editor_custom_selection(
 
 fn shape_name(shape: u8) -> &'static str {
     match shape {
-        1 => "Square",
-        2 => "Circle/Pill",
-        3 => "Cut Octagon",
-        4 => "Diamond",
-        5 => "Hexagon",
-        _ => "Rounded",
+        1 => "Vuông",
+        2 => "Tròn / viên thuốc",
+        3 => "Bát giác",
+        4 => "Hình thoi",
+        5 => "Lục giác",
+        _ => "Bo góc",
     }
 }
 
@@ -5119,7 +5139,7 @@ pub fn draw_hud_editor(
                 zy + 8.0,
                 accent,
                 &format!(
-                    "Joystick Active Zone: {}",
+                    "Joystick Vùng chạm: {}",
                     tc.settings.joystick_style.move_area.label()
                 ),
             );
@@ -5128,7 +5148,7 @@ pub fn draw_hud_editor(
 
     let _ = (gui_to_dp, muted_c, profile_name);
 
-    // 3. Draw Built-in Controls (MCPE Style or GoyControl Joystick)
+    // 3. Draw Có sẵn Controls (MCPE Style or GoyControl Joystick)
     let mut selected_rect_and_title: Option<([f32; 4], String)> = None;
     for c in Control::ALL {
         if !hud_editor_lists(tc, ed, c) {
@@ -5158,7 +5178,7 @@ pub fn draw_hud_editor(
                 js.base_opacity * if vis { 1.0 } else { 0.45 },
             );
             let base_stroke = color::with_alpha(js.base_stroke_color, js.base_opacity);
-            let br = (side * (js.base_roundness / 100.0)).clamp(0.0, side * 0.5);
+            let br = if p.basic { side * 0.06 } else { (side * (js.base_roundness / 100.0)).clamp(0.0, side * 0.5) };
             ui.rounded(jx, jy, side, side, br, base_fill);
             if js.base_stroke > 0.1 {
                 ui.stroke_rounded(jx, jy, side, side, br, js.base_stroke, base_stroke);
@@ -5166,7 +5186,7 @@ pub fn draw_hud_editor(
             let kside = side * js.stick_size.clamp(0.20, 0.85);
             let kx = jx + (side - kside) * 0.5;
             let ky = jy + (side - kside) * 0.5;
-            let kr = kside * 0.5;
+            let kr = kside * if p.basic { 0.10 } else { 0.5 };
             let stick_fill = color::with_alpha(js.stick_color, js.stick_opacity);
             let stick_stroke = color::with_alpha(js.stick_stroke_color, js.stick_opacity);
             ui.rounded(kx, ky, kside, kside, kr, stick_fill);
@@ -5296,7 +5316,7 @@ pub fn draw_hud_editor(
             ui.rounded(hx, hy, hw, hh, 3.0, accent);
             ui.border(hx, hy, hw, hh, 3.0, accent_fg);
         }
-        let tag = format!("{sel_name} (Drag corners/edges to resize)");
+        let tag = format!("{sel_name} (Kéo góc hoặc cạnh để đổi kích thước)");
         let tw = (ui.measure(Face::SemiBold, 9.5, &tag) + 12.0).min(w - 16.0);
         let tx = (rx + (rw - tw) * 0.5).clamp(8.0, (w - tw - 8.0).max(8.0));
         let ty = if ry > 24.0 {
@@ -5357,14 +5377,14 @@ pub fn draw_hud_editor(
         let items: [(Option<Icon>, &str, f32, bool, bool); 5] = [
             (Some(Icon::Undo), "", 42.0, !ed.undo_stack.is_empty(), false),
             (Some(Icon::Redo), "", 42.0, !ed.redo_stack.is_empty(), false),
-            (Some(Icon::Gear), "Props", 72.0, true, ed.props_open),
-            (Some(Icon::Plus), "Add", 64.0, true, false),
-            (Some(Icon::Check), "Save", 68.0, true, true),
+            (Some(Icon::Gear), "Chỉnh", 72.0, true, ed.props_open),
+            (Some(Icon::Plus), "Thêm", 64.0, true, false),
+            (Some(Icon::Check), "Lưu", 68.0, true, true),
         ];
         let mut ix = pod_x + 50.0;
         for (ic, lbl, iw, enabled, hi) in items {
             let r = [ix, pod_y + 5.0, iw, 38.0];
-            let bg = if lbl == "Save" {
+            let bg = if lbl == "Lưu" {
                 accent
             } else if hi {
                 accent_soft
@@ -5378,13 +5398,13 @@ pub fn draw_hud_editor(
                 r[2],
                 r[3],
                 19.0,
-                if hi || lbl == "Save" {
+                if hi || lbl == "Lưu" {
                     accent
                 } else {
                     border_c
                 },
             );
-            let fg = if lbl == "Save" {
+            let fg = if lbl == "Lưu" {
                 accent_fg
             } else if !enabled {
                 color::hex(0x5E5875, 200)
@@ -5463,7 +5483,7 @@ pub fn draw_hud_editor(
         let save_r = [dx + 18.0, by, bw, 36.0];
         let back_r = [dx + 26.0 + bw, by, bw, 36.0];
         ui.rounded(save_r[0], save_r[1], save_r[2], save_r[3], 10.0, accent);
-        ui.centered_fit(Face::SemiBold, 11.5, save_r, accent_fg, "Save");
+        ui.centered_fit(Face::SemiBold, 11.5, save_r, accent_fg, "Lưu");
         ui.rounded(back_r[0], back_r[1], back_r[2], back_r[3], 10.0, bg_hi);
         ui.border(back_r[0], back_r[1], back_r[2], back_r[3], 10.0, danger_c);
         ui.centered_fit(Face::SemiBold, 11.5, back_r, danger_c, "Back");
@@ -5513,8 +5533,8 @@ pub fn draw_hud_editor(
         let is_mcpe_mode = tc.settings.control_style == ControlStyle::Mcpe;
         let (header_txt, sub_txt) = if is_joystick {
             (
-                "Joystick & Analog Base Inspector".to_owned(),
-                "Customize stick knob, analog base ring, active zone & visibility",
+                "Cài đặt cần điều khiển".to_owned(),
+                "Chỉnh núm cần, vòng đế, vùng cảm ứng và cách hiển thị",
             )
         } else if let Some(idx) = ed.selected_custom {
             let lbl = tc
@@ -5522,27 +5542,27 @@ pub fn draw_hud_editor(
                 .custom_buttons
                 .get(idx)
                 .map(|b| b.label())
-                .unwrap_or_else(|| "Button".into());
+                .unwrap_or_else(|| "Nút".into());
             if is_mcpe_mode {
                 (
-                    format!("MCPE Custom Button — {lbl}"),
-                    "Exclusive Binding (Keyboard OR Mouse) • Icon, style & geometry",
+                    format!("Nút MCPE tùy chỉnh — {lbl}"),
+                    "Gán phím hoặc nút chuột, chỉnh biểu tượng và hình dạng",
                 )
             } else {
                 (
-                    format!("GoyControl Button — {lbl}"),
-                    "Customize visual style, icon badge, geometry, stroke & events",
+                    format!("Nút GoyControl — {lbl}"),
+                    "Chỉnh kiểu nút, biểu tượng, hình dạng, viền và thao tác",
                 )
             }
         } else if let Some(c) = ed.selected {
             (
-                format!("MCPE Component — {}", c.name()),
-                "Customize style, icon, opacity, shape, stroke & visibility",
+                format!("Nút MCPE — {}", c.name()),
+                "Chỉnh kiểu nút, biểu tượng, độ đục, hình dạng, viền và cách hiển thị",
             )
         } else {
             (
-                "Component Properties".to_owned(),
-                "Configure control appearance & behavior",
+                "Thuộc tính nút".to_owned(),
+                "Chỉnh giao diện và cách hoạt động của nút",
             )
         };
         let cur_pl = if let Some(idx) = ed.selected_custom {
@@ -5553,13 +5573,13 @@ pub fn draw_hud_editor(
             crate::android_controls::Placement::new(0.5, 0.5, 0.12)
         };
         let telem = format!(
-            "X:{:.0}% Y:{:.0}%  •  Sz:{:.0}%",
+            "X:{:.0}% Y:{:.0}%  •  Cỡ:{:.0}%",
             cur_pl.center[0] * 100.0,
             cur_pl.center[1] * 100.0,
             cur_pl.size * 100.0,
         );
 
-        // Top Header Bar: [X] Close Button + Circular Double-Ring Preview Badge + Title/Sub + Telemetry Pill + [⛶] Center Snap + Cyan [✓ Done]
+        // Top Header Bar: [X] Close Button + Circular Double-Ring Preview Badge + Title/Sub + Telemetry Pill + [⛶] Center Snap + Cyan [Xong]
         let x_btn = [dx + 12.0, dy + 9.0, 26.0, 26.0];
         ui.rounded(x_btn[0], x_btn[1], x_btn[2], x_btn[3], 8.0, st_card);
         ui.border(x_btn[0], x_btn[1], x_btn[2], x_btn[3], 8.0, st_border);
@@ -5613,7 +5633,7 @@ pub fn draw_hud_editor(
             sub_txt,
         );
 
-        // Telemetry Pill + Center-Snap [⛶] Button + Cyan [✓ Done] Button
+        // Telemetry Pill + Center-Snap [⛶] Button + Cyan [Xong] Button
         let pill_w = 132.0;
         let pill_r = [dx + dw - 244.0, dy + 9.0, pill_w, 26.0];
         ui.rounded(pill_r[0], pill_r[1], pill_r[2], pill_r[3], 13.0, st_inner);
@@ -5635,7 +5655,7 @@ pub fn draw_hud_editor(
         ui.rounded(
             close_r[0], close_r[1], close_r[2], close_r[3], 13.0, st_cyan,
         );
-        ui.centered_fit(Face::SemiBold, 10.2, close_r, st_cyan_fg, "✓ Done");
+        ui.centered_fit(Face::SemiBold, 10.2, close_r, st_cyan_fg, "Xong");
 
         // Full-Width M3 Workspace Area (single clean top segmented tab bar, no duplicate left rail)
         let wx = dx + 14.0;
@@ -5647,12 +5667,12 @@ pub fn draw_hud_editor(
         ui.rounded(wx, tab_y - 2.0, ww, 28.0, 14.0, st_inner);
         ui.border(wx, tab_y - 2.0, ww, 28.0, 14.0, st_border);
         let tab_labels = if is_joystick {
-            ["1. Stick & Style", "2. Analog Base", "3. Zone & Visibility"]
+            ["1. Núm cần", "2. Đế cần", "3. Vùng chạm và hiển thị"]
         } else {
             [
-                "1. Style & Colors",
-                "2. Shape & Stroke",
-                "3. Events & Behavior",
+                "1. Kiểu và màu sắc",
+                "2. Hình dạng và viền",
+                "3. Thao tác và hiển thị",
             ]
         };
         for (ti, t_lbl) in tab_labels.into_iter().enumerate() {
@@ -5693,7 +5713,7 @@ pub fn draw_hud_editor(
                         wx + 12.0,
                         body_y + 3.0,
                         st_text,
-                        "STICK KNOB DIMENSIONS & STROKE",
+                        "KÍCH THƯỚC VÀ VIỀN NÚM CẦN",
                     );
                     let st_pill_w = 216.0f32.min(ww * 0.46);
                     let st_pill_r = [wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0];
@@ -5713,12 +5733,14 @@ pub fn draw_hud_editor(
                         12.0,
                         st_cyan,
                     );
-                    let st_lbl = if tc.settings.control_style == ControlStyle::GoyControl
+                    let st_lbl = if p_move.basic {
+                        "Kiểu: Cơ bản"
+                    } else if tc.settings.control_style == ControlStyle::GoyControl
                         || p_move.use_goy_style
                     {
-                        "● Style: Custom GoyControl Stick ⌄"
+                        "Kiểu: Tùy chỉnh GoyControl"
                     } else {
-                        "● Style: Default MCPE Stick ⌄"
+                        "Kiểu: Mặc định MCPE"
                     };
                     ui.centered_fit(Face::SemiBold, 8.8, st_pill_r, st_cyan, st_lbl);
 
@@ -5727,15 +5749,15 @@ pub fn draw_hud_editor(
                     let card_h = 74.0;
                     for (i, (txt, frac)) in [
                         (
-                            format!("Stick Size|{:.0}%", js.stick_size * 100.0),
+                            format!("Cỡ núm cần|{:.0}%", js.stick_size * 100.0),
                             (js.stick_size - 0.20) / 0.65,
                         ),
                         (
-                            format!("Stick Alpha|{:.0}%", js.stick_opacity * 100.0),
+                            format!("Độ đục núm cần|{:.0}%", js.stick_opacity * 100.0),
                             js.stick_opacity,
                         ),
                         (
-                            format!("Stick Stroke|{:.1}dp", js.stick_stroke),
+                            format!("Độ dày viền núm|{:.1}dp", js.stick_stroke),
                             js.stick_stroke / 8.0,
                         ),
                     ]
@@ -5796,7 +5818,7 @@ pub fn draw_hud_editor(
                         js.stick_stroke_color,
                     );
 
-                    // Bottom Swatch Card ("STICK COLOR" + Circular Swatches + Right Cycle Stroke Button)
+                    // Bottom Swatch Card ("MÀU NÚM CẦN" + Circular Swatches + Right Cycle Stroke Button)
                     let sw_y = cards_y + card_h + 8.0;
                     let sw_card_h = (box_y + box_h - sw_y - 10.0).clamp(48.0, 62.0);
                     ui.rounded(wx + 12.0, sw_y, ww - 24.0, sw_card_h, 12.0, st_card);
@@ -5807,7 +5829,7 @@ pub fn draw_hud_editor(
                         wx + 22.0,
                         sw_y + 6.0,
                         st_muted,
-                        "STICK COLOR",
+                        "MÀU NÚM CẦN",
                     );
                     let sw_d = 20.0;
                     let sw_row_y = sw_y + sw_card_h - sw_d - 7.0;
@@ -5847,7 +5869,7 @@ pub fn draw_hud_editor(
                         8.8,
                         act_r,
                         st_text,
-                        "● Cycle Stick Stroke Col",
+                        "● Cycle Độ dày viền núm Col",
                     );
                 }
                 1 => {
@@ -5858,7 +5880,7 @@ pub fn draw_hud_editor(
                         wx + 12.0,
                         body_y + 3.0,
                         st_text,
-                        "ANALOG BASE RING GEOMETRY & INPUT MODE",
+                        "ĐẾ CẦN VÀ CHẾ ĐỘ ĐIỀU KHIỂN",
                     );
                     let mode_pill_w = 186.0f32.min(ww * 0.42);
                     let mode_pill_r = [
@@ -5884,9 +5906,9 @@ pub fn draw_hud_editor(
                         st_cyan,
                     );
                     let mode_txt = if tc.settings.mode == crate::android_controls::Mode::Dpad {
-                        "● Mode: D-Pad ⌄"
+                        "Chế độ: Phím hướng"
                     } else {
-                        "● Mode: Analog Stick ⌄"
+                        "Chế độ: Cần điều khiển"
                     };
                     ui.centered_fit(Face::SemiBold, 8.8, mode_pill_r, st_cyan, mode_txt);
 
@@ -5894,15 +5916,15 @@ pub fn draw_hud_editor(
                     let card_h = 74.0;
                     for (i, (txt, frac)) in [
                         (
-                            format!("Base Alpha|{:.0}%", js.base_opacity * 100.0),
+                            format!("Độ đục của đế|{:.0}%", js.base_opacity * 100.0),
                             js.base_opacity,
                         ),
                         (
-                            format!("Base Stroke|{:.1}dp", js.base_stroke),
+                            format!("Độ dày viền đế|{:.1}dp", js.base_stroke),
                             js.base_stroke / 8.0,
                         ),
                         (
-                            format!("Base Round|{:.0}", js.base_roundness),
+                            format!("Độ bo góc đế|{:.0}", js.base_roundness),
                             js.base_roundness / 50.0,
                         ),
                     ]
@@ -5959,7 +5981,7 @@ pub fn draw_hud_editor(
                         wx + 22.0,
                         sw_y + 6.0,
                         st_muted,
-                        "BASE COLOR",
+                        "MÀU ĐẾ CẦN",
                     );
                     let sw_d = 20.0;
                     let sw_row_y = sw_y + sw_card_h - sw_d - 7.0;
@@ -5999,7 +6021,7 @@ pub fn draw_hud_editor(
                         8.8,
                         act_r,
                         st_text,
-                        "● Cycle Base Stroke Col",
+                        "● Cycle Độ dày viền đế Col",
                     );
                 }
                 _ => {
@@ -6010,11 +6032,11 @@ pub fn draw_hud_editor(
                         wx + 12.0,
                         body_y + 3.0,
                         st_text,
-                        "ACTIVE TOUCH ZONE & VISIBILITY RULES",
+                        "VÙNG CẢM ỨNG VÀ CÁCH HIỂN THỊ",
                     );
                     let area_y = body_y + 26.0;
                     let hw = (ww - 24.0 - 8.0) * 0.5;
-                    let area_txt = format!("Active Zone: {}", js.move_area.label());
+                    let area_txt = format!("Vùng chạm: {}", js.move_area.label());
                     ui.rounded(wx + 12.0, area_y, hw, 38.0, 11.0, st_card);
                     ui.border(wx + 12.0, area_y, hw, 38.0, 11.0, st_cyan);
                     ui.centered_fit(
@@ -6024,7 +6046,7 @@ pub fn draw_hud_editor(
                         st_text,
                         &area_txt,
                     );
-                    let sz_txt = format!("Joystick Footprint|{:.0}%", p_move.size * 100.0);
+                    let sz_txt = format!("Kích thước cần|{:.0}%", p_move.size * 100.0);
                     let sz_x = wx + 12.0 + hw + 8.0;
                     draw_m3_stepper_cell(
                         &mut ui,
@@ -6069,7 +6091,7 @@ pub fn draw_hud_editor(
                         y6 + 8.0,
                         18.0,
                         p_move.visible_in_game,
-                        "Visible in Game",
+                        "Trong game",
                     );
 
                     let vm_x = wx + 12.0 + third + 4.0;
@@ -6102,7 +6124,7 @@ pub fn draw_hud_editor(
                         y6 + 8.0,
                         18.0,
                         p_move.visible_in_menu,
-                        "Visible in Menu",
+                        "Kho đồ và menu",
                     );
 
                     let pv_x = wx + 12.0 + (third + 4.0) * 2.0;
@@ -6113,7 +6135,7 @@ pub fn draw_hud_editor(
                         9.5,
                         [pv_x + 4.0, y6, third - 8.0, 34.0],
                         st_cyan,
-                        "Preset Vis for All",
+                        "Hiện/ẩn mọi nút",
                     );
                 }
             }
@@ -6142,13 +6164,13 @@ pub fn draw_hud_editor(
 
             match ed.props_tab {
                 0 => {
-                    // Button Tab 0: Studio Style Header + 3 Cards (Transparency, Hint Text, Icon Badge) + Right Live Preview + Bottom Color Swatch Bar
+                    // Button Tab 0: Studio Style Header + 3 Cards (Transparency, Hint Text, Biểu tượng) + Right Live Preview + Bottom Color Swatch Bar
                     let is_goy = tc.settings.control_style == ControlStyle::GoyControl || p.use_goy_style;
                     let st_pill_w = (ww - 40.) / 3.;
                     if ed.selected_custom.is_some() {
-                        let role = match p.drawer { 1 => "Drawer: Handle", 2 => "Drawer: Inside", _ => "Drawer: Off" };
+                        let role = match p.drawer { 1 => "Ngăn kéo: Nút mở", 2 => "Ngăn kéo: Nút con", _ => "Ngăn kéo: Tắt" };
                         let effect = match tc.settings.key_drawer_motion {
-                            0 => "Open: Slide", 1 => "Open: Fade", 2 => "Open: Pop", _ => "Open: Off",
+                            0 => "Mở: Trượt", 1 => "Mở: Hiện dần", 2 => "Mở: Bật ra", _ => "Mở: Không hiệu ứng",
                         };
                         for (i, label) in [role,effect].into_iter().enumerate() {
                             let x = wx + 12. + i as f32 * (st_pill_w + 8.);
@@ -6157,7 +6179,7 @@ pub fn draw_hud_editor(
                             ui.centered_fit(Face::SemiBold, 9.5, [x,body_y-2.,st_pill_w,24.], st_cyan,label);
                         }
                     } else {
-                        ui.text(Face::SemiBold,9.6,wx+12.,body_y+3.,st_text,"BUTTON STYLE & OPACITY");
+                        ui.text(Face::SemiBold,9.6,wx+12.,body_y+3.,st_text,"KIỂU NÚT VÀ ĐỘ ĐỤC");
                     }
                     let st_pill_r = [wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0];
                     ui.rounded(
@@ -6176,10 +6198,10 @@ pub fn draw_hud_editor(
                         12.0,
                         st_cyan,
                     );
-                    let st_lbl = if p.basic { "Style: Basic" } else if is_goy {
-                        "● Style: Static (GoyControl) ⌄"
+                    let st_lbl = if p.basic { "Kiểu: Cơ bản" } else if is_goy {
+                        "Kiểu: Tĩnh (GoyControl)"
                     } else {
-                        "● Style: Default (MCPE) ⌄"
+                        "Kiểu: Mặc định (MCPE)"
                     };
                     ui.centered_fit(Face::SemiBold, 8.8, st_pill_r, st_cyan, st_lbl);
 
@@ -6189,7 +6211,7 @@ pub fn draw_hud_editor(
                     draw_m3_stepper_cell(
                         &mut ui,
                         [wx + 12.0, cards_y, cw3, card_h],
-                        &format!("Opacity|{:.0}%", p.opacity * 100.0),
+                        &format!("Độ đục|{:.0}%", p.opacity * 100.0),
                         p.opacity,
                         st_cyan,
                         st_cyan_soft,
@@ -6200,7 +6222,7 @@ pub fn draw_hud_editor(
                     draw_m3_selector_cell(
                         &mut ui,
                         [wx + 12.0 + (cw3 + 8.0), cards_y, cw3, card_h],
-                        "Icon Badge",
+                        "Biểu tượng",
                         icon_lbl,
                         st_cyan,
                         st_cyan_soft,
@@ -6211,7 +6233,7 @@ pub fn draw_hud_editor(
                     draw_m3_selector_cell(
                         &mut ui,
                         [wx + 12.0 + (cw3 + 8.0) * 2.0, cards_y, cw3, card_h],
-                        "Hint Label",
+                        "Nhãn gợi ý",
                         &cur_hint,
                         st_cyan,
                         st_cyan_soft,
@@ -6259,7 +6281,7 @@ pub fn draw_hud_editor(
                         st_text,
                     );
 
-                    // Bottom Swatch Card ("BUTTON COLOR" + Circular Swatches + onClick/onToggle Cycle Pills)
+                    // Bottom Swatch Card ("MÀU NÚT" + Circular Swatches + onClick/onToggle Cycle Pills)
                     let sw_y = cards_y + card_h + 8.0;
                     let sw_card_h = (box_y + box_h - sw_y - 10.0).clamp(48.0, 62.0);
                     ui.rounded(wx + 12.0, sw_y, ww - 24.0, sw_card_h, 12.0, st_card);
@@ -6270,7 +6292,7 @@ pub fn draw_hud_editor(
                         wx + 22.0,
                         sw_y + 6.0,
                         st_muted,
-                        "BUTTON COLOR",
+                        "MÀU NÚT",
                     );
                     let sw_d = 20.0;
                     let sw_row_y = sw_y + sw_card_h - sw_d - 7.0;
@@ -6310,7 +6332,7 @@ pub fn draw_hud_editor(
                         1.3,
                         p.on_click_stroke_color,
                     );
-                    ui.centered_fit(Face::SemiBold, 8.2, clk_r, st_text, "onClick Col (Cycle)");
+                    ui.centered_fit(Face::SemiBold, 8.2, clk_r, st_text, "Màu khi nhấn");
                     ui.rounded(
                         tog_r[0],
                         tog_r[1],
@@ -6328,7 +6350,7 @@ pub fn draw_hud_editor(
                         1.3,
                         p.on_toggle_stroke_color,
                     );
-                    ui.centered_fit(Face::SemiBold, 8.2, tog_r, st_text, "onToggle Col (Cycle)");
+                    ui.centered_fit(Face::SemiBold, 8.2, tog_r, st_text, "Màu khi bật");
                 }
                 1 => {
                     // Button Tab 1: Shape, Stroke, Roundness & Aspect Ratios + Live Preview + Stroke Color Swatches
@@ -6338,7 +6360,7 @@ pub fn draw_hud_editor(
                         wx + 12.0,
                         body_y + 3.0,
                         st_text,
-                        "SHAPE GEOMETRY, STROKE & ASPECT RATIO",
+                        "HÌNH DẠNG, ĐƯỜNG VIỀN VÀ TỶ LỆ",
                     );
                     let sh_pill_w = 192.0f32.min(ww * 0.44);
                     let sh_pill_r = [wx + ww - sh_pill_w - 12.0, body_y - 2.0, sh_pill_w, 24.0];
@@ -6363,19 +6385,19 @@ pub fn draw_hud_editor(
                         8.8,
                         sh_pill_r,
                         st_cyan,
-                        &format!("● Shape: {} ⌄", shape_name(p.shape)),
+                        &format!("Hình dạng: {}", shape_name(p.shape)),
                     );
 
                     let cards_y = body_y + 28.0;
                     let card_h = 35.0;
                     for (i, (txt, frac)) in [
                         (
-                            format!("Stroke|{:.1}dp", p.stroke_size),
+                            format!("Độ dày viền|{:.1}dp", p.stroke_size),
                             p.stroke_size / 8.0,
                         ),
-                        (format!("Roundness|{:.0}", p.roundness), p.roundness / 50.0),
+                        (format!("Độ bo góc|{:.0}", p.roundness), p.roundness / 50.0),
                         (
-                            format!("Shadow|{:.1}dp", p.shadow_size),
+                            format!("Bóng đổ|{:.1}dp", p.shadow_size),
                             p.shadow_size / 12.0,
                         ),
                     ]
@@ -6398,15 +6420,15 @@ pub fn draw_hud_editor(
                     let row2_y = cards_y + 39.0;
                     for (i, (txt, frac)) in [
                         (
-                            format!("Scale|{:.0}%", p.size * 100.0),
+                            format!("Kích thước|{:.0}%", p.size * 100.0),
                             (p.size - 0.05) / 0.39,
                         ),
                         (
-                            format!("Width|{:.0}%", p.width_ratio * 100.0),
+                            format!("Chiều rộng|{:.0}%", p.width_ratio * 100.0),
                             (p.width_ratio - 0.50) / 1.50,
                         ),
                         (
-                            format!("Height|{:.0}%", p.height_ratio * 100.0),
+                            format!("Chiều cao|{:.0}%", p.height_ratio * 100.0),
                             (p.height_ratio - 0.50) / 1.50,
                         ),
                     ]
@@ -6477,7 +6499,7 @@ pub fn draw_hud_editor(
                         wx + 22.0,
                         sw_y + 6.0,
                         st_muted,
-                        "STROKE COLOR",
+                        "MÀU VIỀN",
                     );
                     let sw_d = 20.0;
                     let sw_row_y = sw_y + sw_card_h - sw_d - 7.0;
@@ -6504,7 +6526,7 @@ pub fn draw_hud_editor(
                     ];
                     ui.rounded(act_r[0], act_r[1], act_r[2], act_r[3], 10.0, st_inner);
                     ui.stroke_rounded(act_r[0], act_r[1], act_r[2], act_r[3], 10.0, 1.5, st_cyan);
-                    ui.centered_fit(Face::SemiBold, 8.8, act_r, st_text, "Reset Shape & Scale");
+                    ui.centered_fit(Face::SemiBold, 8.8, act_r, st_text, "Khôi phục hình dạng và cỡ");
                 }
                 _ => {
                     // Button Tab 2: Events, Behavior Toggles & Visibility Checkboxes
@@ -6518,24 +6540,24 @@ pub fn draw_hud_editor(
                         let is_ms = CustomButton::is_mouse_binding(cur_tok);
                         let kb_lbl = if is_kb {
                             format!(
-                                "Active: {}",
+                                "Đã gán: {}",
                                 crate::android_controls::custom::friendly_token_name(cur_tok)
                             )
                         } else {
-                            "Inactive (Cleared)".to_owned()
+                            "Chưa gán".to_owned()
                         };
                         let ms_lbl = if is_ms {
                             format!(
-                                "Active: {}",
+                                "Đã gán: {}",
                                 crate::android_controls::custom::friendly_token_name(cur_tok)
                             )
                         } else {
-                            "Inactive (Cleared)".to_owned()
+                            "Chưa gán".to_owned()
                         };
                         let half_w = (ww - 24.0 - 8.0) * 0.5;
                         for (ci, (title, status, active)) in [
-                            ("KEYBOARD BINDING (EXCLUSIVE)", kb_lbl.as_str(), is_kb),
-                            ("MOUSE / ACTION BINDING (EXCLUSIVE)", ms_lbl.as_str(), is_ms),
+                            ("GÁN PHÍM BÀN PHÍM", kb_lbl.as_str(), is_kb),
+                            ("GÁN NÚT CHUỘT HOẶC THAO TÁC", ms_lbl.as_str(), is_ms),
                         ]
                         .into_iter()
                         .enumerate()
@@ -6585,17 +6607,17 @@ pub fn draw_hud_editor(
                                             b.event_slot(slot),
                                         )
                                     })
-                                    .unwrap_or_else(|| "Unassigned".into())
+                                    .unwrap_or_else(|| "Chưa gán".into())
                             } else if let Some(c) = ed.selected {
                                 if slot == 0 {
                                     c.name().to_owned()
                                 } else {
-                                    "Built-in".to_owned()
+                                    "Có sẵn".to_owned()
                                 }
                             } else {
-                                "Unassigned".into()
+                                "Chưa gán".into()
                             };
-                            let has_binding = tok_name != "Unassigned" && tok_name != "None";
+                            let has_binding = tok_name != "Chưa gán" && tok_name != "None";
                             ui.rounded(
                                 ex,
                                 body_y,
@@ -6617,7 +6639,7 @@ pub fn draw_hud_editor(
                                 8.8,
                                 [ex + 4.0, body_y + 4.0, ew - 8.0, 16.0],
                                 if has_binding { st_cyan } else { st_muted },
-                                &format!("EVENT SLOT #{}", slot + 1),
+                                &format!("THAO TÁC SỐ {}", slot + 1),
                             );
                             ui.centered_fit(
                                 Face::SemiBold,
@@ -6639,38 +6661,38 @@ pub fn draw_hud_editor(
                     for (i, (lbl, on, danger)) in [
                         (
                             if p.passthrough {
-                                "Pass-Thru: ON"
+                                "Chạm xuyên: Bật"
                             } else {
-                                "Pass-Thru: OFF"
+                                "Chạm xuyên: Tắt"
                             },
                             p.passthrough,
                             false,
                         ),
                         (
                             if p.toggleable {
-                                "Mode: Toggle"
+                                "Nhấn để bật/tắt"
                             } else {
-                                "Mode: Hold"
+                                "Nhấn giữ"
                             },
                             p.toggleable,
                             false,
                         ),
                         (
                             if p.swipeable {
-                                "Swipe: ON"
+                                "Vuốt: Bật"
                             } else {
-                                "Swipe: OFF"
+                                "Vuốt: Tắt"
                             },
                             p.swipeable,
                             false,
                         ),
                         (
                             if ed.selected_custom.is_some() {
-                                "Delete Button"
+                                "Xóa nút"
                             } else if is_vis {
-                                "Visible: YES"
+                                "Hiện nút"
                             } else {
-                                "Visible: NO"
+                                "Ẩn nút"
                             },
                             is_vis,
                             ed.selected_custom.is_some(),
@@ -6754,7 +6776,7 @@ pub fn draw_hud_editor(
                         vy + 5.0,
                         18.0,
                         p.visible_in_game,
-                        "Visible in Game",
+                        "Trong game",
                     );
 
                     let vm_x = wx + 12.0 + third + 4.0;
@@ -6787,7 +6809,7 @@ pub fn draw_hud_editor(
                         vy + 5.0,
                         18.0,
                         p.visible_in_menu,
-                        "Visible in Menu",
+                        "Kho đồ và menu",
                     );
 
                     let pv_x = wx + 12.0 + (third + 4.0) * 2.0;
@@ -6798,7 +6820,7 @@ pub fn draw_hud_editor(
                         9.2,
                         [pv_x + 4.0, vy, third - 8.0, 28.0],
                         st_cyan,
-                        "Preset Vis for All",
+                        "Hiện/ẩn mọi nút",
                     );
                 }
             }
@@ -7827,8 +7849,12 @@ pub fn touch_hud_editor(
                         let st_pill_w = 216.0f32.min(ww * 0.46);
                         if inside([wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0]) {
                             push_undo_snapshot(&mut ed, &tc.settings);
-                            tc.settings.layouts[mode_idx][slot].use_goy_style =
-                                !tc.settings.layouts[mode_idx][slot].use_goy_style;
+                            let movement = &mut tc.settings.layouts[mode_idx][slot];
+                            if tc.settings.control_style == ControlStyle::GoyControl {
+                                movement.basic = !movement.basic;
+                            } else {
+                                movement.use_goy_style = !movement.use_goy_style;
+                            }
                             let _ = tc.settings.save();
                             tc.clicked = true;
                             return false;
@@ -8017,6 +8043,7 @@ pub fn touch_hud_editor(
                         }
                         if inside([wx + 12.0 + third + 4.0, y6, third, 34.0]) {
                             push_undo_snapshot(&mut ed, &tc.settings);
+                            tc.settings.layouts[mode_idx][slot].menu_override = true;
                             tc.settings.layouts[mode_idx][slot].visible_in_menu ^= true;
                             let _ = tc.settings.save();
                             tc.clicked = true;
@@ -8024,10 +8051,10 @@ pub fn touch_hud_editor(
                         }
                         if inside([wx + 12.0 + (third + 4.0) * 2.0, y6, third, 34.0]) {
                             push_undo_snapshot(&mut ed, &tc.settings);
-                            tc.settings.apply_visibility_preset_all();
+                            tc.settings.toggle_all_menus();
                             let _ = tc.settings.save();
                             ed.status_msg =
-                                Some("Applied preset visibility to all controls.".into());
+                                Some("Đã đổi hiển thị toàn bộ nút trong kho đồ và menu.".into());
                             tc.clicked = true;
                             return false;
                         }
@@ -8383,16 +8410,16 @@ pub fn touch_hud_editor(
                     }
                     if inside([wx + 12.0 + third + 4.0, vy, third, 28.0]) {
                         push_undo_snapshot(&mut ed, &tc.settings);
-                        mutate_placement(tc, &ed, &|pl| pl.visible_in_menu = !pl.visible_in_menu);
+                        mutate_placement(tc, &ed, &|pl| { pl.menu_override = true; pl.visible_in_menu = !pl.visible_in_menu; });
                         let _ = tc.settings.save();
                         tc.clicked = true;
                         return false;
                     }
                     if inside([wx + 12.0 + (third + 4.0) * 2.0, vy, third, 28.0]) {
                         push_undo_snapshot(&mut ed, &tc.settings);
-                        tc.settings.apply_visibility_preset_all();
+                        tc.settings.toggle_all_menus();
                         let _ = tc.settings.save();
-                        ed.status_msg = Some("Applied preset visibility to all controls.".into());
+                        ed.status_msg = Some("Đã đổi hiển thị toàn bộ nút trong kho đồ và menu.".into());
                         tc.clicked = true;
                         return false;
                     }
@@ -8559,7 +8586,7 @@ pub fn touch_hud_editor(
                         }
                         3 => {
                             // + Add Button (supported in BOTH MCPE and GoyControl modes!)
-                            if tc.settings.custom_buttons.len() < 64 {
+                            if tc.settings.custom_buttons.len() < 192 {
                                 push_undo_snapshot(&mut ed, &tc.settings);
                                 let idx = tc.settings.custom_buttons.len();
                                 let is_goy = tc.settings.control_style == ControlStyle::GoyControl;
@@ -8869,13 +8896,15 @@ mod tests {
             "on unless the player turns it off"
         );
         let rows = [
+            (HUD_OPACITY_Y, InGameMenuAction::CycleHudOpacity),
+            (HUD_MENUS_Y, InGameMenuAction::ToggleHudMenus),
             (RESET_SIZES_Y, InGameMenuAction::ResetSizes),
             (HOTBAR_MAGNIFIER_Y, InGameMenuAction::ToggleHotbarMagnifier),
-            (18. + 54. * 4., InGameMenuAction::ToggleLeftHanded),
-            (18. + 54. * 5., InGameMenuAction::ToggleSprintMode),
-            (18. + 54. * 6., InGameMenuAction::ToggleInventoryControls),
-            (396., InGameMenuAction::ToggleOffhandButton),
-            (450., InGameMenuAction::ToggleShieldButton),
+            (18. + 54. * 6., InGameMenuAction::ToggleLeftHanded),
+            (18. + 54. * 7., InGameMenuAction::ToggleSprintMode),
+            (18. + 54. * 8., InGameMenuAction::ToggleInventoryControls),
+            (504., InGameMenuAction::ToggleOffhandButton),
+            (558., InGameMenuAction::ToggleShieldButton),
         ];
         for (id, (row_y, action)) in rows.into_iter().enumerate() {
             let mut ui = TouchUi {

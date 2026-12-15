@@ -396,7 +396,7 @@ impl App {
             // ran yet (that is start_game's), so unlike a restart this needs no new process.
             log::info!("Horizon: Play pressed: starting the game in this process");
             horizon_client::ha_launcher::clear_window();
-            let choice = horizon_client::ha_launcher::start(&self.private, &self.folder);
+            let choice = horizon_client::ha_launcher::start_from_play(&self.private, &self.folder);
             let instance = match choice {
                 horizon_client::ha_launcher::Start::Game(instance) => instance,
                 // Play wrote the launch request just now and nothing cleared it, so the choice
@@ -425,8 +425,8 @@ impl App {
             if let Err(error) = std::env::set_current_dir(&self.home) {
                 log::warn!("Horizon: cannot enter {}: {error}", self.home.display());
             }
-            unsafe {
-                std::env::set_var("HORIZON_HOME", &self.home);
+            if self.home != self.folder {
+                unsafe { std::env::set_var("HORIZON_HOME", &self.home); }
             }
             self.phase = Phase::Game;
             self.start_game(event_loop);
@@ -473,6 +473,7 @@ impl App {
     /// The game could not start in this process: the notice that asks to open the app again,
     /// into the game the launch request still names.
     fn play_reopen(&mut self) {
+        horizon_client::ha_launcher::restart_into_game();
         let name = horizon_client::APP_NAME;
         log::info!("Horizon: asking to reopen the app into the game");
         log::logger().flush();

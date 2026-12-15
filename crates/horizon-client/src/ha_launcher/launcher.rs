@@ -437,6 +437,13 @@ impl Launcher {
         {
             return Ok(());
         }
+        // Changing HORIZON_HOME for a secondary profile must not race a
+        // network worker reading the process environment.
+        #[cfg(target_os = "ios")]
+        if self.catalog.changing_home_during_download(&self.home) {
+            self.catalog.status = "Chờ tải xong trước khi chuyển hồ sơ Minecraft.".into();
+            return Ok(());
+        }
         if !crate::ha_launcher::client::official_install::ready(&self.home)
             && matches!(
                 self.catalog.config.onboarding,

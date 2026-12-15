@@ -187,10 +187,10 @@ impl JoystickMoveArea {
     ];
     pub fn label(self) -> &'static str {
         match self {
-            Self::MidBottomLeft => "Mid-Bottom Left (Anywhere)",
-            Self::RightSideAnywhere => "Right Side (Ignores Buttons)",
-            Self::AbsoluteFixed => "Joystick in Absolute Place",
-            Self::FollowFinger => "Follow Finger (Floating)",
+            Self::MidBottomLeft => "Nửa dưới bên trái",
+            Self::RightSideAnywhere => "Bên phải, bỏ qua các nút",
+            Self::AbsoluteFixed => "Cố định tại vị trí đã đặt",
+            Self::FollowFinger => "Di chuyển theo ngón tay",
         }
     }
     pub fn next(self) -> Self {
@@ -314,6 +314,8 @@ pub struct Placement {
     #[serde(default)]
     pub drawer: u8,
     #[serde(default)]
+    pub drawer_group: u8,
+    #[serde(default)]
     pub basic: bool,
     pub center: [f32; 2],
     pub size: f32,
@@ -372,6 +374,8 @@ pub struct Placement {
     /// Whether this control/button is visible & interactive while a menu/inventory/title screen is open.
     #[serde(default)]
     pub visible_in_menu: bool,
+    #[serde(default)]
+    pub menu_override: bool,
 }
 impl Placement {
     pub fn set_basic(&mut self, enabled: bool) {
@@ -393,6 +397,7 @@ impl Placement {
     pub fn new(x: f32, y: f32, size: f32) -> Self {
         Self {
             drawer: 0,
+            drawer_group: 0,
             basic: false,
             center: [x, y],
             size,
@@ -419,6 +424,7 @@ impl Placement {
             on_toggle_stroke_color: 0xFFEADDFF,
             visible_in_game: true,
             visible_in_menu: false,
+            menu_override: false,
         }
     }
     pub fn rect(self, aspect: f32) -> [f32; 4] {
@@ -840,6 +846,7 @@ impl Default for Settings {
         layouts[2][Control::Jump as usize] = Placement::new(0.90, 0.78, 0.14);
         for row in &mut layouts {
             for c in Control::ALL {
+                row[c as usize].menu_override = false;
                 row[c as usize].visible_in_game = true;
                 row[c as usize].visible_in_menu = false;
             }
@@ -1076,7 +1083,7 @@ impl Settings {
                 }
             }
             for row in &mut self.layouts {
-                if row.iter().all(|p| p.visible_in_menu) {
+                if row.iter().all(|p| p.visible_in_menu && !p.menu_override) {
                     for p in row.iter_mut() {
                         p.visible_in_menu = false;
                     }
@@ -1163,7 +1170,7 @@ impl Settings {
         } else {
             32.0
         };
-        self.custom_buttons.truncate(64);
+        self.custom_buttons.truncate(192);
         for button in &mut self.custom_buttons {
             if button.key.is_empty() {
                 button.key = "key.keyboard.unknown".into();
@@ -1278,7 +1285,8 @@ impl Settings {
 
     fn decode_control_map(bytes: &[u8]) -> Option<Self> {
         let root: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-        if root.get("mControlDataList").is_some() || root.get("layers").is_some() {
+        if root.get("mControlDataList").is_some() || root.get("layers").is_some()
+            || root.get("mDrawerDataList").is_some() || root.get("mJoystickDataList").is_some() {
             return Self::launcher_layout(bytes);
         }
         serde_json::from_slice(bytes).ok()
@@ -1288,12 +1296,21 @@ impl Settings {
     pub fn launcher_layout(bytes: &[u8]) -> Option<Self> {
         let root: serde_json::Value = serde_json::from_slice(bytes).ok()?;
         let zalith = root.get("layers").is_some();
-        let buttons: Vec<_> = if zalith {
+        let mut buttons: Vec<_> = if zalith {
             root["layers"].as_array()?.iter()
                 .filter(|l| l["hide"] != true)
                 .flat_map(|l| l["normalButtons"].as_array().into_iter().flatten()
-                    .map(move |b| (b, l["visibilityType"] == "in_menu"))).collect()
-        } else { root["mControlDataList"].as_array()?.iter().map(|b| (b, false)).collect() };
+                    .map(move |b| (b, l["visibilityType"] == "in_menu", 0u8, 0u8))).collect()
+        } else { root["mControlDataList"].as_array().into_iter().flatten().map(|b| (b, false, 0, 0)).collect() };
+        let collapse_grid = !zalith && buttons.len() > 64;
+        if !zalith {
+            for (i, group) in root["mDrawerDataList"].as_array().into_iter().flatten().take(16).enumerate() {
+                let Some(handle) = group.get("properties") else { continue; };
+                let Some(keys) = group["buttonProperties"].as_array() else { continue; };
+                buttons.push((handle, false, 1, i as u8));
+                buttons.extend(keys.iter().take(160).map(|key| (key, false, 2, i as u8)));
+            }
+        }
         let mut out = Self::default_for_style(ControlStyle::GoyControl);
         out.custom_buttons.clear();
         fn code(n: i64) -> Option<String> {
@@ -1303,6 +1320,27 @@ impl Settings {
                 257 => "key.keyboard.enter".into(), 258 => "key.keyboard.tab".into(),
                 340 => "key.keyboard.left.shift".into(), 341 => "key.keyboard.left.control".into(),
                 344 => "key.keyboard.right.shift".into(),
+                39 => "key.keyboard.apostrophe".into(),
+                44 => "key.keyboard.comma".into(),
+                45 => "key.keyboard.minus".into(),
+                46 => "key.keyboard.period".into(),
+                47 => "key.keyboard.slash".into(),
+                59 => "key.keyboard.semicolon".into(),
+                61 => "key.keyboard.equal".into(),
+                91 => "key.keyboard.left.bracket".into(),
+                92 => "key.keyboard.backslash".into(),
+                93 => "key.keyboard.right.bracket".into(),
+                96 => "key.keyboard.grave.accent".into(),
+                259 => "key.keyboard.backspace".into(),
+                261 => "key.keyboard.delete".into(),
+                262 => "key.keyboard.right".into(),
+                263 => "key.keyboard.left".into(),
+                264 => "key.keyboard.down".into(),
+                265 => "key.keyboard.up".into(),
+                280 => "key.keyboard.caps.lock".into(),
+                342 => "key.keyboard.left.alt".into(),
+                345 => "key.keyboard.right.control".into(),
+                346 => "key.keyboard.right.alt".into(),
                 290..=301 => format!("key.keyboard.f{}",n-289),
                 -1 => "mouse.keyboard".into(), -3 => "key.mouse.left".into(),
                 -4 => "key.mouse.right".into(), -5 => "mouse.virtual.toggle".into(),
@@ -1352,7 +1390,7 @@ impl Settings {
         let scale = root["scaledAt"].as_f64().unwrap_or(100.) as f32;
         let mut seen = std::collections::HashSet::new();
         let mut drawer = false;
-        for &(b, menu_layer) in buttons.iter().take(1024) {
+        for &(b, menu_layer, role, group) in buttons.iter().take(1024) {
             let name = b["name"].as_str().or_else(||b["text"]["default"].as_str()).unwrap_or("");
             let mut tokens: Vec<String> = if zalith {
                 b["clickEvents"].as_array().into_iter().flatten().filter_map(event).collect()
@@ -1360,10 +1398,10 @@ impl Settings {
                 b["keycodes"].as_array().into_iter().flatten().chain(b.get("keycode"))
                     .filter_map(|n| code(n.as_i64()?)).collect()
             };
-            let handle = zalith && b["clickEvents"].as_array().is_some_and(|events|
+            let handle = role == 1 || zalith && b["clickEvents"].as_array().is_some_and(|events|
                 events.iter().any(|e| e["key"] == "launcher.event.switch_menu"));
             if handle {
-                if drawer { continue; }
+                if zalith && drawer { continue; }
                 tokens = vec!["key.keyboard.unknown".into()];
             }
             tokens.retain(|k| super::CustomButton::valid_token(k));
@@ -1378,7 +1416,7 @@ impl Settings {
             let Some(x) = coord("x","dynamicX","${screen_width}",w) else {continue};
             let Some(y) = coord("y","dynamicY","${screen_height}",h) else {continue};
             // Collapse drag grids so hundreds of tiny PRI/SEC tiles cannot crowd out movement keys.
-            if !zalith && buttons.len()>64 && !seen.insert((name,tokens.clone())) {continue;}
+            if collapse_grid && role == 0 && !seen.insert((name,tokens.clone())) {continue;}
             let mut button = super::CustomButton::new(tokens.remove(0),out.custom_buttons.len());
             for (i,k) in tokens.into_iter().take(2).enumerate() { button.set_event_slot(i+1,k); }
             button.custom_label = name.chars().take(16).collect();
@@ -1406,18 +1444,51 @@ impl Settings {
                 p.drawer = 1;
                 p.visible_in_game = true;
                 p.visible_in_menu = true;
-                button.custom_label = "Fn".into();
+                if zalith || name.trim().is_empty() { button.custom_label = "Fn".into(); }
+            }
+            if role != 0 {
+                p.drawer = role;
+                p.drawer_group = group;
+                p.visible_in_menu = b["displayInMenu"] != false;
+                p.visible_in_game = b["displayInGame"] != false;
             }
             p.toggleable = b["isToggle"] == true || b["isToggleable"] == true;
             p.swipeable = b["isSwipeable"] == true || b["isSwipple"] == true;
             button.layouts = [p;3];
             out.custom_buttons.push(button);
-            if out.custom_buttons.len()==64 {break;}
+            if out.custom_buttons.len()==192 {break;}
         }
-        if out.custom_buttons.is_empty() {return None;}
+        let mut has_stick = false;
+        if let Some(j) = root["mJoystickDataList"].as_array().and_then(|v| v.first()) {
+            let width = j["width"].as_f64().unwrap_or(120.) as f32;
+            let height = j["height"].as_f64().unwrap_or(120.) as f32;
+            let pos = |key: &str, dynamic: &str, dim: &str, extent: f32| {
+                axis(&j[dynamic], dim, extent, [width,height], scale)
+                    .or_else(|| j[key].as_f64().map(|v| v as f32 / extent))
+            };
+            if let (Some(x), Some(y)) = (pos("x","dynamicX","${screen_width}",w),pos("y","dynamicY","${screen_height}",h))
+                && width.is_finite() && height.is_finite() && width > 0. && height > 0.
+            {
+                let mut stick = Placement::new(x+width/(2.*w), y+height/(2.*h), height.min(width)/h);
+                stick.set_basic(true);
+                stick.opacity = j["opacity"].as_f64().unwrap_or(0.75).clamp(0.,1.) as f32;
+                stick.visible_in_game = j["displayInGame"] != false;
+                stick.visible_in_menu = j["displayInMenu"] == true;
+                for layout in &mut out.layouts { layout[Control::Move as usize] = stick; }
+                out.dynamic_joystick = false;
+                out.joystick_style.move_area = JoystickMoveArea::AbsoluteFixed;
+                out.joystick_style.base_color = j["bgColor"].as_i64().unwrap_or(0x50000000) as u32;
+                out.joystick_style.base_stroke_color = j["strokeColor"].as_i64().unwrap_or(-1) as u32;
+                out.joystick_style.stick_color = 0xffeeeeee;
+                out.joystick_style.stick_stroke_color = 0xffffffff;
+                out.joystick_style.base_roundness = j["cornerRadius"].as_f64().unwrap_or(50.) as f32;
+                has_stick = true;
+            }
+        }
+        if out.custom_buttons.is_empty() && !has_stick {return None;}
         out.preset_description = format!("{}: {}/{} nút",if zalith {"Zalith"} else {"Pojav"},out.custom_buttons.len(),buttons.len());
         // Zalith switch_menu has no native target here. Provide a local Fn drawer.
-        if drawer && out.custom_buttons.len() <= 52 {
+        if zalith && drawer && out.custom_buttons.len() <= 52 {
             for i in 0..12 {
                 let mut key = super::CustomButton::new(format!("key.keyboard.f{}",i+1),out.custom_buttons.len());
                 key.custom_label = format!("F{}",i+1);
@@ -2245,8 +2316,19 @@ impl Settings {
         ]
     }
 
-    /// Applies the smart preset visibility (`Visible in Game` vs `Visible in Menu`) across all
-    /// built-in controls and custom GoyControl buttons.
+    pub fn all_menus_visible(&self) -> bool {
+        self.layouts.iter().flatten().all(|p| p.visible_in_menu && p.menu_override)
+            && self.custom_buttons.iter().flat_map(|b| &b.layouts).all(|p| p.visible_in_menu)
+    }
+
+    pub fn toggle_all_menus(&mut self) {
+        let show = !self.all_menus_visible();
+        for p in self.layouts.iter_mut().flatten().chain(self.custom_buttons.iter_mut().flat_map(|b| &mut b.layouts)) {
+            p.visible_in_menu = show;
+            p.menu_override = true;
+        }
+    }
+
     pub fn apply_visibility_preset_all(&mut self) {
         let is_mcpe = self.control_style == ControlStyle::Mcpe;
         for row in &mut self.layouts {
@@ -2264,6 +2346,7 @@ impl Settings {
                             | Control::Shield
                     )
                 };
+                row[c as usize].menu_override = false;
                 row[c as usize].visible_in_game = true;
                 row[c as usize].visible_in_menu = in_menu;
             }
@@ -3024,6 +3107,35 @@ mod tests {
         let middle = 0.3 + shift[0] + 0.95 / 2.0;
         assert!((middle - 0.475).abs() < 1e-6, "{middle}");
     }
+}
+
+#[test]
+fn explicit_menu_visibility_survives_sanitize() {
+    let mut s = Settings::default_mcpe();
+    s.toggle_all_menus();
+    s.sanitize();
+    assert!(s.placement(Control::Move).visible_in_menu);
+    s.toggle_all_menus();
+    s.sanitize();
+    assert!(!s.placement(Control::Move).visible_in_menu);
+    assert!(s.placement(Control::Move).visible_in_game);
+}
+
+#[test]
+fn amethyst_import_preserves_keyboard_bar_and_fixed_stick() {
+    use serde_json::json;
+    let keys: Vec<_> = (65..=90).chain(290..=301).chain(48..=57).chain(65..=90)
+        .map(|code| json!({"keycodes":[code],"x":20,"y":30})).collect();
+    let map = json!({"mControlDataList":[],"mDrawerDataList":[
+        {"properties":{"name":"Keyboard","x":10,"y":50},"buttonProperties":keys},
+        {"properties":{"name":"Bar","x":20,"y":80},"buttonProperties":[{"keycodes":[49],"x":30,"y":50}]}
+    ],"mJoystickDataList":[{"x":30,"y":120,"height":100,"width":100}]});
+    let settings = Settings::launcher_layout(map.to_string().as_bytes()).unwrap();
+    assert_eq!(settings.custom_buttons.len(),77);
+    assert_eq!(settings.custom_buttons[38].key,"key.keyboard.f12");
+    assert_eq!(settings.custom_buttons[76].layouts[0].drawer_group,1);
+    assert!(settings.placement(Control::Move).basic);
+    assert!(!settings.dynamic_joystick);
 }
 
 #[test]

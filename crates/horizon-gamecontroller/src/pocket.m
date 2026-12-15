@@ -240,58 +240,133 @@ static void tone(int kind) {
 @end
 static void invalidate(void) { [templates removeAllObjects]; hp_track(0,1); [pointer removeFromSuperview]; pointer=nil; }
 static void editRole(UIViewController *parent,NSInteger role);
-@interface HPGallery : UIViewController
-@property(nonatomic, strong) NSArray<NSString *> *files;
-@property(nonatomic, strong) UIImageView *preview;
-@property(nonatomic, strong) UILabel *label;
-@property NSInteger index;
-@property(nonatomic,strong) UISegmentedControl *role;
+@interface HPGallery : UIViewController <UIDocumentPickerDelegate>
+@property(nonatomic,strong) NSArray<NSString *> *files;
+@property(nonatomic,strong) UIImageView *preview;
+@property(nonatomic,strong) UILabel *label;
+@property(nonatomic,strong) UIStackView *tiles;
+@property NSInteger index, selected;
+- (void)pick;
+- (void)assignAll:(BOOL)all;
 @end
 @implementation HPGallery
+- (NSString *)name:(NSInteger)i {
+    return @[@"Thường", @"Nhấn nút", @"Nhập chữ", @"Bị chặn", @"Đổi cao", @"Đổi rộng", @"Kéo thả"][i];
+}
+- (void)refreshTiles {
+    for (UIButton *tile in self.tiles.arrangedSubviews) {
+        BOOL chosen=tile.tag==self.selected;
+        UIImage *image=nil;
+        NSString *path=rolePath(tile.tag);
+        if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
+            CGImageSourceRef src=CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path],NULL);
+            if (src) {
+                NSDictionary *opts=@{(__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways:@YES,(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize:@72};
+                CGImageRef thumb=CGImageSourceCreateThumbnailAtIndex(src,0,(__bridge CFDictionaryRef)opts);
+                if (thumb) { image=[UIImage imageWithCGImage:thumb scale:3 orientation:UIImageOrientationUp]; CGImageRelease(thumb); }
+                CFRelease(src);
+            }
+        }
+        UIButtonConfiguration *cfg=tile.configuration;
+        cfg.image=image ?: [UIImage systemImageNamed:symbol(tile.tag)] ?: [UIImage systemImageNamed:@"cursorarrow"];
+        cfg.baseBackgroundColor=chosen?UIColor.systemMintColor:UIColor.secondarySystemBackgroundColor;
+        cfg.baseForegroundColor=chosen?UIColor.blackColor:UIColor.labelColor;
+        tile.configuration=cfg;
+    }
+}
 - (void)show {
-    NSInteger role=self.role.selectedSegmentIndex;
-    NSString *format=[[[[self.files[self.index] lastPathComponent] stringByDeletingPathExtension] componentsSeparatedByString:@"-"] lastObject];
-    if (![roles() containsObject:format]) format=@"Thư viện";
-    self.label.text=[NSString stringWithFormat:@"%ld/%ld · %@ · %@",(long)self.index+1,(long)self.files.count,roles()[role],format];
+    self.label.text=[NSString stringWithFormat:@"%@   ·   Ảnh %ld / %ld",[self name:self.selected],(long)self.index+1,(long)self.files.count];
     loadImage(self.preview,self.files[self.index]);
 }
-- (void)prev { self.index=(self.index+self.files.count-1)%self.files.count; [self show]; }
-- (void)next { self.index=(self.index+1)%self.files.count; [self show]; }
+- (void)choose:(UIButton *)sender {
+    self.selected=sender.tag;
+    [self refreshTiles];
+    if (loadImage(self.preview,rolePath(self.selected))) {
+        self.label.text=[NSString stringWithFormat:@"%@   ·   Ảnh đang dùng",[self name:self.selected]];
+        self.index=-1;
+    } else {
+        self.preview.image=[UIImage systemImageNamed:symbol(self.selected)] ?: [UIImage systemImageNamed:@"cursorarrow"];
+        self.label.text=[NSString stringWithFormat:@"%@   ·   Mặc định — chọn ảnh bằng ‹  ›",[self name:self.selected]];
+        self.index=-1;
+    }
+}
+- (void)prev { if (!self.files.count) { [self pick]; return; } self.index=self.index<=0?(NSInteger)self.files.count-1:self.index-1; [self show]; }
+- (void)next { if (!self.files.count) { [self pick]; return; } self.index=(self.index+1)%self.files.count; [self show]; }
 - (void)cancel { [self dismissViewControllerAnimated:YES completion:nil]; }
 - (void)defaults {
-    NSInteger role=self.role.selectedSegmentIndex;
-    [NSFileManager.defaultManager removeItemAtPath:rolePath(role) error:nil];
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:[@"hpPoint-" stringByAppendingString:roles()[role]]];
-    invalidate(); self.label.text=@"Đã khôi phục kiểu mặc định";
+    [NSFileManager.defaultManager removeItemAtPath:rolePath(self.selected) error:nil];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:[@"hpPoint-" stringByAppendingString:roles()[self.selected]]];
+    invalidate(); [self choose:(UIButton *)self.tiles.arrangedSubviews[self.selected]];
 }
-- (void)edit { editRole(self,self.role.selectedSegmentIndex); }
-- (void)apply {
-    NSData *bytes=[NSData dataWithContentsOfFile:self.files[self.index]];
-    if (self.preview.image && [bytes writeToFile:rolePath(self.role.selectedSegmentIndex) atomically:YES]) {
-        invalidate(); self.label.text=@"Đã gán ảnh · Chọn Hitbox để chỉnh điểm bấm";
+- (void)edit { editRole(self,self.selected); }
+- (void)assignAll:(BOOL)all {
+    if (self.index<0) { [self next]; self.label.text=@"Chọn ảnh bằng ‹  › rồi nhấn Gán"; return; }
+    NSData *data=[NSData dataWithContentsOfFile:self.files[self.index]];
+    if (!self.preview.image || !data.length || data.length>2097152) { self.label.text=@"Không đọc được ảnh"; return; }
+    BOOL ok=YES;
+    for (NSInteger i=0;i<7;i++) if (all || i==self.selected) {
+        if (![data writeToFile:rolePath(i) atomically:YES]) ok=NO;
     }
-    else self.label.text=@"Không lưu được";
+    invalidate(); [self refreshTiles];
+    self.label.text=ok?(all?@"Đã gán cho cả 7 kiểu":[NSString stringWithFormat:@"Đã gán · %@",[self name:self.selected]]):@"Không lưu được một số ảnh";
+}
+- (void)pick {
+    UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.png",@"com.compuserve.gif"] inMode:UIDocumentPickerModeImport];
+    picker.delegate=self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *url=urls.firstObject;
+    if (!url || !loadImage(self.preview,url.path)) { self.label.text=@"PNG/GIF không hợp lệ hoặc quá lớn"; return; }
+    NSFileManager *fm=NSFileManager.defaultManager;
+    [fm createDirectoryAtPath:library() withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *path=[library() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@.cursor", NSUUID.UUID.UUIDString,roles()[self.selected]]];
+    if (![fm copyItemAtPath:url.path toPath:path error:nil]) { self.label.text=@"Không lưu được ảnh"; return; }
+    self.files=[self.files arrayByAddingObject:path]; self.index=self.files.count-1;
+    [self assignAll:NO];
+}
+- (void)apply { [self assignAll:NO]; }
+- (void)allRoles {
+    UIAlertController *alert=[UIAlertController alertControllerWithTitle:@"Gán cho cả 7 kiểu?" message:@"Ảnh này sẽ thay thế các con trỏ hiện tại." preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Gán tất cả" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){ [self assignAll:YES]; }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 - (UIButton *)button:(NSString *)title action:(SEL)action {
-    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem]; [b setTitle:title forState:UIControlStateNormal];
+    UIButtonConfiguration *cfg=[UIButtonConfiguration filledButtonConfiguration];
+    cfg.title=title; cfg.baseBackgroundColor=action==@selector(apply)?UIColor.systemMintColor:UIColor.secondarySystemBackgroundColor;
+    cfg.baseForegroundColor=action==@selector(apply)?UIColor.blackColor:UIColor.labelColor;
+    cfg.contentInsets=NSDirectionalEdgeInsetsMake(3,2,3,2); cfg.cornerStyle=UIButtonConfigurationCornerStyleMedium;
+    UIButton *b=[UIButton buttonWithConfiguration:cfg primaryAction:nil];
+    b.titleLabel.adjustsFontSizeToFitWidth=YES; b.titleLabel.minimumScaleFactor=.6;
     [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside]; return b;
 }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.view.backgroundColor=UIColor.systemBackgroundColor;
+    self.tiles=[UIStackView new]; self.tiles.spacing=6; self.tiles.distribution=UIStackViewDistributionFillEqually;
+    for (NSInteger i=0;i<7;i++) {
+        UIButton *tile=[self button:[self name:i] action:@selector(choose:)]; tile.tag=i;
+        UIButtonConfiguration *cfg=tile.configuration; cfg.imagePlacement=NSDirectionalRectEdgeTop; cfg.imagePadding=5;
+        cfg.preferredSymbolConfigurationForImage=[UIImageSymbolConfiguration configurationWithPointSize:19];
+        tile.configuration=cfg; [self.tiles addArrangedSubview:tile];
+    }
+    [self refreshTiles];
     self.preview=[UIImageView new]; self.preview.contentMode=UIViewContentModeScaleAspectFit;
-    self.preview.backgroundColor=UIColor.systemGrayColor;
-    self.label=[UILabel new]; self.label.textAlignment=NSTextAlignmentCenter;
-    self.role=[[UISegmentedControl alloc] initWithItems:@[@"Thường",@"Nút",@"Chữ",@"Cấm",@"↕",@"↔",@"Kéo"]];
-    self.role.selectedSegmentIndex=0;
-    [self.role addTarget:self action:@selector(show) forControlEvents:UIControlEventValueChanged];
+    self.preview.backgroundColor=UIColor.secondarySystemBackgroundColor; self.preview.tintColor=UIColor.systemMintColor;
+    self.preview.layer.cornerRadius=16; self.preview.clipsToBounds=YES;
+    self.label=[UILabel new]; self.label.textAlignment=NSTextAlignmentCenter; self.label.font=[UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     self.label.adjustsFontSizeToFitWidth=YES;
-    UIStackView *buttons=[[UIStackView alloc] initWithArrangedSubviews:@[[self button:@"‹ Trước" action:@selector(prev)],[self button:@"Gán ảnh" action:@selector(apply)],[self button:@"Hitbox" action:@selector(edit)],[self button:@"Đặt lại" action:@selector(defaults)],[self button:@"Sau ›" action:@selector(next)],[self button:@"Đóng" action:@selector(cancel)]]];
-    buttons.distribution=UIStackViewDistributionFillEqually;
-    UIStackView *stack=[[UIStackView alloc] initWithArrangedSubviews:@[self.role,self.label,self.preview,buttons]];
-    stack.axis=UILayoutConstraintAxisVertical; stack.spacing=8; stack.translatesAutoresizingMaskIntoConstraints=NO;
+    UIStackView *stage=[[UIStackView alloc] initWithArrangedSubviews:@[[self button:@"‹" action:@selector(prev)],self.preview,[self button:@"›" action:@selector(next)]]]; stage.spacing=8;
+    for (UIView *v in @[stage.arrangedSubviews.firstObject,stage.arrangedSubviews.lastObject]) [v.widthAnchor constraintEqualToConstant:46].active=YES;
+    UIStackView *buttons=[[UIStackView alloc] initWithArrangedSubviews:@[[self button:@"+ Ảnh" action:@selector(pick)],[self button:@"Gán ảnh" action:@selector(apply)],[self button:@"Gán tất cả" action:@selector(allRoles)],[self button:@"Điểm bấm" action:@selector(edit)],[self button:@"Đặt lại" action:@selector(defaults)],[self button:@"Đóng" action:@selector(cancel)]]];
+    buttons.distribution=UIStackViewDistributionFillEqually; buttons.spacing=6;
+    UIStackView *stack=[[UIStackView alloc] initWithArrangedSubviews:@[self.tiles,stage,self.label,buttons]];
+    stack.axis=UILayoutConstraintAxisVertical; stack.spacing=10; stack.translatesAutoresizingMaskIntoConstraints=NO;
     [self.view addSubview:stack]; UILayoutGuide *safe=self.view.safeAreaLayoutGuide;
-    [NSLayoutConstraint activateConstraints:@[[stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],[stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],[stack.widthAnchor constraintEqualToAnchor:safe.widthAnchor multiplier:.85],[self.preview.heightAnchor constraintEqualToAnchor:safe.heightAnchor multiplier:.36],[buttons.heightAnchor constraintEqualToConstant:44]]];
-    [self show];
+    [self.preview setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+    [self.preview setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [NSLayoutConstraint activateConstraints:@[[stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],[stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],[stack.widthAnchor constraintEqualToAnchor:safe.widthAnchor multiplier:.94],[self.tiles.heightAnchor constraintEqualToConstant:66],[stage.heightAnchor constraintEqualToAnchor:safe.heightAnchor multiplier:.39],[buttons.heightAnchor constraintEqualToConstant:42]]];
+    if (self.files.count) [self show]; else [self choose:(UIButton *)self.tiles.arrangedSubviews.firstObject];
 }
 @end
 static void installObserver(UIWindow *w) {
@@ -424,12 +499,7 @@ int hp_ui(int action,const char *path) {
             for (NSString *file in [[NSFileManager.defaultManager contentsOfDirectoryAtPath:library() error:nil] sortedArrayUsingSelector:@selector(compare:)])
                 if ([file hasSuffix:@".cursor"]) [paths addObject:[library() stringByAppendingPathComponent:file]];
             if (!paths.count && [NSFileManager.defaultManager fileExistsAtPath:active()]) [paths addObject:active()];
-            if (!paths.count) {
-                UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Chưa có con trỏ" message:@"Chọn PNG/GIF trước." preferredStyle:UIAlertControllerStyleAlert];
-                [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-                [w.rootViewController presentViewController:a animated:YES completion:nil]; break;
-            }
-            gallery.files=paths; gallery.index=paths.count-1;
+            gallery.files=paths; gallery.index=(NSInteger)paths.count-1; gallery.modalPresentationStyle=UIModalPresentationFullScreen;
             [w.rootViewController presentViewController:gallery animated:YES completion:nil]; break;
         }
         case 6: invalidate(); break;
@@ -643,4 +713,25 @@ int hp_provider(const char *endpoint,const char *model,int anthropic,int saved,i
     if(saved) [a addAction:[UIAlertAction actionWithTitle:vi?@"Xóa API key":@"Remove API key" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *sender){apply(2);}]];
     [a addAction:[UIAlertAction actionWithTitle:vi?@"Hủy":@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [root presentViewController:a animated:YES completion:nil]; return 1;
+}
+
+// One finite UIKit background assertion shared by all queued transfers.
+// Expiry must end the assertion immediately; iOS may suspend the workers.
+void hp_pack_transfer(int delta) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        static NSInteger active = 0;
+        static UIBackgroundTaskIdentifier token;
+        UIApplication *app = UIApplication.sharedApplication;
+        if (delta > 0 && active++ == 0) {
+            token = [app beginBackgroundTaskWithName:@"Starling pack downloads" expirationHandler:^{
+                UIBackgroundTaskIdentifier old = token;
+                token = UIBackgroundTaskInvalid;
+                if (old != UIBackgroundTaskInvalid) [app endBackgroundTask:old];
+            }];
+        } else if (delta < 0 && active > 0 && --active == 0) {
+            UIBackgroundTaskIdentifier old = token;
+            token = UIBackgroundTaskInvalid;
+            if (old != UIBackgroundTaskInvalid) [app endBackgroundTask:old];
+        }
+    });
 }

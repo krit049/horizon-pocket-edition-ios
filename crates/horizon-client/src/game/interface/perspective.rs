@@ -1125,12 +1125,13 @@ impl Game<'_> {
             .extra
             .slot_stack(horizon_items::equipment::CHEST)
             .filter(|s| chest == Some(&*s.item));
+        if chest.is_none() { return; }
         self.wings_geometry(
             chest,
             stack,
             m.cape.as_deref(),
             false,
-            horizon_client::mobs::render::base_transform(m, partial, camera),
+            horizon_client::mobs::render::back_attachment_base(m, partial, camera, self.res.mob_data()),
             m.extra.elytra.angles(partial),
             m.extra.crouching,
             light,
@@ -1293,7 +1294,7 @@ impl Game<'_> {
         if layers.is_some_and(|k| k.contains_key("wings")) {
             return;
         }
-        let mut base = horizon_client::mobs::render::base_transform(m, partial, camera);
+        let mut base = horizon_client::mobs::render::back_attachment_base(m, partial, camera, data);
         if layers.is_some_and(|k| k.contains_key("humanoid")) {
             base *= glam::Mat4::from_translation(glam::Vec3::new(0.0, -0.053125, 0.06875));
         }

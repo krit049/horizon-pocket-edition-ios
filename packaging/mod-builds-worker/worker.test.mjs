@@ -194,6 +194,16 @@ test("what is not a catalog mod is refused before GitHub hears of it", async () 
   assert.equal(asked.length, 0);
 });
 
+test("current runner policy keeps the requested release and artifact key", async () => {
+  const { fetcher, asked } = github();
+  const result = await handle(asking(), env({ MOD_BUILD_REF: "main" }), fetcher, NOW);
+  assert.equal(result.status, 202);
+  const key = await buildKey(TAG, ["appleskin@3.0.1", "waymap@1.2.0"]);
+  assert.deepEqual(JSON.parse(asked.find(a => a.method === "POST").body), {
+    ref: "main", inputs: { mods: "appleskin@3.0.1,waymap@1.2.0", key, release_tag: TAG },
+  });
+});
+
 test("a new build is started once, at the release's own tag", async () => {
   const { fetcher, asked } = github();
   const e = env();

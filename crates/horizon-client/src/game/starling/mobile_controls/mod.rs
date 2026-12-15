@@ -540,8 +540,21 @@ impl Game<'_> {
                 self.mobile.controls.settings = self.settings.touch.clone();
                 self.mobile.ui.menu_direct_pointer = self.settings.touch.virtual_mouse_hidden;
                 self.mobile.controls.sync_drawer();
-                self.settings.horizon = horizon_client::graphics::Graphics::load(&Self::game_dir());
+                // A parked renderer resumes without reading options.txt again.
+                // Import launcher choices before the next game-side settings save.
+                let saved = horizon_client::settings::Settings::load(&Self::options_path());
+                let changed = self.settings.resource_packs != saved.resource_packs;
+                self.settings.resource_packs = saved.resource_packs;
+                self.settings.allow_cursor_changes = saved.allow_cursor_changes;
+                self.settings.max_fps = saved.max_fps;
+                self.settings.vsync = saved.vsync;
+                self.settings.horizon = saved.horizon;
+                self.settings.mods = saved.mods;
                 self.apply_ui_settings();
+                if changed {
+                    log::info!("Launcher return: reloading {} selected packs", self.settings.resource_packs.len());
+                    self.reload_packs();
+                }
             }
             // GameController reports wired and wireless HID through the same API.
             // Recover touch controls after an adapter is removed, even without a key-up.
@@ -2281,6 +2294,21 @@ impl Game<'_> {
                         (self.mobile.controls.settings.sensitivity + dir as f32 * 0.15)
                             .clamp(0.10, 3.0);
                     let _ = self.mobile.controls.settings.save();
+                }
+                InGameMenuAction::ToggleHudMenus => {
+                    self.mobile.controls.settings.toggle_all_menus();
+                    let _ = self.mobile.controls.settings.save();
+                }
+                InGameMenuAction::CycleHudOpacity => {
+                    let settings = &mut self.mobile.controls.settings;
+                    let current = settings.layouts[0][0].opacity;
+                    let next = [0.2, 0.4, 0.6, 0.8, 1.0].into_iter()
+                        .find(|v| *v > current + 0.001).unwrap_or(0.2);
+                    for p in settings.layouts.iter_mut().flatten()
+                        .chain(settings.custom_buttons.iter_mut().flat_map(|b| &mut b.layouts)) {
+                        p.opacity = next;
+                    }
+                    let _ = settings.save();
                 }
                 InGameMenuAction::SetButtonScale(val) => {
                     self.mobile.controls.settings.button_scale = val.clamp(0.50, 2.00);

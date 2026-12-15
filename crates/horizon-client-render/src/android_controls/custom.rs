@@ -301,14 +301,14 @@ impl TouchControls {
         if self.editor.is_some() {
             return true;
         }
-        if p.drawer == 2 && !self.key_drawer_open { return false; }
+        if p.drawer == 2 && self.key_drawer_open != Some(p.drawer_group) { return false; }
         if self.settings.custom_buttons[index].key == "mouse.virtual.toggle"
             && (!self.settings.virtual_mouse_enabled
                 || in_menu && self.settings.control_style == super::ControlStyle::Mcpe)
         {
             return false;
         }
-        if in_menu {
+        if in_menu || self.in_inventory || self.inventory_mode {
             p.visible_in_menu
         } else {
             p.visible_in_game
@@ -411,8 +411,9 @@ impl TouchControls {
             && let Some(btn) = self.settings.custom_buttons.get(index)
         {
             if self.custom_placement(index).drawer == 1 {
-                self.key_drawer_open = !self.key_drawer_open;
-                self.key_drawer_since = (self.key_drawer_open && self.settings.key_drawer_motion < 3)
+                let group = self.custom_placement(index).drawer_group;
+                self.key_drawer_open = (self.key_drawer_open != Some(group)).then_some(group);
+                self.key_drawer_since = (self.key_drawer_open.is_some() && self.settings.key_drawer_motion < 3)
                     .then(Instant::now);
                 self.clicked = true;
                 self.fingers.insert(id, (Role::Ignore, point));
