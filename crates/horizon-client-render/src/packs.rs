@@ -640,11 +640,25 @@ pub fn pack_for(id: String, title: Text, source: Source, format: (i64, i64)) -> 
 /// Built-in and `resourcepacks/` packs (vanilla itself excluded), sorted like
 /// the pack screen (built-ins first, then by name).
 pub fn discover(resources: &Path, packs_dir: &Path) -> Vec<Pack> {
+    discover_matching(resources, packs_dir, |_| true)
+}
+
+/// Only built-ins and user packs are optional. Mod and server sources are
+/// resolved separately by the caller, including mandatory mod packs.
+pub fn discover_selected(resources: &Path, packs_dir: &Path, ids: &[String]) -> Vec<Pack> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    discover_matching(resources, packs_dir, |id| ids.iter().any(|s| s == id))
+}
+
+fn discover_matching(resources: &Path, packs_dir: &Path, include: impl Fn(&str) -> bool) -> Vec<Pack> {
     let mut out = Vec::new();
     for (id, key) in [
         ("programmer_art", "resourcePack.programmer_art.name"),
         ("high_contrast", "resourcePack.high_contrast.name"),
     ] {
+        if !include(id) { continue; }
         let z = resources.join(format!("assets/minecraft/resourcepacks/{id}.zip"));
         if z.exists()
             && let Some(p) = pack(id.into(), Text::translate(key, &[]), Source::Zip(z))
@@ -652,7 +666,7 @@ pub fn discover(resources: &Path, packs_dir: &Path) -> Vec<Pack> {
             out.push(p);
         }
     }
-    out.extend(folder(packs_dir, RESOURCE_FORMAT));
+    out.extend(folder_matching(packs_dir, RESOURCE_FORMAT, &DirectoryValidator::game(), include));
     out
 }
 /// The packs (folders and zips) in `dir`, by name, as `FolderRepositorySource`
@@ -666,12 +680,24 @@ pub(crate) fn folder_with(
     format: (i64, i64),
     validator: &DirectoryValidator,
 ) -> Vec<Pack> {
+    folder_matching(dir, format, validator, |_| true)
+}
+
+fn folder_matching(
+    dir: &Path,
+    format: (i64, i64),
+    validator: &DirectoryValidator,
+    include: impl Fn(&str) -> bool,
+) -> Vec<Pack> {
     let mut user: Vec<Pack> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
+            // Compare actual folder entries, never resolve an untrusted ID as a path.
+            let id = format!("file/{name}");
+            if !include(&id) { return None; }
             let path = match detected_pack_path(&e.path(), validator) {
                 Ok(Some(path)) => path,
                 Ok(None) => return None,
@@ -693,7 +719,7 @@ pub(crate) fn folder_with(
             } else {
                 return None;
             };
-            pack_for(format!("file/{name}"), Text::literal(name), source, format)
+            pack_for(id, Text::literal(name), source, format)
         })
         .collect();
     user.sort_by(|a, b| a.id.cmp(&b.id));
@@ -2859,6 +2885,13 @@ mod tests {
             }
         }
         let packs = discover(&base.join("vanilla"), &base.join("packs"));
+        let ids = ["file/Mine".to_owned(), "programmer_art".to_owned()];
+        let selected = super::discover_selected(&base.join("vanilla"), &base.join("packs"), &ids);
+        assert_eq!(selected.len(), 2);
+        let order = |all: &[super::Pack]| {
+            super::enabled(all, &ids).into_iter().map(|p| p.id).collect::<Vec<_>>()
+        };
+        assert_eq!(order(&selected), order(&packs));
         let icons: Vec<_> = packs
             .iter()
             .map(|p| (p.id.as_str(), p.icon_png()))

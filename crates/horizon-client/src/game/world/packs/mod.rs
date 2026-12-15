@@ -160,7 +160,11 @@ pub fn startup_root(
 ) -> horizon_client::Result<horizon_assets::resource_source::ResourceRoot> {
     #[cfg(target_os = "ios")]
     patrix_stage("discover archives");
-    let mut all = packs::discover(vanilla, &packs_dir());
+    let mut all = if cfg!(target_os = "ios") {
+        packs::discover_selected(vanilla, &packs_dir(), selected)
+    } else {
+        packs::discover(vanilla, &packs_dir())
+    };
     all.extend(super::pack_finders::discover(
         mod_api::PackType::ClientResources,
         mod_sources,

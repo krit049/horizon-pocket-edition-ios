@@ -45,6 +45,9 @@ impl UploadPace {
     pub fn mobile_budget(&self, backlog: usize, arriving: bool) -> Duration {
         let slow = self.frame.is_some_and(|t| t > Duration::from_millis(20));
         let micros = match (arriving, slow) {
+            // Drain a busy arrival queue faster on iOS, but retain the slow-frame
+            // fallback and the user's per-frame section and byte limits.
+            (true, false) if cfg!(target_os = "ios") && backlog >= 32 => 5500,
             (true, false) => 3500,
             (true, true) => 2000,
             (false, _) if backlog >= BACKLOG_STEP * 2 => 2000,

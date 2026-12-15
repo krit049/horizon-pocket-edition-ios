@@ -136,7 +136,8 @@ impl Default for AnimState {
             theme_pulse: 1.0,
             intro_start: Some(std::time::Instant::now()),
             intro_elapsed: 0.0,
-            intro_done: false,
+            // iOS already displayed its native launch screen. Accept input immediately.
+            intro_done: cfg!(target_os = "ios"),
         }
     }
 }
