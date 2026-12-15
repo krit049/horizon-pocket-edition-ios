@@ -162,7 +162,7 @@ impl Game<'_> {
 #[cfg(target_os = "ios")]
 #[derive(Default)]
 struct MetalPanel {
-    last: Option<(Instant, u64, f64)>,
+    last: Option<(Instant, f64)>,
     rows: Vec<String>,
     gpu_sum: f64,
     gpu_count: u32,
@@ -191,16 +191,12 @@ impl Game<'_> {
         if panel.last.is_none_or(|(at, ..)| now.duration_since(at) >= Duration::from_millis(500)) {
             let [allocated, footprint, thermal, hz, power] = pocket::metal_metrics();
             let (cpu, cores) = pocket::process_sample();
-            let count = horizon_client_render::gfx::SURFACE_PRESENTS.load(std::sync::atomic::Ordering::Relaxed);
-            let mut present = "--".to_owned();
+
             let mut load = "--".to_owned();
-            if let Some((at, prev, before)) = panel.last.replace((now, count, cpu)) {
+            if let Some((at, before)) = panel.last.replace((now, cpu)) {
                 let dt = now.duration_since(at).as_secs_f64();
-                if dt <= 2. {
-                    present = format!("{:.0}/s", count.wrapping_sub(prev) as f64 / dt);
-                    if cores > 0 && before >= 0. && cpu >= before {
-                        load = format!("{:.0}%", (100. * (cpu-before) / dt / f64::from(cores)).min(100.));
-                    }
+                if dt <= 2. && cores > 0 && before >= 0. && cpu >= before {
+                    load = format!("{:.0}%", (100. * (cpu-before) / dt / f64::from(cores)).min(100.));
                 }
             }
             let gpu = if panel.gpu_count > 0 {
@@ -220,7 +216,8 @@ impl Game<'_> {
                 rows.push(format!("{}×{} · 3D {scale}% · RD {}",r.config.width,r.config.height,self.streaming.radius));
             }
             if let Some(f) = self.frame_graph.summary() {
-                rows.push(format!("Engine {:.0} fps · Present {present}", f.fps));
+                rows.push(self.frame_graph.rates().map_or_else(|| "Present -- · Render --".into(),
+                    |(render,present)| format!("Present {present:.0}/s · Render {render:.0} fps")));
                 rows.push(format!("1% low {:.0} · Frame {:.2}ms", f.low_1pct_fps,f.frame_ms));
                 rows.push(format!("CPU {:.2}ms · GPU {gpu}",f.cpu_ms));
             }

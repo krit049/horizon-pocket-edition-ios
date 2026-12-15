@@ -32,6 +32,8 @@ pub(super) struct MobileControls {
     pub loaded: bool,
     #[cfg(target_os = "ios")]
     hid_sample: Option<(Instant, bool, bool)>,
+    #[cfg(target_os = "ios")]
+    hub_refresh: Option<Instant>,
     frame_at: Option<Instant>,
     was_in_menu: Option<bool>,
     /// The options changed the touch settings since they were last written (`mobile_options_apply`).
@@ -523,6 +525,11 @@ impl Game<'_> {
         #[cfg(target_os = "ios")]
         {
             use std::sync::atomic::Ordering;
+            if self.mobile.ui.floating_menu && self.mobile.ui.hub_tab == 1
+                && self.mobile.hub_refresh.is_none_or(|at| at.elapsed().as_millis() >= 200) {
+                self.mobile.hub_refresh = Some(Instant::now());
+                self.refresh_hub_shortcuts();
+            }
             if self.title.is_some() && self.pending_save.is_none()
                 && crate::ha_launcher::SAVE_TO_LAUNCHER.swap(false, Ordering::AcqRel) {
                 crate::ha_launcher::back_to_launcher();
@@ -2228,6 +2235,8 @@ impl Game<'_> {
                         !self.mobile.controls.settings.gyroscope;
                     let _ = self.mobile.controls.settings.save();
                 }
+                #[cfg(target_os = "ios")]
+                InGameMenuAction::HubQuick(i) => self.hub_shortcut(i),
                 InGameMenuAction::ToggleVirtualMouse => {
                     let next = !self.mobile.controls.settings.virtual_mouse_enabled;
                     self.mobile.controls.settings.virtual_mouse_enabled = next;
@@ -3063,4 +3072,117 @@ fn note_hub_layout(side: &'static str, scale: f32, insets: [f32; 4], width: f32,
             log::info!("Horizon: touch hub {side}: scale {scale} insets {insets:?} width {width} utility offset {offset}");
         }
     });
+}
+
+#[cfg(target_os = "ios")]
+impl Game<'_> {
+    fn save_hub_flags(&self) {
+        use crate::ha_launcher::{HUB_FOLDER, METAL_HUD, SHOW_AI, HAND_MOTION, catalog::Config};
+        use std::sync::atomic::Ordering::Relaxed;
+        if let Some(dir) = HUB_FOLDER.get() {
+            let mut c = Config::load(dir);
+            c.metal_hud = METAL_HUD.load(Relaxed);
+            c.show_ai_button = SHOW_AI.load(Relaxed);
+            c.hand_motion = HAND_MOTION.load(Relaxed);
+            c.camera_damping = crate::ha_launcher::CAMERA_DAMPING.load(Relaxed);
+            c.simple_fps = self.settings.horizon.overlay == horizon_client::graphics::Overlay::Fps;
+            if let Err(e) = c.save(dir) { log::warn!("Hub settings: {e}"); }
+        }
+    }
+
+    fn refresh_hub_shortcuts(&mut self) {
+        use crate::ha_launcher::{METAL_HUD, SHOW_AI, HAND_MOTION};
+        use horizon_gamecontroller::pocket;
+        use std::sync::atomic::Ordering::Relaxed;
+        let saved = pocket::ui(13,None);
+        if saved > 0 {
+            let n = saved-1;
+            self.mobile.controls.settings.pointer_hotspot = [(n%101) as u8,(n/101) as u8];
+            let _ = self.mobile.controls.settings.save();
+        }
+        let mut data = [0u8;50];
+        if pocket::stats(&mut data,true) {
+            let g = &mut self.settings.horizon;
+            g.stats_mask = data[49]&63;
+            for (row,bytes) in g.stats_style.iter_mut().zip(data.as_chunks::<7>().0) { *row = *bytes; }
+            g.overlay = horizon_client::graphics::Overlay::Stats;
+            g.save(&Self::game_dir());
+            METAL_HUD.store(false,Relaxed);
+            self.save_hub_flags();
+        }
+        let vi = self.settings.language == "vi_vn";
+        let tr = |a: &'static str,b: &'static str| if vi {a} else {b};
+        let flag = |v| if v {tr("Bật","On")} else {tr("Tắt","Off")};
+        let t = &self.mobile.controls.settings;
+        let overlay = match self.settings.horizon.overlay {
+            horizon_client::graphics::Overlay::Fps => "FPS",
+            horizon_client::graphics::Overlay::Stats => "Stats",
+            horizon_client::graphics::Overlay::Graph => "Graph",
+            _ => flag(false),
+        };
+        self.mobile.ui.quick_labels = [
+            format!("Metal HUD · {}", flag(METAL_HUD.load(Relaxed))),
+            format!("AI · {}",flag(SHOW_AI.load(Relaxed))),
+            format!("{} · {overlay}",tr("Bộ đếm","Counters")), tr("Chỉnh HUD ›","Edit HUD ›").into(),
+            tr("Nhập PNG/GIF ›","Import PNG/GIF ›").into(),tr("Thư viện chuột ›","Cursor gallery ›").into(),
+            tr("Chỉnh điểm bấm ›","Edit hotspot ›").into(),format!("{} · {}",tr("Đổi kiểu chuột","Context cursor"),flag(self.settings.allow_cursor_changes)),
+            format!("Hitbox +{}",t.pointer_padding),format!("{} · {}",tr("Ngưỡng kéo","Drag threshold"),3+t.pointer_slop.min(9)),
+            format!("{} · {}",tr("Hoạt ảnh tay","Hand motion"),flag(HAND_MOTION.load(Relaxed))),
+            format!("{} · {}",tr("Âm bấm","Click sound"),["1","2","3","4","5",flag(false)][(pocket::ui(1,None) as usize).min(5)]),
+            format!("{} · {}",tr("Lắc camera","Walk bob"),["100%","65%","35%","0%"][usize::from(crate::ha_launcher::CAMERA_DAMPING.load(Relaxed).min(3))]),
+            format!("{} · {}",tr("Hiệu ứng menu","Menu motion"),["1×","1.7×","0.6×",flag(false)][(pocket::ui(2,None) as usize).min(3)]),
+        ];
+    }
+
+    fn hub_shortcut(&mut self, i: usize) {
+        use crate::ha_launcher::{METAL_HUD, SHOW_AI, HAND_MOTION};
+        use horizon_client::graphics::Overlay;
+        use horizon_gamecontroller::pocket;
+        use std::sync::atomic::Ordering::Relaxed;
+        let home = horizon_client::logging::private_home();
+        match i {
+            0 => { METAL_HUD.fetch_xor(true,Relaxed); }
+            1 => { if SHOW_AI.fetch_xor(true,Relaxed) { self.ai_panel.open = false; } }
+            2 => {
+                METAL_HUD.store(false,Relaxed);
+                let g = &mut self.settings.horizon;
+                g.overlay = match g.overlay { Overlay::Off => Overlay::Fps, Overlay::Fps => Overlay::Graph,
+                    Overlay::Graph => Overlay::Stats, _ => Overlay::Off };
+                g.save(&Self::game_dir());
+            }
+            3 => {
+                let mut data = [0u8;50];
+                let g = &self.settings.horizon;
+                for (row,bytes) in g.stats_style.iter().zip(data.as_chunks_mut::<7>().0) { *bytes = *row; }
+                data[49] = g.stats_mask;
+                pocket::stats(&mut data,false);
+            }
+            4 => { horizon_gamecontroller::pick(horizon_gamecontroller::Pick::Files,Box::new(|paths| {
+                for path in paths.iter().take(32) { let _ = horizon_client::hud::custom_cursor::import(path); }
+                pocket::ui(6,None);
+            })); }
+            5 => { pocket::ui(5,Some(&home)); }
+            6 => {
+                let [x,y] = self.mobile.controls.settings.pointer_hotspot.map(|v| i32::from(v.min(100)));
+                pocket::ui(1000+x+101*y,Some(&home));
+            }
+            7 => { self.settings.allow_cursor_changes ^= true; self.settings.save(&Self::options_path()); }
+            8 | 9 => {
+                let t = &mut self.mobile.controls.settings;
+                if i==8 { t.pointer_padding = (t.pointer_padding.min(12)+2)%14; }
+                else { t.pointer_slop = (t.pointer_slop.min(9)+1)%10; }
+                let _ = t.save();
+            }
+            10 => { HAND_MOTION.fetch_xor(true,Relaxed); }
+            11 => { pocket::ui(3,None); }
+            12 => {
+                let damping = &crate::ha_launcher::CAMERA_DAMPING;
+                damping.store((damping.load(Relaxed)+1)%4,Relaxed);
+            }
+            13 => { pocket::ui(4,None); }
+            _ => {}
+        }
+        self.mobile.hub_refresh = None;
+        if matches!(i,0..=2|10|12) { self.save_hub_flags(); }
+    }
 }

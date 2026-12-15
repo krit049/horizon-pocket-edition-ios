@@ -34,6 +34,8 @@ pub struct TouchUi {
     pub pause_in_background: bool,
     pub expanded: bool,
     pub floating_menu: bool,
+    #[cfg(target_os = "ios")]
+    pub quick_labels: [String; 14],
     pub floating_drag: Option<(u64, [f32; 2], bool)>,
     /// Where the player put the virtual mouse's LMB and RMB (the touch settings'
     /// `mouse_buttons_pos`); none: their factory place.
@@ -125,6 +127,8 @@ impl Default for TouchUi {
             pause_in_background: true,
             expanded: false,
             floating_menu: false,
+            #[cfg(target_os = "ios")]
+            quick_labels: Default::default(),
             floating_drag: None,
             mouse_buttons_pos: None,
             mouse_grip: None,
@@ -235,6 +239,8 @@ pub enum InGameMenuAction {
     ToggleShieldButton,
     ToggleGyro,
     ToggleVirtualMouse,
+    #[cfg(target_os = "ios")]
+    HubQuick(usize),
     ToggleSprintMode,
     ToggleInventoryControls,
     ToggleVibrate,
@@ -668,6 +674,14 @@ pub fn draw_pointer(batch: &mut HudBatch, atlas: &HudAtlas, cursor: (f32, f32), 
         ],
         fill,
     );
+}
+
+const QUICK_HEIGHT: f32 = if cfg!(target_os = "ios") { 294. } else { 0. };
+
+#[cfg(target_os = "ios")]
+fn quick_rect(i: usize, x: f32, y: f32, w: f32) -> [f32;4] {
+    let width = (w-8.)/2.;
+    [x+(i%2) as f32*(width+8.), y+134.+(i/2) as f32*42., width,36.]
 }
 
 impl TouchUi {
@@ -2745,7 +2759,7 @@ impl TouchUi {
             // Check if touch started on the Sensitivity slider card in Tab 1 (Controls)
             if self.hub_tab == 1 && inside(content_pane) {
                 let body_y = body_top - self.hub_scroll;
-                let sens_card_y = body_y + 148.0;
+                let sens_card_y = body_y + QUICK_HEIGHT + 148.0;
                 let track_r = [cx, sens_card_y, cw, 50.0];
                 if inside(track_r) {
                     self.sensitivity_dragging = true;
@@ -2925,7 +2939,11 @@ impl TouchUi {
                     return Some(InGameMenuAction::Close);
                 }
 
-                // Sensitivity Slider card (y = body_y + 148.0, h = 50.0)
+                #[cfg(target_os = "ios")]
+                for i in 0..self.quick_labels.len() {
+                    if inside(quick_rect(i,cx,body_y,cw)) { return Some(InGameMenuAction::HubQuick(i)); }
+                }
+                let body_y = body_y + QUICK_HEIGHT;
                 let sens_y = body_y + 148.0;
                 if inside([cx, sens_y, cw, 50.0]) {
                     let sl_x = cx + 10.0;
@@ -3343,7 +3361,7 @@ impl TouchUi {
         let tab_slide = (1.0 - tab_ease) * 14.0;
         let content_height = match self.hub_tab {
             0 => 502.0,
-            1 => 430.0,
+            1 => 430.0 + QUICK_HEIGHT,
             2 => 470.0,
             // Horizon PE: with the hotbar size slider's card and the magnifier's row among the rows.
             3 => 512.0,
@@ -3729,6 +3747,15 @@ impl TouchUi {
                     );
                 }
 
+                #[cfg(target_os = "ios")]
+                for (i,label) in self.quick_labels.iter().enumerate() {
+                    let rect = quick_rect(i,cx,body_y,cw);
+                    let [x,y,w,h] = rect;
+                    ui.rounded(x,y,w,h,10.,card_bg);
+                    ui.border(x,y,w,h,10.,border_c);
+                    ui.centered_fit(Face::SemiBold,10.8,[x+5.,y,w-10.,h],text_c,label);
+                }
+                let body_y = body_y + QUICK_HEIGHT;
                 // 3. Sensitivity Slider Card
                 ui.text(
                     Face::SemiBold,

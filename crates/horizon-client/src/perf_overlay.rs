@@ -26,6 +26,8 @@ pub struct FrameSummary {
 
 #[derive(Default)]
 pub struct FrameGraph {
+    #[cfg(target_os = "ios")]
+    rates: RateWindow,
     /// Frame, CPU and GPU milliseconds of recent frames, oldest first.
     frames: VecDeque<(f32, f32, f32)>,
     /// Frame milliseconds over a longer window, for the 1% low.
@@ -34,12 +36,65 @@ pub struct FrameGraph {
     /// the numbers above were measured at a resolution that moves.
     pub dynamic_scale: Option<u32>,
 }
+// Count render completions and surface submissions over the same wall-clock
+// interval. A fixed number of frames would take much longer to age out at 60 Hz.
+#[cfg(any(target_os = "ios", test))]
+#[derive(Default)]
+struct RateWindow {
+    start: Option<(std::time::Instant, u64)>,
+    rendered: u32,
+    sample: Option<(f32, f32)>,
+}
+
+#[cfg(any(target_os = "ios", test))]
+impl RateWindow {
+    fn record(&mut self, now: std::time::Instant, presented: u64) {
+        let (at, before) = *self.start.get_or_insert((now,presented));
+        let elapsed = now.duration_since(at).as_secs_f32();
+        if elapsed > 0. { self.rendered += 1; }
+        if elapsed >= 0.5 {
+            self.sample = (elapsed <= 1.5).then(|| (self.rendered as f32 / elapsed,
+                presented.wrapping_sub(before) as f32 / elapsed));
+            self.start = Some((now,presented));
+            self.rendered = 0;
+        }
+    }
+}
+
+#[test]
+fn offscreen_frames_are_not_presents() {
+    use std::time::{Duration, Instant};
+    let start = Instant::now();
+    let mut rate = RateWindow::default();
+    for i in 0..=150 {
+        rate.record(start+Duration::from_secs_f64(i as f64/300.),i/5);
+    }
+    assert_eq!(rate.sample,Some((300.,60.)));
+    for i in 1..=30 {
+        rate.record(start+Duration::from_secs_f64(0.5+i as f64/60.),30+i);
+    }
+    assert_eq!(rate.sample,Some((60.,60.)));
+    rate.record(start+Duration::from_secs(10),61);
+    assert_eq!(rate.sample,None);
+}
+
 impl FrameGraph {
+    #[cfg(target_os = "ios")]
+    pub fn rates(&self) -> Option<(f32,f32)> { self.rates.sample }
+
+    #[cfg(target_os = "ios")]
+    fn fps_label(&self) -> String {
+        self.rates.sample.map_or_else(|| "Present -- · Render --".into(), |(render,present)|
+            format!("Present {present:.0}/s · Render {render:.0} fps"))
+    }
+
     #[cfg(target_os = "ios")]
     pub fn recent_ms(&self) -> impl Iterator<Item = f32> + '_ {
         self.frames.iter().rev().take(64).map(|f| f.0)
     }
     pub fn record(&mut self, frame_ms: f32, cpu_ms: f32, gpu_ms: Option<f32>) {
+        #[cfg(target_os = "ios")]
+        self.rates.record(std::time::Instant::now(), horizon_client_render::gfx::SURFACE_PRESENTS.load(std::sync::atomic::Ordering::Relaxed));
         let gpu = gpu_ms.unwrap_or_else(|| self.frames.back().map_or(0.0, |f| f.2));
         if self.frames.len() == HISTORY {
             self.frames.pop_front();
@@ -81,7 +136,11 @@ impl FrameGraph {
         if matches!(mode, Overlay::Off | Overlay::Stats) || self.frames.is_empty() {
             return;
         }
+        #[cfg(not(target_os = "ios"))]
         let frame = self.frames.iter().map(|f| f.0).sum::<f32>() / self.frames.len() as f32;
+        #[cfg(target_os = "ios")]
+        let line = self.fps_label();
+        #[cfg(not(target_os = "ios"))]
         let line = format!("{:.0} fps", 1000.0 / frame.max(0.001));
         let width = atlas.font.width(&line) + 6.0;
         let x = batch.width - width - 2.0;
@@ -106,6 +165,9 @@ impl FrameGraph {
         let worst = self.frames.iter().map(|f| f.0).fold(0.0f32, f32::max);
         let gpu_time = if gpu > 0. { format!("{gpu:.1} ms") } else { "—".into() };
         let lines = [
+            #[cfg(target_os = "ios")]
+            self.fps_label(),
+            #[cfg(not(target_os = "ios"))]
             match self.dynamic_scale {
                 Some(scale) => format!("{:.0} fps  res {scale}%", 1000.0 / frame.max(0.001)),
                 None => format!("{:.0} fps", 1000.0 / frame.max(0.001)),
