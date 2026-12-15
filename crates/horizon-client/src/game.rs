@@ -232,6 +232,7 @@ const AUTO_UPLOADS_AT_ONCE: usize = 8;
 /// In-game AI control panel state (iOS).
 #[derive(Clone, Debug, Default)]
 pub(super) struct AiPanelState {
+    pub answer_page: usize,
     pub open: bool,
     pub collapsed: bool,
     pub goal: String,

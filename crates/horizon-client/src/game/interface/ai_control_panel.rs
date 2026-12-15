@@ -232,7 +232,7 @@ impl Game<'_> {
         };
         batch.fill(&self.gui.atlas, gx, gy - 2.0, gw, 16.0, goal_bg);
         let goal_text = if self.ai_panel.goal.is_empty() && !self.ai_panel.focus_goal {
-            if vi { "Yêu cầu AI làm gì..." } else { "Tell the AI what to do..." }
+            "/ask · /offline · /hybrid"
         } else {
             &self.ai_panel.goal
         };
@@ -329,6 +329,17 @@ impl Game<'_> {
         batch.text(&self.gui.atlas, if vi { "Nhật ký:" } else { "Log:" }, px + PAD, ly, 0xFFA0A0A0, true);
         let log_y = ly + 12.0;
         let max_lines = ((panel_h - (log_y - py) - 6.0) / 10.0).floor().max(1.0) as usize;
+        if self.ai_panel.status == "Chat" {
+            let chars: Vec<_> = self.ai_panel.log.replace('\n', " ").chars().collect();
+            let pages = chars.len().div_ceil(38 * max_lines).max(1);
+            let page = self.ai_panel.answer_page % pages;
+            self.ai_panel.answer_page = page;
+            batch.text(&self.gui.atlas, &format!("<  {} / {}  >",page+1,pages),px+155.,ly,0xFF88DDFF,true);
+            for (i,line) in chars.chunks(38).skip(page*max_lines).take(max_lines).enumerate() {
+                batch.text(&self.gui.atlas,&line.iter().collect::<String>(),px+PAD,log_y+i as f32*10.,0xFFEEEEEE,true);
+            }
+            return;
+        }
         let lines: Vec<&str> = self.ai_panel.log.lines().rev().take(max_lines).collect();
         for (i, line) in lines.into_iter().rev().enumerate() {
             batch.text(
@@ -431,6 +442,10 @@ impl Game<'_> {
             return true;
         }
 
+        if self.ai_panel.status == "Chat" && y >= by2+28. {
+            if x < px+pw*0.5 { self.ai_panel.answer_page = self.ai_panel.answer_page.saturating_sub(1); }
+            else { self.ai_panel.answer_page = self.ai_panel.answer_page.saturating_add(1); }
+        }
         // Clicked inside panel but not on a control: consume.
         self.ai_panel.focus_goal = false;
         self.ai_panel.focus_json = false;
@@ -448,6 +463,7 @@ impl Game<'_> {
                 self.ai_panel.status = "Goal is empty.".to_owned();
                 return;
             }
+            self.ai_panel.answer_page = 0;
             match (hook.start_goal)(goal) {
                 Ok(()) => self.ai_panel.status = "Starting...".to_owned(),
                 Err(e) => self.ai_panel.status = format!("Error: {e}"),

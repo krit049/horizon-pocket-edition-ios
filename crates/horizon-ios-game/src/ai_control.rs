@@ -1140,6 +1140,34 @@ pub fn parse_anthropic_response(body: &Value) -> Result<ModelReply, String> {
 // iOS runtime: settings storage, Keychain, worker, bridge execution.
 // ---------------------------------------------------------------------------
 
+/// Exact local grammar: never guess a game action from a chat question.
+#[cfg(any(target_os = "ios", test))]
+fn local_action(input: &str) -> Option<Value> {
+    let text = input.trim().to_lowercase();
+    let parts = text.split_whitespace().collect::<Vec<_>>();
+    let (dir, seconds) = match parts.as_slice() {
+        ["trạng", "thái"] | ["state"] => return Some(json!({"command":"state"})),
+        ["dừng" | "stop"] => return Some(json!({"command":"release"})),
+        ["look" | "nhìn", yaw, pitch] => {
+            let yaw = yaw.parse::<f64>().ok()?;
+            let pitch = pitch.parse::<f64>().ok()?;
+            if !yaw.is_finite() || !(-90.0..=90.0).contains(&pitch) { return None; }
+            return Some(json!({"command":"look","args":{"yaw":yaw,"pitch":pitch}}));
+        }
+        [dir] => (*dir,1.),
+        [dir, sec] | [dir, sec, "s" | "giây"] => (*dir,sec.parse::<f64>().ok()?),
+        _ => return None,
+    };
+    if !(0.1..=10.).contains(&seconds) { return None; }
+    let direction = match dir {
+        "tiến" | "forward" | "chạy" | "run" | "nhảy" | "jump" => "forward",
+        "lùi" | "back" => "back", "trái" | "left" => "left", "phải" | "right" => "right",
+        _ => return None,
+    };
+    Some(json!({"command":"move","args":{"direction":direction,"seconds":seconds,
+        "sprint":matches!(dir,"chạy"|"run"),"jump":matches!(dir,"nhảy"|"jump")}}))
+}
+
 #[cfg(target_os = "ios")]
 mod ios_runtime {
     use std::fs::{self, OpenOptions};
@@ -1166,6 +1194,7 @@ mod ios_runtime {
         step: u32,
         log: VecDeque<String>,
         log_bytes: usize,
+        answer: Option<String>,
         cancel: Option<Arc<AtomicBool>>,
     }
 
@@ -1292,7 +1321,7 @@ mod ios_runtime {
     fn push_log(state: &mut RuntimeState, line: impl Into<String>) {
         let mut line = line.into();
         if line.len() > 1000 {
-            line.truncate(1000);
+            line.truncate(line.floor_char_boundary(1000));
             line.push_str("...");
         }
         append_log_file(&line);
@@ -1392,6 +1421,7 @@ mod ios_runtime {
 
     pub fn log_text() -> String {
         let state = lock_state();
+        if let Some(answer) = &state.answer { return answer.clone(); }
         state.log.iter().cloned().collect::<Vec<_>>().join("\n")
     }
 
@@ -1439,6 +1469,7 @@ mod ios_runtime {
         settings: &AiControlSettings,
         messages: &[ChatMessage],
         api_key: &str,
+        chat_only: bool,
     ) -> Result<ModelReply, String> {
         settings.validate().map_err(|e| e.to_string())?;
         let url = settings.endpoint_for_request();
@@ -1446,10 +1477,15 @@ mod ios_runtime {
             settings.timeout_seconds.clamp(5, MAX_TIMEOUT_SECS),
         ));
         let agent = build_http_agent(timeout);
-        let (body, is_anthropic) = match settings.api_format {
+        let (mut body, is_anthropic) = match settings.api_format {
             ApiFormat::OpenAiCompatible => (build_openai_request(settings, messages), false),
             ApiFormat::AnthropicMessages => (build_anthropic_request(settings, messages), true),
         };
+        if chat_only && let Some(obj) = body.as_object_mut() {
+            obj.remove("tools");
+            obj.remove("tool_choice");
+            obj.remove("temperature");
+        }
         let body_text =
             serde_json::to_string(&body).map_err(|e| format!("serialize request: {e}"))?;
         let mut req = agent.post(&url).set("content-type", "application/json");
@@ -1540,7 +1576,7 @@ mod ios_runtime {
                 let messages = vec![ChatMessage::User {
                     content: "Reply with a JSON object: {\"commands\":[],\"done\":true,\"note\":\"ok\"}. No other text.".to_owned(),
                 }];
-                let result = match provider_request(&test_settings, &messages, &key)
+                let result = match provider_request(&test_settings, &messages, &key, false)
                     .map_err(|e| redact_api_key(&e, &key))
                 {
                     Ok(reply) => {
@@ -1675,7 +1711,21 @@ mod ios_runtime {
                 "Goal is too long (max {MAX_GOAL_CHARS} characters)."
             ));
         }
-        let (settings, key) = {
+        let (mode, input) = if goal.starts_with('/') {
+            let (mode,input) = goal.split_once(char::is_whitespace).ok_or("/ask, /offline, /hybrid, /cloud + text")?;
+            if !matches!(mode,"/ask"|"/offline"|"/hybrid"|"/cloud") { return Err("Unknown AI mode".into()); }
+            (mode,input.trim())
+        } else { ("/cloud",goal.as_str()) };
+        if matches!(mode,"/offline"|"/hybrid") {
+            if let Some(cmd) = local_action(input) {
+                return start_local(cmd.to_string(), "Offline");
+            }
+            if mode == "/offline" { return Err("Offline: tiến 2, lùi, trái, phải, chạy, nhảy, nhìn 90 0, trạng thái".into()); }
+        }
+        let goal = input.to_owned();
+        let ask = mode == "/ask";
+        let hybrid = mode == "/hybrid";
+        let (mut settings, key) = {
             let state = lock_state();
             (state.settings.clone().normalized(), state.has_api_key)
         };
@@ -1695,23 +1745,48 @@ mod ios_runtime {
                 return Err("AI control is already running. Stop it first.".into());
             }
             state.running = true;
-            state.goal = goal.clone();
+            state.answer = None;
+            state.goal = if ask { "(chat)".into() } else { goal.clone() };
             state.status = "Starting...".to_owned();
             state.last_error = None;
             state.step = 0;
             state.cancel = Some(cancel.clone());
-            push_log(&mut state, format!("Goal: {}", goal));
+            if !ask { push_log(&mut state, format!("Goal: {}", goal)); }
         }
 
         let state_arc = Arc::clone(&manager().state);
         std::thread::Builder::new()
             .name("horizon-ai-control".into())
-            .spawn(move || worker_loop(state_arc, settings, api_key, goal, cancel))
+            .spawn(move || {
+                if ask {
+                    // No game snapshot, command tools, execution or on-disk chat logs.
+                    settings.system_prompt = "Answer in the user’s language, briefly, in plain text. No game actions.".into();
+                    let messages = [ChatMessage::User { content: goal }];
+                    let reply = provider_request(&settings, &messages, &api_key, true);
+                    let mut state = lock_state_arc(&state_arc);
+                    state.running = false;
+                    state.cancel = None;
+                    if cancel.load(Ordering::Relaxed) { state.status = "Stopped.".into(); return; }
+                    let text = match reply {
+                        Ok(r) => r.text,
+                        Err(e) => redact_api_key(&e, &api_key),
+                    };
+                    state.status = "Chat".into();
+                    state.answer = Some(text.chars().take(4096).collect());
+                    return;
+                }
+                if hybrid { settings.max_steps = 1; }
+                worker_loop(state_arc, settings, api_key, goal, cancel);
+            })
             .map_err(|e| format!("failed to start AI worker: {e}"))?;
         Ok(())
     }
 
     pub fn start_json(json_text: String) -> Result<(), String> {
+        start_local(json_text, "Manual JSON")
+    }
+
+    fn start_local(json_text: String, label: &str) -> Result<(), String> {
         let plan = parse_plan_json(&json_text)?;
         if plan.commands.is_empty() {
             return Err("JSON contains no commands.".into());
@@ -1723,14 +1798,15 @@ mod ios_runtime {
                 return Err("AI control is already running. Stop it first.".into());
             }
             state.running = true;
-            state.goal = "(manual JSON)".to_owned();
+            state.answer = None;
+            state.goal = label.to_owned();
             state.status = "Running manual commands...".to_owned();
             state.last_error = None;
             state.step = 0;
             state.cancel = Some(cancel.clone());
             push_log(
                 &mut state,
-                format!("Manual JSON: {} command(s).", plan.commands.len()),
+                format!("{label}: {} command(s).", plan.commands.len()),
             );
         }
         let state_arc = Arc::clone(&manager().state);
@@ -1810,7 +1886,7 @@ mod ios_runtime {
                 s.status = format!("Thinking (step {step}/{max_steps})...");
             }
 
-            let reply = match provider_request(&settings, &messages, &api_key)
+            let reply = match provider_request(&settings, &messages, &api_key, false)
                 .map_err(|e| redact_api_key(&e, &api_key))
             {
                 Ok(r) => r,
@@ -2076,6 +2152,16 @@ pub fn on_app_panic() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_commands_are_bounded_and_validated() {
+        for line in ["tiến 2 giây", "trái", "look 90 0", "chạy 1", "state", "dừng"] {
+            assert!(parse_plan_value(&local_action(line).unwrap()).is_ok());
+        }
+        for line in ["tiến 100", "nhìn 0 91", "forward NaN", "what is left?"] {
+            assert!(local_action(line).is_none());
+        }
+    }
 
     #[test]
     fn parse_plan_accepts_full_schema() {
