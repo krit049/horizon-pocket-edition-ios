@@ -316,7 +316,7 @@ test("a failed build says where it failed and waits an hour", async () => {
   assert.equal(old.asked.filter((a) => a.method === "POST").length, 1);
 });
 
-test("a build GitHub had no machine for is started again, a few times", async () => {
+test("polling a runner failure never enqueues another build", async () => {
   const key = await buildKey(TAG, ["appleskin@3.0.1", "waymap@1.2.0"]);
   // As GitHub lists it: the run failed, its build job cancelled with no step ever run.
   const unstarted = (more = {}, most = {}) =>
@@ -342,21 +342,14 @@ test("a build GitHub had no machine for is started again, a few times", async ()
       ...most,
     });
   const reruns = (g) => g.asked.filter((a) => a.pathname.endsWith("/rerun-failed-jobs")).length;
-  // The app that waits reads the state: that starts the same run again, once, and counts for
-  // nobody's day.
   const first = unstarted();
   const e = env();
-  const read = await handle(get(`/v1/build/${key}`), e, first.fetcher, NOW);
-  assert.deepEqual(await read.json(), { key, state: "queued" });
-  assert.equal(reruns(first), 1);
-  const again = await handle(get(`/v1/build/${key}`), e, first.fetcher, NOW);
-  assert.deepEqual(await again.json(), { key, state: "queued" });
-  const asked = await handle(asking(), e, first.fetcher, NOW);
-  assert.equal((await asked.json()).state, "queued");
-  assert.equal(reruns(first), 1);
-  assert.deepEqual([...e.LIMITS.map.keys()], [`r:${key}`]);
+  for (let i = 0; i < 3; i++) {
+    const read = await handle(get(`/v1/build/${key}`), e, first.fetcher, NOW);
+    assert.equal((await read.json()).state, "failed");
+  }
+  assert.equal(reruns(first), 0);
   assert.equal(first.asked.filter((a) => a.pathname.endsWith("/dispatches")).length, 0);
-  // The third try was the last: then it failed, and says what it was.
   const last = unstarted({ run_attempt: 3 });
   const told = await handle(get(`/v1/build/${key}`), env(), last.fetcher, NOW);
   assert.deepEqual(await told.json(), {
@@ -997,7 +990,7 @@ test("a build stopped and asked for again at once is a new build, not the one be
   assert.ok(posts(listed.asked).at(-1).pathname.endsWith("/runs/41/cancel"));
 });
 
-test("a build GitHub had no machine for is started again in the builder too", async () => {
+test("builder polling also leaves failed runs alone", async () => {
   const key = await buildKey(TAG, MODS);
   const { fetcher, asked } = github({
     builder: { ref: "main", tags: [TAG] },
@@ -1017,10 +1010,8 @@ test("a build GitHub had no machine for is started again in the builder too", as
   const e = env();
   e.LIMITS.map.set(`w:${key}`, "b");
   const response = await handle(get(`/v1/build/${key}`), e, fetcher, NOW);
-  assert.deepEqual(await response.json(), { key, state: "queued" });
-  const again = posts(asked);
-  assert.equal(again.length, 1);
-  assert.ok(again[0].pathname.endsWith("/runs/31/rerun-failed-jobs"));
+  assert.equal((await response.json()).state, "failed");
+  assert.equal(posts(asked).length, 0);
 });
 
 test("a file a pull request's run kept under a build's name is nobody's build", async () => {

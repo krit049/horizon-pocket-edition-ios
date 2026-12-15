@@ -549,38 +549,13 @@ jobs:
           retention-days: ${{ inputs.retention || 30 }}
           if-no-files-found: error
 
-  # This port's code and Starling's must be warning-free on iOS; the vendored UIKit backend and
-  # registry crates are shown, not failed on. On a Mac of its own beside the build: clippy compiles
-  # in its own (check) mode and reuses none of the build's, so the .ipa waited 18 minutes for it
-  # in the same job and now does not; the run still fails on what it finds.
-  lint:
-    needs: stage
-    if: ${{ inputs.edition != 'experimental-26.4' && !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && !inputs.mods && !inputs.catalog_mods }}
-    runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 120
-    env:
-      IOS_TARGET: aarch64-apple-ios
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Check the Apple toolchain
-        run: bash tools/ci/ios-toolchain.sh
-      - name: Install Rust and its iOS standard library
-        run: |
-          bash tools/ci/rustup_install.sh --profile minimal --component clippy --target "$IOS_TARGET"
-          rustc --version
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: ios-lint-${{ env.IOS_TARGET }}
-          cache-on-failure: true
+      # Reuse the IPA runner and its Clippy toolchain after artifact upload.
       - name: Lint the game for iOS
+        if: ${{ !inputs.mods && !inputs.catalog_mods && !inputs.artifact }}
         run: |
+          status=0
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
-            --message-format short 2>&1 | tee clippy.log || true
+            --message-format short 2>&1 | tee clippy.log || status=$?
           issues=$(grep -E '^(crates|launcher)/[^:]+:[0-9]+:[0-9]+: (warning|error)' clippy.log || true)
           if [ -n "$issues" ]; then
             while IFS= read -r line; do
@@ -589,6 +564,7 @@ jobs:
             echo '::error::clippy found the problems above in the game'
             exit 1
           fi
+          exit "$status"
 
   simulator:
     needs: stage

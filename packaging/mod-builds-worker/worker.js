@@ -42,8 +42,6 @@ const STARTED_TTL = 180;
 // The catalog's mods a build can take (the repository's packaging/ios/catalog-buildable.json, on
 // its main branch): read at most this often.
 const BUILDABLE_FRESH_MS = 10 * 60 * 1000;
-// A build GitHub found no machine for is started again by itself, this many times in all.
-const MOST_ATTEMPTS = 3;
 /// The lists read, by repository: { at, ids }.
 export const buildableLists = new Map();
 // Which releases the mod builder builds (packaging/ios/mod-builder.json): read at most this often,
@@ -372,23 +370,7 @@ export async function state(api, kv, key, plan = async () => null) {
     // mods can be built again at once.
     if (kv && (await kv.get(`c:${key}`)) === String(latest.id)) return { key, state: "none" };
     const why = await failure(api, latest.id);
-    // A build no machine took is started again, the same run: whoever asks next (the app that
-    // waits for it reads its state every little while) sets it going, a few times at most. A
-    // run someone cancelled by hand is left alone.
-    if (
-      kv &&
-      why.unstarted &&
-      latest.conclusion === "failure" &&
-      (latest.run_attempt ?? 1) < MOST_ATTEMPTS
-    ) {
-      // GitHub lists the run as queued a moment after it is asked to: meanwhile it is remembered.
-      if (await kv.get(`r:${key}`)) return { key, state: "queued" };
-      const again = await api(`/actions/runs/${latest.id}/rerun-failed-jobs`, { method: "POST" });
-      if (again.ok) {
-        await kv.put(`r:${key}`, "1", { expirationTtl: STARTED_TTL });
-        return { key, state: "queued" };
-      }
-    }
+    // Status polling must not enqueue builds.
     return { key, state: "failed", since: latest.updated_at, reason: why.reason };
   }
   // Asked for a moment ago, not listed yet.
