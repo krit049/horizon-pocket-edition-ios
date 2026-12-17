@@ -1470,7 +1470,9 @@ impl Game<'_> {
         let held = fullbright_held(
             self.remote.as_ref().map(|_| self.integrated.is_some()),
             self.replay.playing(),
-        );
+        ) && !self
+            .server_address()
+            .is_some_and(horizon_client::android_controls::wide_hits::own_server);
         self.settings.fullbright_held = held;
         if let Some(r) = self.renderer.as_mut() {
             r.fullbright = self.settings.extras.fullbright && !held;

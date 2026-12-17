@@ -241,3 +241,42 @@ impl Game<'_> {
         }
     }
 }
+
+/// Horizon PE: the most ghost blocks drawn in a frame, and their colour (white, about 60% opaque).
+const MAX_GHOSTS: usize = 1500;
+const GHOST_TINT: u32 = 0x99FF_FFFF;
+
+impl Game<'_> {
+    /// Horizon PE: the blocks native mods ask to see where they are not built yet (a schematic's
+    /// missing blocks), as their real models, see-through and fully lit, in the translucent item
+    /// material so what stands behind them shows.
+    pub(super) fn ghost_block_geometry(&self, camera: glam::DVec3, out: &mut Vec<Vertex>) {
+        let mut ghosts = Vec::new();
+        self.native_ghost_blocks(&mut ghosts);
+        for (at, state) in ghosts.into_iter().take(MAX_GHOSTS) {
+            let corner = glam::DVec3::from_array(at.map(f64::from)) - camera;
+            let pose = glam::DMat4::from_translation(corner).as_mat4();
+            let packed = (15 * 16) | ((15 * 16) << 8);
+            let seed = BlockPos::new(at[0], at[1], at[2]);
+            let tint = self.particle_sprite(state, at).map(|(_, tint)| tint);
+            let start = out.len();
+            self.block_model_vertices(
+                state,
+                horizon_core::random::position_seed(seed),
+                pose,
+                packed,
+                false,
+                out,
+            );
+            let tint = tint.map(horizon_client::mobs::render::abgr);
+            for vertex in &mut out[start..] {
+                if let Some(tint) = tint {
+                    vertex.color = horizon_client::hud_layout::multiply(vertex.color, tint);
+                }
+                vertex.color = horizon_client::hud_layout::multiply(vertex.color, GHOST_TINT);
+                vertex.layer =
+                    (vertex.layer & !0xffff) | horizon_client::gfx::TRANSLUCENT_ITEM_OVERLAY;
+            }
+        }
+    }
+}

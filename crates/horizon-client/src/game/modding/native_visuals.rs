@@ -47,6 +47,15 @@ fn rim_target_valid(
 }
 
 impl Game<'_> {
+    /// Horizon PE: the blocks native mods want drawn see-through where they are not built yet (a
+    /// schematic's missing blocks): where, and which state. Mods add to `ghosts` at its head.
+    pub(crate) fn native_ghost_blocks(
+        &self,
+        ghosts: &mut Vec<([i32; 3], horizon_world::registry::BlockStateId)>,
+    ) {
+        let _ = ghosts;
+    }
+
     /// Frame-local requests never persist after a mod is removed or a world changes.
     pub(super) fn native_frame_visuals(
         &self,

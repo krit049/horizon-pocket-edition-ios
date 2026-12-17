@@ -2026,12 +2026,129 @@ def _normalize_text_newlines(files: dict[str, bytes]) -> dict[str, bytes]:
     return out
 
 
+def _adapt_jei_hzn(files: dict[str, bytes]) -> None:
+    """Horizon PE: JEI 0.10.12 against this build's mod API, which has no clip stack on
+    `DrawContext`, no `MenuRef::slot_kinds` / `MenuSlotKind` and no transfer by recipe id.
+    The search text and panel edges draw unclipped; a station transfer quick-moves from the
+    player's 36 slots at the menu's end (JEI's own fallback when slots are unnamed); a transfer
+    by recipe id says it isn't available here."""
+
+    def edit(name: str, pairs: list[tuple[str, str]]) -> None:
+        text = files[name].decode("utf-8")
+        for old, new in pairs:
+            if old not in text:
+                raise SystemExit(f"ios_native_sdk_ports: jei_hzn {name}: {old!r} not found")
+            text = text.replace(old, new)
+        files[name] = text.encode("utf-8")
+
+    edit("src/render.rs", [
+        ("if draw.push_clip(clip).is_ok() {", "if { let _ = clip; true } {"),
+        ("if draw.push_clip(edge).is_ok() {", "if { let _ = edge; true } {"),
+        ("let _ = draw.pop_clip();", ""),
+    ])
+    edit("src/ui.rs", [
+        ("host.transfer_recipe_id(&id, max);\n                Ok(Some(format!(\"Transfer requested: {id}\")))",
+         "let _ = max;\n                Ok(Some(format!(\"Recipe transfer is not available in this build: {id}\")))"),
+        ("menu.slot_kinds(host)", "menu.slot_count(host).map(|n| vec![(); n])"),
+        ("matches!(kinds[slot], mod_api::MenuSlotKind::Player(_))", "{ let _ = &kinds[slot]; false }"),
+    ])
+
+
+MUSICA_COMPAT_RS = r'''
+/// Horizon PE: what this build's mod API lacks, made from what it has. A gradient is drawn as
+/// bands of `fill`; there is no clip stack, so clipped text draws unclipped; the corner check
+/// keeps the widget where the player put it.
+trait PeDrawCompat {
+    fn fill_gradient(&mut self, rect: [f32; 4], top: u32, bottom: u32);
+    fn push_clip(&mut self, rect: [f32; 4]) -> Result<(), ()>;
+    fn pop_clip(&mut self) -> Result<(), ()>;
+}
+
+impl<T: DrawContext + ?Sized> PeDrawCompat for T {
+    fn fill_gradient(&mut self, rect: [f32; 4], top: u32, bottom: u32) {
+        let bands = ((rect[3] / 2.0).ceil() as usize).clamp(1, 16);
+        let h = rect[3] / bands as f32;
+        for i in 0..bands {
+            let t = if bands == 1 { 0.0 } else { i as f32 / (bands - 1) as f32 };
+            let mix = |shift: u32| -> u32 {
+                let a = ((top >> shift) & 0xff) as f32;
+                let b = ((bottom >> shift) & 0xff) as f32;
+                ((a * (1.0 - t) + b * t).round() as u32) & 0xff
+            };
+            let color = (mix(24) << 24) | (mix(16) << 16) | (mix(8) << 8) | mix(0);
+            self.fill([rect[0], rect[1] + h * i as f32, rect[2], h], color);
+        }
+    }
+
+    fn push_clip(&mut self, _rect: [f32; 4]) -> Result<(), ()> {
+        Err(())
+    }
+
+    fn pop_clip(&mut self) -> Result<(), ()> {
+        Ok(())
+    }
+}
+
+trait PeHostCompat {
+    fn native_corner_shown(&self, corner: mod_api::Corner) -> bool;
+}
+
+impl<T: ClientHost + ?Sized> PeHostCompat for T {
+    fn native_corner_shown(&self, _corner: mod_api::Corner) -> bool {
+        true
+    }
+}
+'''
+
+
+def _adapt_musica(files: dict[str, bytes]) -> None:
+    """Horizon PE: Show the Lyrics Horizon (musica 1.14.4), a WebAssembly mod an iPhone can't run,
+    built from its own Rust source as a native catalog mod. Its manifest's [wasm] table becomes a
+    [native] one and mod.wasm is dropped; against this build's mod API the gradients are drawn in
+    bands, clipping is skipped, photo mode says it isn't available and the beat-swaying camera
+    (a hook this build lacks) is left out."""
+    import re
+
+    files.pop("mod.wasm", None)
+    manifest = files["horizon-mod.toml"].decode("utf-8")
+    start = manifest.index("[wasm]")
+    rest = manifest[start + len("[wasm]"):]
+    nxt = re.search(r"^\[", rest, re.M)
+    end = start + len("[wasm]") + (nxt.start() if nxt else len(rest))
+    native = ('[native]\ngame = "26.3"\nhorizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"\n'
+              'mixins = "5a64af938ec86b00d53d16a408aabc0038fb3e57"\n')
+    files["horizon-mod.toml"] = (manifest[:start] + native + manifest[end:]).encode("utf-8")
+
+    lib = files["src/lib.rs"].decode("utf-8")
+
+    def swap(old: str, new: str) -> None:
+        nonlocal lib
+        if old not in lib:
+            raise SystemExit(f"ios_native_sdk_ports: musica src/lib.rs: {old[:60]!r} not found")
+        lib = lib.replace(old, new, 1)
+
+    swap("use mod_api::*;\n", "use mod_api::*;\n" + MUSICA_COMPAT_RS)
+    swap('''            let msg = match host.request_screenshot() {
+                Ok(()) => "Foto guardada en la carpeta screenshots",
+                Err(mod_api::ScreenshotError::Busy) => "Espera, ya se está sacando una foto",
+                Err(mod_api::ScreenshotError::BudgetExhausted) => "Ya sacaste demasiadas fotos en esta sesión",
+                Err(_) => "No se pudo sacar la foto",
+            };''', '''            let msg = "Photo mode isn't available in this build";''')
+    head = "    // The camera sways side to side with the beat, if the player wants it.\n    fn camera_roll("
+    at = lib.index(head)
+    close = lib.index("\n    }\n", at) + len("\n    }\n")
+    lib = lib[:at] + lib[close:]
+    files["src/lib.rs"] = lib.encode("utf-8")
+
+
 ADAPTERS = {
     ("universal_viewer", "0.2.1"): _adapt_universal_viewer,
     ("freecam_plus", "2.0.1"): _adapt_freecam_plus,
     ("living_hands", "1.0.1"): _adapt_living_hands,
     ("earshot", "2.1.3"): _adapt_earshot,
     ("voice_chat", "1.0.3"): _adapt_voice_chat,
+    ("jei_hzn", "0.10.12"): _adapt_jei_hzn,
+    ("musica", "1.14.4"): _adapt_musica,
 }
 
 

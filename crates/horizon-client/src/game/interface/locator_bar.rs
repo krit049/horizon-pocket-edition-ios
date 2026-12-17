@@ -108,6 +108,7 @@ impl Game<'_> {
             [0.0, y, if depth < 0.0 { 2.0 } else { 0.5 }]
         };
         let entity = |id: u128| self.waypoint_entity(id, alpha);
+        let face = |id: u128| Some(self.locator_face(id));
         let view = View {
             gui_width,
             gui_height,
@@ -120,6 +121,7 @@ impl Game<'_> {
             project: &project,
             entity: &entity,
             styles: &self.waypoint_styles,
+            face: &face,
             tick: self.visual_ticks(),
         };
         self.waypoints.draw(&view)

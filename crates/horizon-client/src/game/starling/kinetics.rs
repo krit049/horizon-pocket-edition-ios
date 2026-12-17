@@ -317,6 +317,7 @@ impl Game<'_> {
         self.machine_item_geometry(camera, out);
         self.belt_item_geometry(camera, out);
         self.falling_tree_geometry(camera, out);
+        self.ghost_block_geometry(camera, out);
         if self.kinetics.parts.is_empty() {
             return;
         }

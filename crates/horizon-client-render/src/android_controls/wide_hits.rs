@@ -15,7 +15,21 @@
 
 /// The setting's range: 1 is the game's own hitboxes, 2 a player twice as wide. Its end is the
 /// owner's choice (2026-11-27, after playing with 2): a little past twice.
-pub const SCALE_RANGE: [f32; 2] = [1.0, 2.25];
+pub const SCALE_RANGE: [f32; 2] = [1.0, 10.0];
+/// Horizon PE (Krit): the most the setting widens on a server that is not one of [`OWN_SERVERS`]:
+/// the original end of the range. Past it, only the player's own worlds and servers.
+pub const SHARED_MAX: f32 = 2.25;
+/// Horizon PE (Krit): the servers the whole range is for, by host (any port).
+pub const OWN_SERVERS: &[&str] = &["expressing-casey.tun.ply.gg"];
+
+/// Whether `address` (host or host:port) is one of [`OWN_SERVERS`].
+pub fn own_server(address: &str) -> bool {
+    let host = address
+        .rsplit_once(':')
+        .map_or(address, |(host, _)| host)
+        .trim();
+    OWN_SERVERS.iter().any(|own| host.eq_ignore_ascii_case(own))
+}
 /// The half width a body's margin is worked out from is held between these, in blocks: a
 /// silverfish is no harder to hit than a player, and a ghast's zone is not blocks deep.
 const HALF_WIDTH: [f64; 2] = [0.3, 0.6];
@@ -202,7 +216,8 @@ mod tests {
             assert_eq!(first(None, scale, &near), None, "{scale}");
         }
         // A number past the range is the range's end, not more.
-        assert_eq!(clean(9.0), 2.25);
+        assert_eq!(clean(12.0), 10.0);
+        assert!(own_server("expressing-casey.tun.ply.gg:12345") && !own_server("play.example.com"));
         assert_eq!(clean(f32::INFINITY), 1.0);
         assert!(on(1.05));
     }
