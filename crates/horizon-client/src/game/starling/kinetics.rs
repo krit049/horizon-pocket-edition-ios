@@ -318,6 +318,7 @@ impl Game<'_> {
         self.belt_item_geometry(camera, out);
         self.falling_tree_geometry(camera, out);
         self.ghost_block_geometry(camera, out);
+        self.place_pop_geometry(camera, out);
         if self.kinetics.parts.is_empty() {
             return;
         }
