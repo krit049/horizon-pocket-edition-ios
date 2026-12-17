@@ -297,40 +297,15 @@ impl Game<'_> {
                 continue;
             }
             // Visual only: keep the tick clock, held stack and interaction ray unchanged.
-            #[cfg(target_os = "ios")]
             let native_pose = render.translation != [0.; 3] || render.rotation != [0.; 3] || render.scale != 1.;
-            #[cfg(target_os = "ios")]
-            if crate::ha_launcher::HAND_MOTION.load(std::sync::atomic::Ordering::Relaxed)
-                && !horizon_client::android_control_theme::motion::game_animations_disabled()
-                && !legacy_block && !spinning && used_hand.is_none()
-                && !native_pose
-                && item.as_ref().is_none_or(|stack| maps::map_id(stack).is_none())
-            {
-                let left = self.settings.main_hand_left != (hand == Hand::Off);
-                let authored = horizon_client::mobs::punchy_motion::swing(
-                    attack, left, item.is_some(), self.mining.is_some() && hand == Hand::Main,
-                );
-                (render.translation, render.rotation) = hand_arc(if authored.is_some() { 0. } else { attack }, inverse_height, left);
-                if let Some((offset, angles)) = authored {
-                    let weight = 1. - inverse_height.clamp(0., 1.);
-                    for i in 0..3 {
-                        render.translation[i] += offset[i] * weight;
-                        render.rotation[i] += angles[i] * weight;
-                    }
-                }
-                // Four-second breathing cycle on simulation time, fading out during actions.
-                let phase = ((self.ticks % 80) as f32 + a) * (std::f32::consts::TAU / 80.);
-                let idle = (1. - inverse_height.clamp(0., 1.)) * (1. - 4. * attack * (1. - attack));
-                let (rise, drift) = phase.sin_cos();
-                render.translation[1] += 0.004 * rise * idle;
-                render.rotation[2] += (if left { -0.32 } else { 0.32 }) * drift * idle;
-            }
+            let plain_hand = !legacy_block && !spinning && used_hand.is_none() && !native_pose
+                && item.as_ref().is_none_or(|stack| maps::map_id(stack).is_none());
+            self.starling_hand_motion(&mut render, plain_hand, item.is_some(), hand, attack, inverse_height, a);
             // At rest skip the extra matrix.
             let [x, y, z] = render.translation;
             let [pitch, yaw, roll] = render.rotation;
             let pose = [x, y, z, pitch, yaw, roll, render.scale];
-            #[cfg(target_os = "ios")]
-            horizon_client::mobs::cem_anim::trace_hand_pose(hand == Hand::Off, attack, inverse_height, pose, native_pose);
+            Self::starling_trace_hand_pose(hand == Hand::Off, attack, inverse_height, pose, native_pose);
             let to_world = if pose == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0] {
                 to_world
             } else {
@@ -678,6 +653,67 @@ mod crumbling_sprite_tests {
     }
 }
 
+
+impl Game<'_> {
+    /// Horizon PE: Starling's iOS hand motion, outside `hand_geometry` so native mods can hook it
+    /// (their stage refuses a hooked body with cfg in it).
+    #[cfg(target_os = "ios")]
+    #[allow(clippy::too_many_arguments)]
+    fn starling_hand_motion(
+        &self,
+        render: &mut mod_api::HandRender<'_>,
+        plain_hand: bool,
+        has_item: bool,
+        hand: Hand,
+        attack: f32,
+        inverse_height: f32,
+        a: f32,
+    ) {
+        if !(crate::ha_launcher::HAND_MOTION.load(std::sync::atomic::Ordering::Relaxed)
+            && !horizon_client::android_control_theme::motion::game_animations_disabled()
+            && plain_hand)
+        {
+            return;
+        }
+        let left = self.settings.main_hand_left != (hand == Hand::Off);
+        let authored = horizon_client::mobs::punchy_motion::swing(
+            attack, left, has_item, self.mining.is_some() && hand == Hand::Main,
+        );
+        (render.translation, render.rotation) = hand_arc(if authored.is_some() { 0. } else { attack }, inverse_height, left);
+        if let Some((offset, angles)) = authored {
+            let weight = 1. - inverse_height.clamp(0., 1.);
+            for i in 0..3 {
+                render.translation[i] += offset[i] * weight;
+                render.rotation[i] += angles[i] * weight;
+            }
+        }
+        // Four-second breathing cycle on simulation time, fading out during actions.
+        let phase = ((self.ticks % 80) as f32 + a) * (std::f32::consts::TAU / 80.);
+        let idle = (1. - inverse_height.clamp(0., 1.)) * (1. - 4. * attack * (1. - attack));
+        let (rise, drift) = phase.sin_cos();
+        render.translation[1] += 0.004 * rise * idle;
+        render.rotation[2] += (if left { -0.32 } else { 0.32 }) * drift * idle;
+    }
+    #[cfg(not(target_os = "ios"))]
+    #[allow(clippy::too_many_arguments)]
+    fn starling_hand_motion(
+        &self,
+        _: &mut mod_api::HandRender<'_>,
+        _: bool,
+        _: bool,
+        _: Hand,
+        _: f32,
+        _: f32,
+        _: f32,
+    ) {
+    }
+    #[cfg(target_os = "ios")]
+    fn starling_trace_hand_pose(off: bool, attack: f32, inverse_height: f32, pose: [f32; 7], native: bool) {
+        horizon_client::mobs::cem_anim::trace_hand_pose(off, attack, inverse_height, pose, native);
+    }
+    #[cfg(not(target_os = "ios"))]
+    fn starling_trace_hand_pose(_: bool, _: f32, _: f32, _: [f32; 7], _: bool) {}
+}
 
 // Analytic curves sampled at the renderer's partial tick, independent of frame rate.
 #[cfg(any(target_os = "ios", test))]
