@@ -977,6 +977,23 @@ fn own_equipment(m: &Mob, layer: &mut Layer, kind: &str, equipment: &crate::equi
     }
 }
 
+/// Horizon PE: Starling's iOS limb joints, outside `draw_normals` so native mods can hook it (their
+/// stage refuses a hooked body with cfg in it).
+#[cfg(target_os = "ios")]
+fn part_joint(poses: &Poses, name: &str) -> Option<(f32, f32)> {
+    poses.joint(name)
+}
+#[cfg(not(target_os = "ios"))]
+fn part_joint(_: &Poses, _: &str) -> Option<(f32, f32)> {
+    None
+}
+#[cfg(target_os = "ios")]
+fn bend_joint(poly: &super::Polygon, pivot: f32, angle: f32, emit: impl FnMut(&super::Polygon)) {
+    super::joints::bend(poly, pivot, angle, emit);
+}
+#[cfg(not(target_os = "ios"))]
+fn bend_joint(_: &super::Polygon, _: f32, _: f32, _: impl FnMut(&super::Polygon)) {}
+
 /// `HumanoidArmorLayer.renderArmorPiece`: a baby wears the `humanoid_baby`
 /// layer type for every slot (leggings included), an adult the leggings layer
 /// for its legs and the `humanoid` one otherwise.
@@ -1438,12 +1455,10 @@ fn draw_normals(
                 });
             }
         };
-        #[cfg(target_os = "ios")]
-        let joint = poses.joint(&part.name);
+        let joint = part_joint(poses, &part.name);
         for poly in &part.polygons {
-            #[cfg(target_os = "ios")]
             if let Some((pivot, angle)) = joint {
-                super::joints::bend(poly, pivot, angle, &mut emit);
+                bend_joint(poly, pivot, angle, &mut emit);
                 continue;
             }
             emit(poly);
