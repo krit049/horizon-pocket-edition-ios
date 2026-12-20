@@ -377,25 +377,7 @@ impl Game<'_> {
         if (choice != self.shader_choice || self.native_shaders.picked != picked)
             && self.screen != super::Screen::Options
         {
-            #[cfg(target_os = "ios")]
-            if !picked.is_empty() && dev_pack().is_none()
-                && let Some(room) = horizon_client::system_stats::available_now()
-            {
-                let mib = room >> 20;
-                log::info!("iOS shader switch: headroom={mib} MiB, packs={}", self.settings.resource_packs.len());
-                // Avoid starting a pipeline build with almost no iOS headroom.
-                // Only drop the shader; keep the resource pack selection intact.
-                if mib < 192 {
-                    self.settings.horizon.shader_pack.clear();
-                    self.settings.save(&Self::options_path());
-                    self.system_message(Text::colored(
-                        format!("Shader off: only {mib} MiB free. Reduce view distance or texture budget."),
-                        0xFFAA00,
-                    ));
-                    choice = None;
-                    picked.clear();
-                }
-            }
+            self.ios_shader_headroom(&mut choice, &mut picked);
             self.shader_choice = choice;
             self.native_shaders.select(&picked);
             self.set_translucent_layers(Vec::new());
@@ -1487,4 +1469,33 @@ mod native_pack_tests {
         mods.installed[0].native = None;
         assert_eq!(active_pack(owned, &mods), owned);
     }
+}
+
+impl Game<'_> {
+    /// Horizon PE: Starling's iOS memory check before a shader switch, outside
+    /// `shader_pack_inputs` so native mods can hook it (their stage refuses a hooked body with cfg
+    /// in it).
+    #[cfg(target_os = "ios")]
+    fn ios_shader_headroom(&mut self, choice: &mut Option<(String, String)>, picked: &mut String) {
+        if !picked.is_empty() && dev_pack().is_none()
+            && let Some(room) = horizon_client::system_stats::available_now()
+        {
+            let mib = room >> 20;
+            log::info!("iOS shader switch: headroom={mib} MiB, packs={}", self.settings.resource_packs.len());
+            // Avoid starting a pipeline build with almost no iOS headroom.
+            // Only drop the shader; keep the resource pack selection intact.
+            if mib < 192 {
+                self.settings.horizon.shader_pack.clear();
+                self.settings.save(&Self::options_path());
+                self.system_message(Text::colored(
+                    format!("Shader off: only {mib} MiB free. Reduce view distance or texture budget."),
+                    0xFFAA00,
+                ));
+                *choice = None;
+                picked.clear();
+            }
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    fn ios_shader_headroom(&mut self, _: &mut Option<(String, String)>, _: &mut String) {}
 }
