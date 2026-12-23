@@ -318,6 +318,21 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      # Before the long build, and as its own release: Homebrew has no ready one for an Intel Mac
+      # (it is built from source there, which a lost connection ends after an hour of compiling).
+      - name: Get XcodeGen
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/xcodegen.zip"
+          if curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$zip" \
+              https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \
+            && echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $zip" | shasum -a 256 -c -; then
+            unzip -q "$zip" -d "$RUNNER_TEMP/xcodegen"
+            echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+            "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" --version
+          else
+            command -v xcodegen >/dev/null || brew install xcodegen
+          fi
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -568,6 +583,21 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      # Before the long build, and as its own release: Homebrew has no ready one for an Intel Mac
+      # (it is built from source there, which a lost connection ends after an hour of compiling).
+      - name: Get XcodeGen
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/xcodegen.zip"
+          if curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$zip" \
+              https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \
+            && echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $zip" | shasum -a 256 -c -; then
+            unzip -q "$zip" -d "$RUNNER_TEMP/xcodegen"
+            echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+            "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" --version
+          else
+            command -v xcodegen >/dev/null || brew install xcodegen
+          fi
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
@@ -586,6 +616,7 @@ jobs:
           HORIZON_GAME_PREBUILT=1 xcodebuild -project packaging/ios/HorizonPE.xcodeproj \
             -target HorizonPE -configuration Release -sdk iphonesimulator -arch arm64 \
             IOS_TARGET="$IOS_TARGET" CODE_SIGN_IDENTITY=- \
+            DEBUG_INFORMATION_FORMAT=dwarf \
             CONFIGURATION_BUILD_DIR="$PWD/build-sim" \
             build > xcode-sim.log 2>&1 || { tail -80 xcode-sim.log; exit 1; }
           # The catalog mods' packages beside the program, as the .ipa has them: the engine
