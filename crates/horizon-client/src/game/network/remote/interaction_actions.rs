@@ -30,6 +30,9 @@ impl Game<'_> {
         if self.hands_busy() {
             return;
         }
+        // Horizon PE (Cinematic Interactions, A Good Place): what this may open or place. This is
+        // the use of every world the window is in, a single player's too (its server's guest).
+        self.place_pop_watch();
         // InputEvent.InteractionKeyMappingTriggered for the main hand: a cancel
         // ends the whole click, the off hand gets no turn.
         if let Some(swing) = self

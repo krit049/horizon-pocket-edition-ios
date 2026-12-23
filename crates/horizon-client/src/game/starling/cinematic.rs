@@ -25,8 +25,8 @@ const LAY: f32 = 0.26;
 const REACH: f32 = 0.52;
 /// How long after a block is used its menu may still open (a server answers late).
 const ANSWER: Duration = Duration::from_millis(4000);
-/// How long nothing is touched before the filming starts.
-const IDLE: Duration = Duration::from_secs(30);
+/// How long an open menu may take to show what it is of, before it stays as ever.
+const SETTLE: Duration = Duration::from_millis(700);
 /// A shot's length, and how long the cut to the next is dark on each side.
 const SHOT: f32 = 9.0;
 const CUT: f32 = 0.45;
@@ -76,11 +76,11 @@ struct State {
     /// The block last used, and when: what a menu that opens now is of.
     used: Option<([i32; 3], Instant)>,
     scene: Option<Scene>,
-    /// This menu was looked at and gets no scene.
-    refused: bool,
+    /// When the menu open now was first looked at.
+    opened: Option<Instant>,
     places: Option<Places>,
     /// What says the player is here: where they are and look, what they hold, their health.
-    still: Option<([i32; 7], Instant)>,
+    still: Option<([f32; 7], Instant)>,
     film: Option<Film>,
     /// The finger whose touch ended the filming: it does nothing else until it lifts.
     swallowed: Option<u64>,
@@ -89,7 +89,7 @@ struct State {
 static STATE: Mutex<State> = Mutex::new(State {
     used: None,
     scene: None,
-    refused: false,
+    opened: None,
     places: None,
     still: None,
     film: None,
@@ -208,6 +208,17 @@ fn shot(index: u64, t: f32, facing: f32) -> (glam::DVec3, glam::DVec3) {
     }
 }
 
+/// Whether the player is as they were: a tilted phone (gyro) or a mob's nudge is no play, a hit
+/// or another held item is.
+fn at_rest(old: &[f32; 7], now: &[f32; 7]) -> bool {
+    let near = |i: usize, by: f32| (old[i] - now[i]).abs() <= by;
+    (0..3).all(|i| near(i, 0.6))
+        && (turn(old[3], now[3], 1.0) - old[3]).abs() <= 10.0
+        && near(4, 10.0)
+        && near(5, 0.1)
+        && now[6] >= old[6] - 0.1
+}
+
 impl Game<'_> {
     fn cinematic_client(&self) -> bool {
         self.options.execution_role.is_client() && self.lan_acting.is_none()
@@ -276,10 +287,11 @@ impl Game<'_> {
         let open = self.screen == Screen::Inventory
             && self.title.is_none()
             && self.settings.extras.cinematic_stations
+            && self.on(super::edition_mods::STATIONS)
             && self.camera_type.is_first_person()
             && self.player.is_some();
         if !open {
-            state.refused = false;
+            state.opened = None;
             state.places = None;
         }
         if let Some(scene) = &mut state.scene {
@@ -295,19 +307,17 @@ impl Game<'_> {
                 state.scene = None;
             }
         }
-        if !open || state.refused {
+        if !open || state.opened.is_some_and(|at| at.elapsed() > SETTLE) {
             return;
         }
+        state.opened.get_or_insert_with(Instant::now);
         let begun = state
             .used
             .filter(|(_, when)| when.elapsed() < ANSWER)
             .and_then(|(at, _)| self.cinematic_begin(at));
-        match begun {
-            Some(scene) => {
-                state.scene = Some(scene);
-                state.places = None;
-            }
-            None => state.refused = true,
+        if let Some(scene) = begun {
+            state.scene = Some(scene);
+            state.places = None;
         }
     }
 
@@ -875,6 +885,7 @@ impl Game<'_> {
     /// The filming's camera, once the player has done nothing for a while.
     fn cinematic_film(&mut self, partial: f32) -> Option<Pose> {
         let here = self.settings.extras.afk_cinematics
+            && self.on(super::edition_mods::AFK)
             && self.screen == Screen::Playing
             && self.title.is_none()
             && self.focused
@@ -887,20 +898,20 @@ impl Game<'_> {
         let sign = self.player.as_ref().map(|p| {
             let at = p.position;
             [
-                (at.x * 8.0).round() as i32,
-                (at.y * 8.0).round() as i32,
-                (at.z * 8.0).round() as i32,
-                (self.yaw * 4.0).round() as i32,
-                (self.pitch * 4.0).round() as i32,
-                self.selected as i32,
-                (p.health.health() * 4.0).round() as i32,
+                at.x as f32,
+                at.y as f32,
+                at.z as f32,
+                self.yaw,
+                self.pitch,
+                self.selected as f32,
+                p.health.health(),
             ]
         });
         let still = match (here, sign) {
             (true, Some(sign)) => {
                 let mut state = state();
                 match &state.still {
-                    Some((old, since)) if *old == sign => since.elapsed(),
+                    Some((old, since)) if at_rest(old, &sign) => since.elapsed(),
                     _ => {
                         state.still = Some((sign, Instant::now()));
                         Duration::ZERO
@@ -912,7 +923,7 @@ impl Game<'_> {
                 Duration::ZERO
             }
         };
-        if still < IDLE {
+        if still < Duration::from_secs(self.afk_wait().into()) {
             self.cinematic_stop();
             return None;
         }
@@ -1060,6 +1071,22 @@ mod tests {
                     assert!(at[0].1[1] < at[1].1[1] && at[2].1[0] > at[0].1[0]);
                 }
             }
+        }
+    }
+
+    /// A gyro's drift is rest; a turn, a step, a hit and another slot are not.
+    #[test]
+    fn a_player_at_rest_is_told_from_one_who_plays() {
+        let old = [10.0, 64.0, -3.0, 179.0, 5.0, 2.0, 18.0];
+        let with = |i: usize, v: f32| {
+            let mut now = old;
+            now[i] = v;
+            now
+        };
+        assert!(at_rest(&old, &old) && at_rest(&old, &with(3, -178.0)));
+        assert!(at_rest(&old, &with(6, 20.0)));
+        for (i, v) in [(0, 11.0), (3, 150.0), (4, 30.0), (5, 3.0), (6, 15.0)] {
+            assert!(!at_rest(&old, &with(i, v)), "{i}");
         }
     }
 

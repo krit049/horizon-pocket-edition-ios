@@ -294,7 +294,7 @@ mod place_pop {
     /// How long a place stays watched for the block to appear (a server answers late).
     pub(super) const WATCH: Duration = Duration::from_millis(1500);
     /// How long the pop lasts.
-    pub(super) const POP: f32 = 0.30;
+    pub(super) const POP: f32 = 0.34;
     /// The most pops drawn at once (a fast bridge).
     pub(super) const MAX: usize = 48;
 
@@ -326,11 +326,18 @@ impl Game<'_> {
     /// aim at; the two places a block could land (the block itself when it is replaced, or the
     /// one beside the face) are watched for a new block.
     pub(in crate::game) fn place_pop_watch(&self) {
+        // A LAN guest's or the server's own turn is not the player's.
+        if !self.options.execution_role.is_client() || self.lan_acting.is_some() {
+            return;
+        }
         let Some(hit) = self.pick() else {
             return;
         };
         // Horizon PE (Cinematic Interactions): the menu this may open is that block's.
         self.cinematic_used(hit.pos);
+        if !self.on(super::edition_mods::PLACE) {
+            return;
+        }
         let Some((eye, _)) = self.aim() else {
             return;
         };
@@ -380,12 +387,14 @@ impl Game<'_> {
             .pops
             .retain(|p| now.duration_since(p.since).as_secs_f32() < place_pop::POP);
         let skip = state.pops.len().saturating_sub(place_pop::MAX);
+        let (grow, away) = [(0.16, 0.25), (0.35, 0.55), (0.60, 1.0)][self.place_pop_size() as usize];
         for pop in &state.pops[skip..] {
             let t = (now.duration_since(pop.since).as_secs_f32() / place_pop::POP).clamp(0.0, 1.0);
+            // Solid until it has landed, then it gives way to the block itself.
             let ease = 1.0 - (1.0 - t).powi(3);
-            let scale = 1.16 - 0.16 * ease;
-            let push = 0.30 * (1.0 - ease);
-            let alpha = (0.80 * (1.0 - ease) * 255.0) as u32;
+            let scale = 1.012 + grow * (1.0 - ease);
+            let push = away * (1.0 - ease);
+            let alpha = (((1.0 - t) / 0.3).min(1.0) * 255.0) as u32;
             if alpha < 4 {
                 continue;
             }
