@@ -167,6 +167,10 @@ impl Game<'_> {
     pub(super) fn slot_position(&self, i: usize) -> (f32, f32) {
         #[cfg(test)]
         SLOT_POSITIONS.with(|count| count.set(count.get() + 1));
+        // Horizon PE: on the block itself (starling/cinematic.rs).
+        if let Some(position) = self.cinematic_slot(i) {
+            return position;
+        }
         if self.creative_inventory_open()
             && let Some(position) = Creative::inventory_slot_position(i).or_else(|| {
                 self.bedrock_items
@@ -421,7 +425,7 @@ impl Game<'_> {
     }
     pub(super) fn draw_inventory(&mut self, batch: &mut HudBatch) {
         screen_info::begin_container("container");
-        if self.draw_station(batch) {
+        if self.draw_station(batch) || self.draw_cinematic_menu(batch) {
             return;
         }
         let (ox, oy) = self.inventory_origin(batch);

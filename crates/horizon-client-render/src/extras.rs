@@ -30,6 +30,11 @@ pub struct Extras {
     /// Make /pregen available in single-player and hosted LAN worlds.
     pub pregen: bool,
     pub fullbright: bool,
+    /// Horizon PE: a workstation is leant into; its slots lie on the block; an idle player is
+    /// filmed (game/starling/cinematic.rs).
+    pub cinematic_stations: bool,
+    pub hands_on_stations: bool,
+    pub afk_cinematics: bool,
     /// Held, dropped and burning light sources light their surroundings (`dynamic_light`).
     pub dynamic_lights: bool,
     pub zoom: bool,
@@ -142,6 +147,9 @@ impl Default for Extras {
             pack_browser: false,
             pregen: false,
             fullbright: false,
+            cinematic_stations: true,
+            hands_on_stations: true,
+            afk_cinematics: true,
             // Horizon PE: Shared Worlds + Mods has dynamic lights, the Mouse Tweaks controls and
             // the sort buttons on from the first start.
             dynamic_lights: true,
@@ -217,6 +225,9 @@ impl Extras {
                 "packBrowser" => e.pack_browser = flag(e.pack_browser),
                 "pregen" => e.pregen = flag(e.pregen),
                 "fullbright" => e.fullbright = flag(e.fullbright),
+                "cinematicStations" => e.cinematic_stations = flag(e.cinematic_stations),
+                "handsOnStations" => e.hands_on_stations = flag(e.hands_on_stations),
+                "afkCinematics" => e.afk_cinematics = flag(e.afk_cinematics),
                 "dynamicLights" => e.dynamic_lights = flag(e.dynamic_lights),
                 "zoom" => e.zoom = flag(e.zoom),
                 "zoomKey" if value.starts_with("key.") => e.zoom_key = value.to_owned(),
@@ -304,10 +315,13 @@ impl Extras {
     }
     pub fn serialize(&self) -> String {
         let mut text = format!(
-            "packBrowser:{}\npregen:{}\nfullbright:{}\ndynamicLights:{}\nzoom:{}\nzoomKey:{}\nzoomLevel:{}\nzoomSmooth:{}\nzoomSensitivity:{}\nlodZoomDetail:{}\nfps:{}\nfpsCorner:{}\nfpsLows:{}\nkeystrokes:{}\nkeystrokesCorner:{}\nkeystrokesCps:{}\nmovedToMods:{}\nminimap:{}\nminimapCorner:{}\nminimapSize:{}\nminimapShape:{}\nminimapZoom:{}\nminimapRotate:{}\nautoReconnect:{}\nuiSoundReserve:{}\nownNameTag:{}\nskipModdedSplashesIfVanillaModified:{}\nhideBlockParticles:{}\nmouseTweaks:{}\nmouseTweaksWheel:{}\nsort:{}\nsortKey:{}\nchatAnimation:{}\nchatIndicator:{}\n{}:{}\nagentControl:{}\nreproKeys:{}\nsplitscreen:{}\nsplitscreenTwo:{}\nsplitscreenThree:{}\nsplitscreenNames:{}\nwheelCyclesListSettings:{}\nmusicOff:{}\nmusicPage:{}\n{}:{}\n",
+            "packBrowser:{}\npregen:{}\nfullbright:{}\ncinematicStations:{}\nhandsOnStations:{}\nafkCinematics:{}\ndynamicLights:{}\nzoom:{}\nzoomKey:{}\nzoomLevel:{}\nzoomSmooth:{}\nzoomSensitivity:{}\nlodZoomDetail:{}\nfps:{}\nfpsCorner:{}\nfpsLows:{}\nkeystrokes:{}\nkeystrokesCorner:{}\nkeystrokesCps:{}\nmovedToMods:{}\nminimap:{}\nminimapCorner:{}\nminimapSize:{}\nminimapShape:{}\nminimapZoom:{}\nminimapRotate:{}\nautoReconnect:{}\nuiSoundReserve:{}\nownNameTag:{}\nskipModdedSplashesIfVanillaModified:{}\nhideBlockParticles:{}\nmouseTweaks:{}\nmouseTweaksWheel:{}\nsort:{}\nsortKey:{}\nchatAnimation:{}\nchatIndicator:{}\n{}:{}\nagentControl:{}\nreproKeys:{}\nsplitscreen:{}\nsplitscreenTwo:{}\nsplitscreenThree:{}\nsplitscreenNames:{}\nwheelCyclesListSettings:{}\nmusicOff:{}\nmusicPage:{}\n{}:{}\n",
             bool_text(self.pack_browser),
             bool_text(self.pregen),
             bool_text(self.fullbright),
+            bool_text(self.cinematic_stations),
+            bool_text(self.hands_on_stations),
+            bool_text(self.afk_cinematics),
             bool_text(self.dynamic_lights),
             bool_text(self.zoom),
             self.zoom_key,
@@ -513,6 +527,9 @@ pub const SPLIT_THREE: [&str; 3] = ["One wide on top", "One tall on the left", "
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
     Fullbright,
+    CinematicStations,
+    HandsOnStations,
+    AfkCinematics,
     DynamicLights,
     OwnNameTag,
     HideBlockParticles,
@@ -550,6 +567,10 @@ pub fn rows() -> Vec<Result<Item, &'static str>> {
     // group comes last, from the cosmetics' own section (`pages::Place::Extras`) while they are
     // offered.
     vec![
+        Err("horizon.extras.header.cinematic"),
+        Ok(CinematicStations),
+        Ok(HandsOnStations),
+        Ok(AfkCinematics),
         Err("horizon.extras.header.third_person"),
         Ok(OwnNameTag),
         Err("horizon.extras.header.inventory"),
@@ -577,6 +598,9 @@ impl Item {
     pub fn caption_key(self) -> &'static str {
         match self {
             Item::Fullbright => "horizon.extras.fullbright",
+            Item::CinematicStations => "horizon.extras.cinematic_stations",
+            Item::HandsOnStations => "horizon.extras.hands_on_stations",
+            Item::AfkCinematics => "horizon.extras.afk_cinematics",
             Item::DynamicLights => "horizon.extras.dynamic_lights",
             Item::OwnNameTag => "horizon.extras.own_name_tag",
             Item::HideBlockParticles => "horizon.extras.hide_block_particles",
@@ -603,6 +627,9 @@ impl Item {
     pub fn description_key(self) -> &'static str {
         match self {
             Item::Fullbright => "horizon.extras.fullbright.tooltip",
+            Item::CinematicStations => "horizon.extras.cinematic_stations.tooltip",
+            Item::HandsOnStations => "horizon.extras.hands_on_stations.tooltip",
+            Item::AfkCinematics => "horizon.extras.afk_cinematics.tooltip",
             Item::DynamicLights => "horizon.extras.dynamic_lights.tooltip",
             Item::OwnNameTag => "horizon.extras.own_name_tag.tooltip",
             Item::HideBlockParticles => "horizon.extras.hide_block_particles.tooltip",
@@ -638,6 +665,9 @@ impl Item {
     pub fn caption(self) -> &'static str {
         match self {
             Item::Fullbright => "Fullbright",
+            Item::CinematicStations => "Lean into workstations",
+            Item::HandsOnStations => "Lay items by hand",
+            Item::AfkCinematics => "AFK cinematics",
             Item::DynamicLights => "Dynamic lights",
             Item::OwnNameTag => "Own name tag",
             Item::HideBlockParticles => "Hide block-break particles",
@@ -667,9 +697,10 @@ impl Item {
             UiSoundReserve => return None,
             MouseTweaksWheel => MouseTweaks,
             SortKey => Sort,
+            HandsOnStations => CinematicStations,
             ChatIndicator => ChatAnimation,
             Pvp(o) => return o.parent().map(Pvp),
-            Fullbright | DynamicLights | OwnNameTag | HideBlockParticles | MouseTweaks | Sort
+            CinematicStations | AfkCinematics | Fullbright | DynamicLights | OwnNameTag | HideBlockParticles | MouseTweaks | Sort
             | AutoReconnect | NoAi | AgentControl | ReproKeys | Splitscreen | ChatAnimation
             | WheelCyclesSettings | MusicPage | PackBrowser | Pregen => {
                 return None;
@@ -683,6 +714,15 @@ impl Item {
                 "Enables /pregen in your single-player and LAN worlds. With cheats enabled, use /pregen start to generate an area before exploring it. Does not enable the command on servers you join."
             }
             Item::Fullbright => "Show blocks and entities at full light, even in dark areas.",
+            Item::CinematicStations => {
+                "The camera moves in to a crafting table, furnace, anvil, enchanting table or other workstation while you use it."
+            }
+            Item::HandsOnStations => {
+                "A crafting table and a furnace show their slots on the block itself: tap an item, then the place it goes. The recipe book brings the usual menu back."
+            }
+            Item::AfkCinematics => {
+                "After 30 seconds without a touch the camera films you from different angles. Touch anything to play on."
+            }
             Item::DynamicLights => {
                 "Torches and other light sources held, dropped or on fire light the blocks around them."
             }
@@ -743,6 +783,9 @@ impl Item {
         use crate::graphics_style::Cost;
         match self {
             Item::Fullbright => Some(Cost::None),
+            Item::CinematicStations => Some(Cost::None),
+            Item::HandsOnStations => Some(Cost::None),
+            Item::AfkCinematics => Some(Cost::None),
             Item::UiSoundReserve => Some(Cost::None),
             Item::MusicPage => Some(Cost::None),
             Item::DynamicLights => Some(Cost::Low),
@@ -762,6 +805,9 @@ impl Item {
     pub fn switch(self, e: &Extras) -> Option<bool> {
         Some(match self {
             Item::Fullbright => e.fullbright,
+            Item::CinematicStations => e.cinematic_stations,
+            Item::HandsOnStations => e.hands_on_stations,
+            Item::AfkCinematics => e.afk_cinematics,
             Item::DynamicLights => e.dynamic_lights,
             Item::OwnNameTag => e.own_name_tag,
             Item::HideBlockParticles => e.hide_block_particles,
@@ -800,6 +846,9 @@ impl Item {
     pub fn cycle(self, e: &mut Extras, back: bool) {
         match self {
             Item::Fullbright => e.fullbright = !e.fullbright,
+            Item::CinematicStations => e.cinematic_stations = !e.cinematic_stations,
+            Item::HandsOnStations => e.hands_on_stations = !e.hands_on_stations,
+            Item::AfkCinematics => e.afk_cinematics = !e.afk_cinematics,
             Item::DynamicLights => e.dynamic_lights = !e.dynamic_lights,
             Item::OwnNameTag => e.own_name_tag = !e.own_name_tag,
             Item::HideBlockParticles => e.hide_block_particles = !e.hide_block_particles,

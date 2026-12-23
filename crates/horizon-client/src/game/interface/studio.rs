@@ -524,6 +524,7 @@ impl Game<'_> {
 impl Game<'_> {
     /// The top bar and the timeline over the HUD, while Studio is up in play.
     pub(super) fn draw_studio_bars(&mut self, batch: &mut super::HudBatch) {
+        self.draw_cinematic_bars(batch);
         if !EDITOR || self.ui.hide_gui || self.screen != Screen::Playing || !self.studio_up() {
             return;
         }

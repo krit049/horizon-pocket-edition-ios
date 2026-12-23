@@ -378,6 +378,9 @@ impl Game<'_> {
     /// alone: the container build's own arithmetic, and the fallback when no
     /// build holds this size.
     pub(super) fn container_image_parts(&self, batch: &HudBatch) -> [f32; 4] {
+        if let Some(image) = self.cinematic_image() {
+            return image;
+        }
         let (ox, oy) = self.inventory_origin_unbuilt(batch);
         let (shift, width, height) = if self.screen == Screen::Creative {
             (0.0, Creative::WIDTH, Creative::HEIGHT)

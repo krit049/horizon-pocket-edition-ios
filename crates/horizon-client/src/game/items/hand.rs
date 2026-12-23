@@ -641,6 +641,8 @@ impl Game<'_> {
         let before = [self.stack_in(self.selected).cloned(), self.offhand.clone()];
         let swings = self.swings_started;
         let using = self.using.is_some();
+        // Horizon PE (A Good Place): watch where a block could land.
+        self.place_pop_watch();
         let Some(hand) = self.use_item()? else {
             return Ok(());
         };

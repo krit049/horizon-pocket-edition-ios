@@ -5140,7 +5140,12 @@ impl Game<'_> {
         let recording = !self.mobile.ui.recording_hidden;
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         let recording = true;
-        let show_hud = !self.ui.hide_gui && !gui_canceled && !self.replay.playing() && recording;
+        // Horizon PE: a scene's menu has the picture to itself (starling/cinematic.rs).
+        let show_hud = !self.ui.hide_gui
+            && !gui_canceled
+            && !self.replay.playing()
+            && recording
+            && self.cinematic_image().is_none();
         // Hud.extractRenderState asks `Screen.isInGameUi` twice: such a screen
         // defers the subtitles over itself, and keeps them while F1 hides the
         // rest of the HUD.

@@ -22,6 +22,8 @@ pub(super) struct SlotInputs {
     mount: Option<(usize, bool, bool)>,
     rows: Option<usize>,
     native: Option<(u64, Option<f32>, Option<f32>)>,
+    /// Horizon PE: where a scene has the slots (starling/cinematic.rs).
+    scene: Option<Vec<i32>>,
 }
 
 impl Game<'_> {
@@ -55,6 +57,10 @@ impl Game<'_> {
             .into_iter()
             .map(|slot| {
                 let (x, y) = self.slot_position(slot);
+                if let Some(r) = self.cinematic_slot_reach(slot) {
+                    let (x, y) = (origin.0 + x + 8.0 - r, origin.1 + y + 8.0 - r);
+                    return (slot, [x, y, 2.0 * r, 2.0 * r]);
+                }
                 (slot, [origin.0 + x - 1.0, origin.1 + y - 1.0, 18.0, 18.0])
             })
             .collect();
@@ -81,8 +87,10 @@ impl Game<'_> {
         &self,
         batch: &horizon_client::hud::HudBatch,
     ) -> ContainerLayout {
-        let image = self.container_image_parts(batch);
         let origin = self.inventory_origin_unbuilt(batch);
+        // Before the image: a scene's slots make its own.
+        let scene = self.cinematic_places(batch, origin);
+        let image = self.container_image_parts(batch);
         // A title over the inventory draws no book or effects of its own.
         let covered = self.screen == Screen::Inventory && self.title.is_some();
         let book = (!covered).then(|| self.recipe_book_rect(batch)).flatten();
@@ -132,6 +140,7 @@ impl Game<'_> {
                 mount: self.mount_layout_inputs(),
                 rows: self.chest_rows(),
                 native: self.native_slot_inputs(),
+                scene,
             },
             image,
             origin,

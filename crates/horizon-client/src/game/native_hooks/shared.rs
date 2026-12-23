@@ -3412,6 +3412,8 @@ impl Game<'_> {
     ) -> (glam::DVec3, f32, f32) {
         let (mut position, mut yaw, mut pitch) = (view.0.to_array(), view.1, view.2);
         self.native_camera_pose(partial, &mut position, &mut yaw, &mut pitch);
+        // Horizon PE: a workstation leant into, or the player filmed (starling/cinematic.rs).
+        self.cinematic_camera(partial, &mut position, &mut yaw, &mut pitch);
         let posed = posed_camera(view, position, yaw, pitch);
         if self.apply_requested_camera_type()
             && let Some(refreshed) = self.camera_view(partial)

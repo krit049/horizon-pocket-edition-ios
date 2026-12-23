@@ -4,6 +4,7 @@
 //! the falling tree (`Felling`) for the window and the players near to draw; where the world is
 //! simulated, its drops wait for it to land.
 use super::Game;
+use std::time::Instant;
 use horizon_client::items::ItemStack;
 use horizon_client::mesher::Vertex;
 use horizon_core::nbt::Tag;
@@ -274,6 +275,147 @@ impl Game<'_> {
                     vertex.color = horizon_client::hud_layout::multiply(vertex.color, tint);
                 }
                 vertex.color = horizon_client::hud_layout::multiply(vertex.color, GHOST_TINT);
+                vertex.layer =
+                    (vertex.layer & !0xffff) | horizon_client::gfx::TRANSLUCENT_ITEM_OVERLAY;
+            }
+        }
+    }
+}
+
+/// Horizon PE: "A Good Place" (MehVahdJukaar, MIT licence), in this client's own way. A block
+/// the player places lands with a pop: a see-through copy of it, a little larger, comes in from
+/// the player's side and settles onto the block as it fades. The real block is there at once
+/// (its collision, its light), so nothing about play changes; only the look.
+mod place_pop {
+    use horizon_world::registry::BlockStateId;
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    /// How long a place stays watched for the block to appear (a server answers late).
+    pub(super) const WATCH: Duration = Duration::from_millis(1500);
+    /// How long the pop lasts.
+    pub(super) const POP: f32 = 0.30;
+    /// The most pops drawn at once (a fast bridge).
+    pub(super) const MAX: usize = 48;
+
+    pub(super) struct Watch {
+        pub(super) at: [i32; 3],
+        pub(super) before: BlockStateId,
+        pub(super) from: [f32; 3],
+        pub(super) since: Instant,
+    }
+    pub(super) struct Pop {
+        pub(super) at: [i32; 3],
+        pub(super) state: BlockStateId,
+        pub(super) from: [f32; 3],
+        pub(super) since: Instant,
+    }
+    #[derive(Default)]
+    pub(super) struct State {
+        pub(super) watches: Vec<Watch>,
+        pub(super) pops: Vec<Pop>,
+    }
+    pub(super) static STATE: Mutex<State> = Mutex::new(State {
+        watches: Vec::new(),
+        pops: Vec::new(),
+    });
+}
+
+impl Game<'_> {
+    /// Horizon PE (A Good Place): the player is about to use what they hold on the block they
+    /// aim at; the two places a block could land (the block itself when it is replaced, or the
+    /// one beside the face) are watched for a new block.
+    pub(in crate::game) fn place_pop_watch(&self) {
+        let Some(hit) = self.pick() else {
+            return;
+        };
+        // Horizon PE (Cinematic Interactions): the menu this may open is that block's.
+        self.cinematic_used(hit.pos);
+        let Some((eye, _)) = self.aim() else {
+            return;
+        };
+        let Ok(mut state) = place_pop::STATE.lock() else {
+            return;
+        };
+        let now = Instant::now();
+        state.watches.retain(|w| now.duration_since(w.since) < place_pop::WATCH);
+        let beside = std::array::from_fn(|i| hit.pos[i] + hit.face[i]);
+        for at in [hit.pos, beside] {
+            let centre = at.map(|v| f64::from(v) + 0.5);
+            let d = std::array::from_fn::<f64, 3, _>(|i| eye[i] - centre[i]);
+            let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-6);
+            let from = d.map(|v| (v / len) as f32);
+            let before = self.world.block(at[0], at[1], at[2]);
+            state.watches.retain(|w| w.at != at);
+            state.watches.push(place_pop::Watch { at, before, from, since: now });
+        }
+        state.watches.truncate(place_pop::MAX * 2);
+    }
+
+    /// Horizon PE (A Good Place): the pops of the blocks just placed.
+    pub(super) fn place_pop_geometry(&self, camera: glam::DVec3, out: &mut Vec<Vertex>) {
+        self.cinematic_geometry(camera, out);
+        let Ok(mut state) = place_pop::STATE.lock() else {
+            return;
+        };
+        if state.watches.is_empty() && state.pops.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        let facts = self.res.facts();
+        let mut landed = Vec::new();
+        state.watches.retain(|w| {
+            if now.duration_since(w.since) >= place_pop::WATCH {
+                return false;
+            }
+            let block = self.world.block(w.at[0], w.at[1], w.at[2]);
+            if block != w.before && !facts.is_air(block) {
+                landed.push(place_pop::Pop { at: w.at, state: block, from: w.from, since: now });
+                return false;
+            }
+            true
+        });
+        state.pops.extend(landed);
+        state
+            .pops
+            .retain(|p| now.duration_since(p.since).as_secs_f32() < place_pop::POP);
+        let skip = state.pops.len().saturating_sub(place_pop::MAX);
+        for pop in &state.pops[skip..] {
+            let t = (now.duration_since(pop.since).as_secs_f32() / place_pop::POP).clamp(0.0, 1.0);
+            let ease = 1.0 - (1.0 - t).powi(3);
+            let scale = 1.16 - 0.16 * ease;
+            let push = 0.30 * (1.0 - ease);
+            let alpha = (0.80 * (1.0 - ease) * 255.0) as u32;
+            if alpha < 4 {
+                continue;
+            }
+            let at = pop.at;
+            let centre = glam::DVec3::from_array(at.map(|v| f64::from(v) + 0.5)) - camera
+                + glam::DVec3::from_array(pop.from.map(|v| f64::from(v * push)));
+            let pose = (glam::DMat4::from_translation(centre)
+                * glam::DMat4::from_scale(glam::DVec3::splat(f64::from(scale)))
+                * glam::DMat4::from_translation(glam::DVec3::splat(-0.5)))
+            .as_mat4();
+            let light = self.world.light(at[0], at[1], at[2]);
+            let packed = (u32::from(light >> 4) * 16) | ((u32::from(light & 15) * 16) << 8);
+            let seed = BlockPos::new(at[0], at[1], at[2]);
+            let tint = self.particle_sprite(pop.state, at).map(|(_, tint)| tint);
+            let start = out.len();
+            self.block_model_vertices(
+                pop.state,
+                horizon_core::random::position_seed(seed),
+                pose,
+                packed,
+                false,
+                out,
+            );
+            let tint = tint.map(horizon_client::mobs::render::abgr);
+            let fade = (alpha << 24) | 0x00FF_FFFF;
+            for vertex in &mut out[start..] {
+                if let Some(tint) = tint {
+                    vertex.color = horizon_client::hud_layout::multiply(vertex.color, tint);
+                }
+                vertex.color = horizon_client::hud_layout::multiply(vertex.color, fade);
                 vertex.layer =
                     (vertex.layer & !0xffff) | horizon_client::gfx::TRANSLUCENT_ITEM_OVERLAY;
             }

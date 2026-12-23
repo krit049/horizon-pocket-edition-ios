@@ -186,6 +186,10 @@ impl Game<'_> {
     /// and where the arm and each item start, with the `currentRenderedItemId`
     /// a shader pack reads for them.
     pub(super) fn hand_geometry(&mut self, alpha: f64) -> (Vec<Vertex>, Vec<(u32, i32)>) {
+        // Horizon PE: a scene's own arms (starling/cinematic.rs).
+        if let Some(arms) = self.cinematic_hands(alpha as f32) {
+            return arms;
+        }
         let mut out = Vec::new();
         let mut runs = Vec::new();
         // F1 hides both; a native HUD mode may keep the hands visible. The
