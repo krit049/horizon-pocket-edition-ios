@@ -1,0 +1,74 @@
+[mod]
+id = "particular"
+version = "1.0.0"
+priority = 100
+
+# Particular: the ambience particles (falling leaves, fireflies, waterfall
+# cascades and sprays, ripples, cave dust, ender bubbles), a clean-room port of
+# Chailotl's Particular (LGPL-3.0). It registers its own particle types
+# (register_particle_providers) and spawns them around the player from the
+# game's particle tick, reading the world exactly like the engine's own
+# animate_tick does.
+[compatibility]
+horizon_revision = "6f8c7a0e5d531d3834c4d0be4659a1db8e7e5c2a"
+
+[[module]]
+id = "runtime"
+file = "crates/horizon-client/src/game.rs"
+name = "official_particular"
+source = "runtime.rs"
+
+# The particle tick: the mod's ambient spawner runs once per frame, before the
+# engine's own block animation.
+[[injection]]
+id = "tick"
+kind = "HEAD"
+target = "horizon_client::game::Game<'_>::tick_particles"
+helper = "tick.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+]
+
+# The mod's particle types: registered once, before the resources load.
+[[injection]]
+id = "providers"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_register_particle_providers"
+helper = "register.rs"
+bindings = [
+  { name = "providers", ty = "&mut dyn mod_api::ParticleProviders", value = "&mut *providers" },
+]
+
+# The mod's row in Options > Mods.
+[[injection]]
+id = "list"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_mods"
+helper = "list.rs"
+bindings = [
+  { name = "mods", ty = "&mut Vec<crate::game::native_hooks::NativeMod>", value = "&mut *mods" },
+]
+
+# The mod's page (Options > Mods > Particular).
+[[injection]]
+id = "settings"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_settings"
+helper = "settings.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+  { name = "mod_id", ty = "&str", value = "mod_id" },
+  { name = "buttons", ty = "&mut Vec<String>", value = "&mut *buttons" },
+]
+
+# A click on the mod's page.
+[[injection]]
+id = "click"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_settings_click"
+helper = "click.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+  { name = "mod_id", ty = "&str", value = "mod_id" },
+  { name = "button", ty = "usize", value = "button" },
+]

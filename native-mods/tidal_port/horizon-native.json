@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "tidal_port",
+  "version": "0.2.0",
+  "game": "26.3",
+  "horizon": "6f8c7a0e5d531d3834c4d0be4659a1db8e7e5c2a",
+  "mixins": "0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+}

@@ -1,0 +1,96 @@
+[mod]
+id = "sounds_lite"
+version = "1.0.0"
+priority = 100
+
+[compatibility]
+horizon_revision = "6f8c7a0e5d531d3834c4d0be4659a1db8e7e5c2a"
+
+# The replacement table beside the sound engine, where every play ask passes: pub, so the
+# game's own side mirrors its settings into it each tick.
+[[module]]
+id = "sound"
+file = "crates/horizon-client-render/src/lib.rs"
+name = "native_sounds_lite"
+source = "play.rs"
+visibility = "pub"
+
+# The mod's own side in the game: settings, the pack writer, the tick's extras.
+[[module]]
+id = "runtime"
+file = "crates/horizon-client/src/game.rs"
+name = "sounds_lite"
+source = "runtime.rs"
+
+# The embedded SFX (base64 — support modules may not include_bytes!), beside the runtime.
+[[module]]
+id = "assets"
+file = "crates/horizon-client/src/game.rs"
+name = "sounds_lite_assets"
+source = "assets.rs"
+
+# Every sound ask, before the engine's own checks: the table replaces vanilla events.
+[[injection]]
+id = "play"
+kind = "HEAD"
+target = "horizon_client_render::sound_engine::hooks::native_play_sound"
+helper = "hook.rs"
+bindings = [
+  { name = "sound", ty = "&mut Option<SoundPlay>", value = "sound" },
+]
+
+# Once a tick: the pack's first write, then the extras (screens, chat, hotbar).
+[[injection]]
+id = "tick"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_tick"
+helper = "tick.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+]
+
+# /sounds: the settings and the pack, from chat.
+[[injection]]
+id = "command"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_command"
+helper = "command.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+  { name = "command", ty = "&str", value = "command" },
+  { name = "ran", ty = "&mut bool", value = "&mut *ran" },
+]
+
+# The mod's row in Options > Mods.
+[[injection]]
+id = "list"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_mods"
+helper = "list.rs"
+bindings = [
+  { name = "mods", ty = "&mut Vec<crate::game::native_hooks::NativeMod>", value = "&mut *mods" },
+]
+
+# The mod's settings page.
+[[injection]]
+id = "settings"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_settings"
+helper = "settings.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+  { name = "mod_id", ty = "&str", value = "mod_id" },
+  { name = "buttons", ty = "&mut Vec<String>", value = "&mut *buttons" },
+]
+
+# A tap on the settings page.
+[[injection]]
+id = "click"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_settings_click"
+helper = "click.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+  { name = "mod_id", ty = "&str", value = "mod_id" },
+  { name = "button", ty = "usize", value = "button" },
+]
