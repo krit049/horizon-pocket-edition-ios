@@ -214,6 +214,10 @@ impl Game<'_> {
         }
     }
     fn book_open(&self, book: BookType) -> bool {
+        // Horizon PE: a book left open doesn't keep a workstation from being worked by hand.
+        if self.cinematic_book_shut() {
+            return false;
+        }
         self.level.recipe_book.open[book.index()]
     }
     fn book_filtering(&self, book: BookType) -> bool {
@@ -790,6 +794,7 @@ impl Game<'_> {
         let (bx, by) = self.book_button_pos(book_type, ox, &batch);
         if inside(cursor, bx, by, 20.0, 18.0) {
             let open = !self.book_open(book_type);
+            self.cinematic_book_asked(open);
             self.level.recipe_book.open[book_type.index()] = open;
             // The open book moves the menu beside it: the build follows now,
             // so this click's hit tests use the new place.

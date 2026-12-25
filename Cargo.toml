@@ -1,6 +1,8 @@
 [workspace]
 exclude = ["crates/horizon-telemetry-server", "launcher", "crates/horizon-mod-registry", "third_party/wgpu-hal", "third_party/naga", "third_party/libmimalloc-sys", "third_party/winit", "third_party/android-activity", "tools/fixtures/paper-trace-mod"]
 members = [
+    # e4mc Lite: the relay client its native mod talks to.
+    "third_party/e4mc-client",
     "crates/starling-catalog",
     "crates/horizon-guest-stack",
     "crates/horizon-mod-vocab",

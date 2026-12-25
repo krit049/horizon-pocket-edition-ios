@@ -9576,6 +9576,11 @@ impl Game<'_> {
     /// the main hand's item, then the off hand's turn (its block, its item).
     /// The server does each packet's part with that packet's hand only.
     fn remote_use_hands(&mut self, attempt: mod_api::InteractionAttempt) {
+        self.remote_use_hands_platform(attempt);
+    }
+
+    // Apart from the function mods hook: a native mod's stage refuses a hooked body with cfg in it.
+    fn remote_use_hands_platform(&mut self, attempt: mod_api::InteractionAttempt) {
         #[cfg(any(target_os = "android", target_os = "ios"))]
         if self.mobile.touch_shield {
             let hand = if self

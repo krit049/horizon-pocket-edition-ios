@@ -87,6 +87,8 @@ impl Game<'_> {
         &self,
         batch: &horizon_client::hud::HudBatch,
     ) -> ContainerLayout {
+        // Before the origin: a scene shuts the recipe book, which moves the menu.
+        self.cinematic_sync();
         let origin = self.inventory_origin_unbuilt(batch);
         // Before the image: a scene's slots make its own.
         let scene = self.cinematic_places(batch, origin);

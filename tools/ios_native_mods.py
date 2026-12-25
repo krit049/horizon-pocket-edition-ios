@@ -37,7 +37,7 @@ MAX_EXPANDED = 256 << 20
 MAX_ENTRIES = 4096
 # Horizon PE: 48, not 32: the Mods edition's built-in mods (27 with LiteMiner) and a player's
 # older-format mods on top went past 32 (ios-mods-check's 33).
-MAX_MODS = 48
+MAX_MODS = 80
 ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 

@@ -51,6 +51,10 @@ struct Scene {
     ahead: [f32; 2],
     pose: Pose,
     since: Instant,
+    /// The player opened the recipe book here: the usual menu with it, until they close it.
+    book: bool,
+    /// The slots don't fit this window: the usual menu.
+    unfit: bool,
     /// The menu closed: the way back.
     left: Option<Instant>,
     /// What each slot of the station held, and when that last changed.
@@ -279,7 +283,7 @@ impl Game<'_> {
     }
 
     /// The scene follows the menu: it starts as a station's opens, and ends with it.
-    fn cinematic_sync(&self) {
+    pub(in crate::game) fn cinematic_sync(&self) {
         if !self.cinematic_client() {
             return;
         }
@@ -368,6 +372,8 @@ impl Game<'_> {
             ahead,
             pose: (position, yaw, pitch),
             since: Instant::now(),
+            book: false,
+            unfit: false,
             left: None,
             seen: Vec::new(),
         })
@@ -377,6 +383,23 @@ impl Game<'_> {
     /// needs the panel beside it.
     fn cinematic_hands_on(&self, batch: &HudBatch) -> bool {
         self.settings.extras.hands_on_stations && self.recipe_book_rect(batch).is_none()
+    }
+
+    /// The recipe book, however it was left, is shut while the station is worked by hand.
+    pub(in crate::game) fn cinematic_book_shut(&self) -> bool {
+        self.settings.extras.hands_on_stations
+            && self.cinematic_client()
+            && state()
+                .scene
+                .as_ref()
+                .is_some_and(|s| s.left.is_none() && s.kind != Kind::Other && !s.book && !s.unfit)
+    }
+
+    /// The player pressed the book's button.
+    pub(in crate::game) fn cinematic_book_asked(&self, open: bool) {
+        if let Some(scene) = &mut state().scene {
+            scene.book = open;
+        }
     }
 
     /// Where the open menu's slots are for a window of batch, origin the menu's: read by
@@ -394,6 +417,13 @@ impl Game<'_> {
             .as_ref()
             .filter(|s| hands_on && s.left.is_none() && s.kind != Kind::Other)
             .and_then(|scene| self.cinematic_layout(scene, batch, origin));
+        if hands_on
+            && let Some(scene) = &mut state.scene
+            && scene.kind != Kind::Other
+            && scene.left.is_none()
+        {
+            scene.unfit = places.is_none();
+        }
         state.places = places;
         state.places.as_ref().map(|p| {
             p.slots

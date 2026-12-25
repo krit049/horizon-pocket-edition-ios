@@ -1,0 +1,22 @@
+[package]
+name = "e4mc-client"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "e4mc QUIClime relay client: shares a local TCP server through the e4mc.link relays"
+
+[dependencies]
+# QUIC with rustls on the ring provider: ring already builds for iOS through
+# reqwest's rustls-tls, so no new native build steps.
+quinn = { version = "0.11", default-features = false, features = ["rustls-ring", "runtime-tokio", "log"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "0.26"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The broker's getBestRelay answer (ureq is already in horizon-client's tree).
+ureq = { version = "2", default-features = false, features = ["json", "tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
+log = "0.4"
+
+[lints]
+workspace = true
