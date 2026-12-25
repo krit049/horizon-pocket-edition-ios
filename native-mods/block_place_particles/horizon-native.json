@@ -1,0 +1,9 @@
+{
+  "game": "26.3",
+  "hooks": 14,
+  "horizon": "fad5407bf2b8394c8d96c778e20d6ad108867128",
+  "id": "block_place_particles",
+  "mixins": "4342a0bfbe71d4d14185528d64e496d6022f16a1",
+  "schema": 1,
+  "version": "0.1.2"
+}

@@ -1,0 +1,84 @@
+[mod]
+id = "entity_culling"
+version = "1.0.0"
+priority = 100
+
+# Entity Culling: turns on the game's occlusion culling of entities and
+# block entities hidden behind blocks (the engine's own feature, default
+# Off), and hides the name tags of the entities it hides. Port of
+# Rayan-XOO's Entity Culling for Horizon Android (MIT) onto the game's own
+# entity-culling code: the tick hook keeps the mode on the player's choice
+# from the mod's page, and the name-tag hook asks the engine's occlusion
+# query per tag.
+[compatibility]
+horizon_revision = "6f8c7a0e5d531d3834c4d0be4659a1db8e7e5c2a"
+
+# The mod's code lives beside the engine's name-tag pass (game/interface/
+# names.rs), the one file that can reach both the game's private fields
+# and the interface-visible culling helpers the tags hook calls.
+[[module]]
+id = "runtime"
+file = "crates/horizon-client/src/game/interface/names.rs"
+name = "official_entity_culling"
+source = "runtime.rs"
+
+# Every game tick: keep the engine's entity-culling mode on the player's
+# choice, again now and then in case the game reset its options.
+[[injection]]
+id = "tick"
+kind = "HEAD"
+target = "horizon_client::game::Game<'_>::tick_particles"
+helper = "tick.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+]
+
+# The mod's row in Options > Mods.
+[[injection]]
+id = "list"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_mods"
+helper = "list.rs"
+bindings = [
+  { name = "mods", ty = "&mut Vec<crate::game::native_hooks::NativeMod>", value = "&mut *mods" },
+]
+
+# The mod's page (Options > Mods > Entity Culling).
+[[injection]]
+id = "settings"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_settings"
+helper = "page.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+  { name = "mod_id", ty = "&str", value = "mod_id" },
+  { name = "buttons", ty = "&mut Vec<String>", value = "&mut *buttons" },
+]
+
+# A click on the mod's page.
+[[injection]]
+id = "click"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_settings_click"
+helper = "click.rs"
+bindings = [
+  { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+  { name = "mod_id", ty = "&str", value = "mod_id" },
+  { name = "button", ty = "usize", value = "button" },
+]
+
+# A name tag about to draw: hidden when the entity stands behind blocks
+# (the engine's own occlusion answer for the entity's render bounds).
+[[injection]]
+id = "tags"
+kind = "HEAD"
+target = "horizon_client::game::native_hooks::Game<'_>::native_render_name_tag"
+helper = "tags.rs"
+bindings = [
+  { name = "game", ty = "&crate::game::Game<'_>", value = "& *self" },
+  { name = "entity_id", ty = "u32", value = "entity_id" },
+  { name = "kind", ty = "&str", value = "kind" },
+  { name = "vanilla_visible", ty = "bool", value = "vanilla_visible" },
+  { name = "visible", ty = "&mut bool", value = "&mut *visible" },
+  { name = "text", ty = "&mut Option<String>", value = "&mut *text" },
+]
